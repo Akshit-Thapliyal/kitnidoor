@@ -1,74 +1,62 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
-import { fetchRoutes } from '../api.ts';
+import { useState } from 'react';
+import { Navigate, useParams } from 'react-router';
 import { Loading, LoadError } from '../components/QueryState.tsx';
+import { errorText } from '../errorText.ts';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
+import { canDrive, useMe } from '../session.ts';
 import { useLocationSharing } from '../useLocationSharing.ts';
 import { useNow } from '../useNow.ts';
+import { riderQuery } from './RiderPage.tsx';
 
 export function DrivePage() {
   const { t } = useI18n();
+  const { slug = '' } = useParams();
   const now = useNow();
-  const routes = useQuery({ queryKey: ['routes'], queryFn: fetchRoutes });
+  const me = useMe();
+  const home = useQuery(riderQuery(slug));
   const [routeId, setRouteId] = useState('');
-  const [code, setCode] = useState('');
-  const [codeMissing, setCodeMissing] = useState(false);
-  const sharing = useLocationSharing();
+  const sharing = useLocationSharing(slug);
 
-  if (routes.isPending) return <Loading />;
-  if (routes.isError) {
-    return <LoadError error={routes.error} onRetry={() => void routes.refetch()} />;
+  if (me.isPending || home.isPending) return <Loading />;
+  if (me.data && !me.data.user) {
+    return <Navigate to="/login" replace state={{ next: `/w/${slug}/drive` }} />;
   }
-  const selectedId = routeId || routes.data[0]?.id;
+  if (home.isError) return <LoadError error={home.error} onRetry={() => void home.refetch()} />;
+  const membership = me.data?.orgs.find((org) => org.slug === slug);
+  if (!membership || !canDrive(membership)) {
+    return <p className="notice notice-error">{t('error.not_allowed')}</p>;
+  }
 
-  const start = (event: FormEvent) => {
-    event.preventDefault();
-    setCodeMissing(!code.trim());
-    if (code.trim() && selectedId) sharing.start(selectedId, code.trim());
-  };
-
+  const { routes } = home.data;
+  const selectedId = routeId || routes[0]?.id;
+  const problem = sharing.problem && (
+    <p className="notice notice-error" role="alert">
+      {typeof sharing.problem === 'string' ? t(sharing.problem) : errorText(sharing.problem, t)}
+    </p>
+  );
   return (
     <div className="page drive">
       <h1>{t('drive.title')}</h1>
       {!selectedId && <p className="notice">{t('home.empty')}</p>}
       {selectedId && sharing.status === 'idle' && (
-        <form onSubmit={start} noValidate>
+        <>
           <label>
             {t('drive.route')}
             <select value={selectedId} onChange={(event) => setRouteId(event.target.value)}>
-              {routes.data.map((route) => (
+              {routes.map((route) => (
                 <option key={route.id} value={route.id}>
                   {route.code} · {route.name}
                 </option>
               ))}
             </select>
           </label>
-          <label>
-            {t('drive.code')}
-            <input
-              type="password"
-              autoComplete="off"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              aria-invalid={codeMissing}
-              aria-describedby={codeMissing ? 'code-error' : undefined}
-            />
-          </label>
-          {codeMissing && (
-            <p id="code-error" className="field-error" role="alert">
-              {t('drive.codeMissing')}
-            </p>
-          )}
-          {sharing.problem && (
-            <p className="notice notice-error" role="alert">
-              {typeof sharing.problem === 'string' ? t(sharing.problem) : sharing.problem.text}
-            </p>
-          )}
+          {problem}
           <p>{t('drive.privacy')}</p>
-          <button type="submit" className="primary big">
+          <button type="button" className="primary big" onClick={() => sharing.start(selectedId)}>
             {t('drive.start')}
           </button>
-        </form>
+        </>
       )}
       {sharing.status !== 'idle' && (
         <>
@@ -83,11 +71,7 @@ export function DrivePage() {
               {t('drive.sent', { ago: formatAgo(Math.max(0, now - sharing.lastSentAt) / 1000, t) })}
             </p>
           )}
-          {sharing.problem && (
-            <p className="notice notice-error" role="alert">
-              {typeof sharing.problem === 'string' ? t(sharing.problem) : sharing.problem.text}
-            </p>
-          )}
+          {problem}
           <p>{t('drive.keepOpen')}</p>
           <button type="button" className="big" onClick={sharing.stop}>
             {t('drive.stop')}

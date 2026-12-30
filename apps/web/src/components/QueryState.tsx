@@ -1,4 +1,4 @@
-import { ApiRequestError } from '../api.ts';
+import { errorText } from '../errorText.ts';
 import { useI18n } from '../i18n/index.tsx';
 
 export function Loading() {
@@ -14,10 +14,22 @@ export function LoadError({ error, onRetry }: { error: Error; onRetry: () => voi
   const { t } = useI18n();
   return (
     <div className="notice notice-error" role="alert">
-      <p>{error instanceof ApiRequestError ? error.message : t('common.offline')}</p>
+      <p>{errorText(error, t)}</p>
       <button type="button" onClick={onRetry}>
         {t('common.retry')}
       </button>
     </div>
+  );
+}
+
+/** For an action the person just tried. Trying again means pressing the same button. */
+export function ActionError({ error }: { error: Error | null }) {
+  const { t } = useI18n();
+  return (
+    error && (
+      <p className="notice notice-error" role="alert">
+        {errorText(error, t)}
+      </p>
+    )
   );
 }

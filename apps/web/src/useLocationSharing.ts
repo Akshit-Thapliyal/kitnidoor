@@ -4,18 +4,18 @@ import type { MessageKey } from './i18n/en.ts';
 
 const SEND_EVERY_MS = 5_000;
 
-type Problem = MessageKey | { text: string };
+type Problem = MessageKey | ApiRequestError;
 
 export interface LocationSharing {
   status: 'idle' | 'sharing';
   lastSentAt: number | null;
   problem: Problem | null;
-  start: (routeId: string, driverCode: string) => void;
+  start: (routeId: string) => void;
   stop: () => void;
 }
 
 /** Sends this device's location while the page is open. Stage 4 adds offline storage. */
-export function useLocationSharing(): LocationSharing {
+export function useLocationSharing(slug: string): LocationSharing {
   const [status, setStatus] = useState<LocationSharing['status']>('idle');
   const [lastSentAt, setLastSentAt] = useState<number | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
@@ -32,7 +32,7 @@ export function useLocationSharing(): LocationSharing {
   useEffect(() => stop, [stop]);
 
   const start = useCallback(
-    (routeId: string, driverCode: string) => {
+    (routeId: string) => {
       if (!window.isSecureContext) return setProblem('drive.insecure');
       if (!('geolocation' in navigator)) return setProblem('drive.unsupported');
       setProblem(null);
@@ -43,7 +43,7 @@ export function useLocationSharing(): LocationSharing {
         if (Date.now() - lastAttemptAt.current < SEND_EVERY_MS) return;
         lastAttemptAt.current = Date.now();
         try {
-          const result = await sendPosition(routeId, driverCode, {
+          const result = await sendPosition(slug, routeId, {
             id: crypto.randomUUID(),
             location: [coords.longitude, coords.latitude],
             accuracyM: coords.accuracy,
@@ -55,9 +55,9 @@ export function useLocationSharing(): LocationSharing {
         } catch (error) {
           if (watchId.current === null) return;
           if (error instanceof ApiRequestError && error.status < 500 && error.status !== 429) {
-            // A wrong code or missing route will not fix itself, so stop and say why.
+            // A lost sign-in or missing route will not fix itself, so stop and say why.
             stop();
-            setProblem({ text: error.message });
+            setProblem(error);
           } else {
             setProblem('drive.sendFailed');
           }
@@ -79,7 +79,7 @@ export function useLocationSharing(): LocationSharing {
         { enableHighAccuracy: true, maximumAge: 0, timeout: 20_000 },
       );
     },
-    [stop],
+    [slug, stop],
   );
 
   return { status, lastSentAt, problem, start, stop };

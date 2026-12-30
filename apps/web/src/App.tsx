@@ -1,9 +1,17 @@
-import { Link, NavLink, Route, Routes } from 'react-router';
+import { useMutation } from '@tanstack/react-query';
+import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
+import { logOut } from './api.ts';
 import { APP_NAME } from './config.ts';
 import { useI18n } from './i18n/index.tsx';
 import { DrivePage } from './pages/DrivePage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
+import { JoinPage, ResetPage } from './pages/LinkPages.tsx';
+import { LoginPage } from './pages/LoginPage.tsx';
+import { RiderPage } from './pages/RiderPage.tsx';
 import { RoutePage } from './pages/RoutePage.tsx';
+import { SignupPage } from './pages/SignupPage.tsx';
+import { WorkspacePage } from './pages/WorkspacePage.tsx';
+import { useMe, useSetMe } from './session.ts';
 
 export function App() {
   const { t, language, setLanguage } = useI18n();
@@ -17,10 +25,7 @@ export function App() {
           {APP_NAME}
         </Link>
         <nav>
-          <NavLink to="/" end>
-            {t('nav.home')}
-          </NavLink>
-          <NavLink to="/drive">{t('nav.drive')}</NavLink>
+          <AccountLink />
         </nav>
         <button
           type="button"
@@ -34,11 +39,38 @@ export function App() {
       <main id="main" tabIndex={-1}>
         <Routes>
           <Route path="/" element={<HomePage />} />
-          <Route path="/routes/:routeId" element={<RoutePage />} />
-          <Route path="/drive" element={<DrivePage />} />
+          <Route path="/signup" element={<SignupPage />} />
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/join" element={<JoinPage />} />
+          <Route path="/reset" element={<ResetPage />} />
+          <Route path="/r/:slug" element={<RiderPage />} />
+          <Route path="/r/:slug/routes/:routeId" element={<RoutePage />} />
+          <Route path="/w/:slug" element={<WorkspacePage />} />
+          <Route path="/w/:slug/drive" element={<DrivePage />} />
           <Route path="*" element={<p className="notice">{t('common.notFound')}</p>} />
         </Routes>
       </main>
     </>
+  );
+}
+
+function AccountLink() {
+  const { t } = useI18n();
+  const navigate = useNavigate();
+  const setMe = useSetMe();
+  const me = useMe();
+  const leave = useMutation({
+    mutationFn: logOut,
+    onSuccess: () => {
+      setMe({ user: null, orgs: [] });
+      void navigate('/');
+    },
+  });
+  if (!me.data) return null;
+  if (!me.data.user) return <NavLink to="/login">{t('nav.login')}</NavLink>;
+  return (
+    <button type="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
+      {t('nav.logout')}
+    </button>
   );
 }

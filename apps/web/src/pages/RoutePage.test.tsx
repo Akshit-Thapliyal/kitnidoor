@@ -42,9 +42,9 @@ function show(respond: () => Promise<Response>) {
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
       <I18nProvider>
-        <MemoryRouter initialEntries={[`/routes/${ROUTE_ID}`]}>
+        <MemoryRouter initialEntries={[`/r/campus/routes/${ROUTE_ID}`]}>
           <Routes>
-            <Route path="/routes/:routeId" element={<RoutePage />} />
+            <Route path="/r/:slug/routes/:routeId" element={<RoutePage />} />
           </Routes>
         </MemoryRouter>
       </I18nProvider>
@@ -78,9 +78,11 @@ it.each([
   expect(screen.getByText('First stop')).toBeTruthy();
 });
 
-it('shows the server message and a retry button for a missing route', async () => {
+it('explains a missing route and shows a retry button for a missing route', async () => {
   show(answer({ error: { code: 'not_found', message: 'This route was not found.' } }, 404));
-  expect((await screen.findByRole('alert')).textContent).toContain('This route was not found.');
+  expect((await screen.findByRole('alert')).textContent).toContain(
+    'This was not found, or you do not have access.',
+  );
   expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
 });
 

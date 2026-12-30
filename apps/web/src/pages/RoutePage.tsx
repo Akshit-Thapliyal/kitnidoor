@@ -15,11 +15,11 @@ const RouteMap = lazy(() => import('../components/RouteMap.tsx'));
 
 export function RoutePage() {
   const { t } = useI18n();
-  const { routeId = '' } = useParams();
+  const { slug = '', routeId = '' } = useParams();
   const now = useNow();
   const query = useQuery({
-    queryKey: ['route', routeId],
-    queryFn: () => fetchRoute(routeId),
+    queryKey: ['route', slug, routeId],
+    queryFn: () => fetchRoute(slug, routeId),
     refetchInterval: POLL_INTERVAL_MS,
   });
 
