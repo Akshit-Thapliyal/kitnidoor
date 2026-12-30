@@ -2,7 +2,7 @@
 
 Live bus arrival times for Indian schools, companies and campuses, with Delhi first. The centrepiece is learned ETAs with measured accuracy, and how many trips a new route needs before they are reliable. Read `SPEC.md` for what to build and `PLAN.md` for the order.
 
-**Current stage: 7.** Stages 1 to 6 are built and live at https://kitnidoor.onrender.com. Phone tests wait for the owner. Update this line when a stage starts or ends.
+**Current stage: 8.** Stages 1 to 7 are built and live at https://kitnidoor.onrender.com. Phone tests wait for the owner. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -45,6 +45,7 @@ npm run db:seed        # refuses to run against production
 npm run build
 npm run drive          # drive an invented bus on the local sample route
 npm run record         # save the public vehicle feed to data/
+npm run demo:sample    # cut the demo's trips out of the archive
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
 

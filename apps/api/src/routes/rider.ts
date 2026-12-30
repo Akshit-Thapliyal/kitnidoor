@@ -69,7 +69,7 @@ export function riderRoutes(
   app.get('/api/push-key', async () => ({ publicKey: await push.publicKey() }));
 
   const alerts = '/api/rider/:slug/routes/:routeId/alert';
-  const fewer = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } };
+  const fewer = { config: { rateLimit: { max: 100, timeWindow: '1 minute' } } };
 
   /** Works without an account. The address of a browser is a secret that only it knows. */
   app.put(alerts, fewer, async (request, reply) => {

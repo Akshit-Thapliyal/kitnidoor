@@ -13,6 +13,7 @@ import { healthRoutes } from './routes/health.ts';
 import { authRoutes } from './routes/auth.ts';
 import { linkRoutes } from './routes/links.ts';
 import { orgRoutes } from './routes/orgs.ts';
+import { demoRoutes } from './routes/demo.ts';
 import { riderRoutes } from './routes/rider.ts';
 import { SessionStore } from './security/sessions.ts';
 import { registerOriginCheck } from './security/origin.ts';
@@ -23,6 +24,11 @@ import { watchTrips } from './services/watch.ts';
 
 const MAP_HOST = 'https://tiles.openfreemap.org';
 // Draws a line along the roads, when a dispatcher asks for it.
+/**
+ * For each address. High, because a whole school or a mobile network can share one. Whatever is
+ * worth attacking, such as logging in, has its own low limit.
+ */
+const MAX_REQUESTS_PER_MINUTE = 3000;
 const ROUTING_HOST = 'https://routing.openstreetmap.de';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 
@@ -59,7 +65,12 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     // OpenStreetMap-based tile hosts expect to see which site is asking.
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   });
-  await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
+  await app.register(rateLimit, {
+    max: MAX_REQUESTS_PER_MINUTE,
+    timeWindow: '1 minute',
+    // Files cost almost nothing to send, and one page needs more than ten of them.
+    allowList: ({ url }) => !url.startsWith('/api/') && !url.startsWith('/health'),
+  });
 
   healthRoutes(app, db);
   await app.register(cookie);
@@ -79,11 +90,21 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   });
   authRoutes(app, db, sessions);
   linkRoutes(app, db, sessions);
+  demoRoutes(app, hub);
   riderRoutes(app, db, sessions, hub, push);
   await orgRoutes(app, db, sessions, hub);
 
   const hasWebBuild = existsSync(path.join(webDist, 'index.html'));
-  if (hasWebBuild) await app.register(fastifyStatic, { root: webDist });
+  if (hasWebBuild) {
+    await app.register(fastifyStatic, {
+      root: webDist,
+      setHeaders: (reply, file) => {
+        // The name of a built file changes with its content, so a browser may keep it for good.
+        const isBuilt = path.basename(path.dirname(file)) === 'assets';
+        reply.header('cache-control', isBuilt ? 'public, max-age=31536000, immutable' : 'no-cache');
+      },
+    });
+  }
   app.setNotFoundHandler((request, reply) => {
     // Page addresses such as /routes/123 are handled in the browser, so they all get index.html.
     if (hasWebBuild && request.method === 'GET' && !request.url.startsWith('/api')) {

@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { DepartureBoard } from '../components/DepartureBoard.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { Loading, LoadError } from '../components/QueryState.tsx';
 import { useI18n } from '../i18n/index.tsx';
@@ -15,16 +16,22 @@ export function HomePage() {
   if (!user) {
     return (
       <div className="page landing">
-        <h1>{t('landing.title')}</h1>
-        <p className="lead">{t('home.intro')}</p>
-        <div className="actions">
-          <Link className="button primary" to="/signup" viewTransition>
-            {t('home.create')}
-          </Link>
-          <Link className="button" to="/login" viewTransition>
-            {t('nav.login')}
-          </Link>
+        <div className="hero">
+          <h1>{t('landing.title')}</h1>
+          <p className="lead">{t('home.intro')}</p>
+          <div className="actions">
+            <Link className="button primary" to="/demo" viewTransition>
+              {t('demo.try')}
+            </Link>
+            <Link className="button" to="/signup" viewTransition>
+              {t('home.create')}
+            </Link>
+            <Link className="button" to="/login" viewTransition>
+              {t('nav.login')}
+            </Link>
+          </div>
         </div>
+        <DepartureBoard />
         <p className="hint">{t('home.findBus')}</p>
         <p>
           <Link to="/accuracy" viewTransition>

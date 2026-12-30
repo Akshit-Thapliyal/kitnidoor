@@ -1,5 +1,12 @@
 import { randomBytes } from 'node:crypto';
-import type { Login, Me, NewOrg, NewUser, Signup } from '@kitnidoor/shared';
+import {
+  isDemo,
+  type Login,
+  type Me,
+  type NewOrg,
+  type NewUser,
+  type Signup,
+} from '@kitnidoor/shared';
 import type { Database } from '../db/client.ts';
 import { AppError } from '../errors.ts';
 import { findUserByEmail, insertUser, type SessionUser } from '../repositories/accounts.ts';
@@ -34,7 +41,8 @@ function slugFor(name: string): string {
 /** Must run inside a transaction: a workspace without an owner could never be managed. */
 async function createOwnedOrg(db: Database, ownerId: string, { orgName, kind }: NewOrg) {
   const base = slugFor(orgName);
-  let slug = base;
+  // The demo has fixed addresses, which a real workspace must not take.
+  let slug = isDemo(base) ? `${base}-${randomBytes(3).toString('hex')}` : base;
   let orgId = await insertOrganization(db, { slug, name: orgName, kind });
   while (!orgId) {
     slug = `${base}-${randomBytes(3).toString('hex')}`;

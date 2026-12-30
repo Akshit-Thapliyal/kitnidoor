@@ -10,6 +10,7 @@ const at = (seconds: number) => START + seconds * 1000;
 const route = (id: string, places: string[], trips: Trip[] = []): Route => ({
   id,
   places: places.map((_, index) => [80 + index / 100, 16]),
+  names: places,
   stops: places.map((place, index) => ({
     place,
     distanceM: index * 1000,

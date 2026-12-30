@@ -1,8 +1,8 @@
-import { liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shared';
+import { DEMO_SLUG, liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shared';
 import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
-import { endTrip, orgLive } from '../api.ts';
+import { DEMO_LIVE, endTrip, orgLive } from '../api.ts';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
 import { busNow, type Bus } from '../live/buses.ts';
 import { useLive } from '../live/useLive.ts';
@@ -17,7 +17,9 @@ const LiveMap = lazy(() => import('./LiveMap.tsx'));
 /** What dispatchers look at during the day. */
 export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
   const now = useNow();
-  const live = useLive(orgLive(slug), liveOrgSchema);
+  // The demo has no trip history and nothing to change.
+  const isDemo = slug === DEMO_SLUG;
+  const live = useLive(isDemo ? DEMO_LIVE : orgLive(slug), liveOrgSchema);
   const sinceS = Math.max(0, (now - live.dataUpdatedAt) / 1000);
   const rows = live.data?.trips
     .map((entry) => ({
@@ -32,9 +34,11 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
     <section>
       <div className="part-heading">
         <h2>On the road now</h2>
-        <Link to={`/w/${slug}/trips`} viewTransition>
-          All trips
-        </Link>
+        {!isDemo && (
+          <Link to={`/w/${slug}/trips`} viewTransition>
+            All trips
+          </Link>
+        )}
       </div>
       {live.isPending && <Loading />}
       {!live.data && live.isError && (
@@ -99,7 +103,13 @@ function LiveRow({
   return (
     <li>
       <div className="part-heading">
-        <Link className="trip-link" to={`/w/${slug}/trips/${trip.id}`} viewTransition>
+        <Link
+          className="trip-link"
+          to={
+            slug === DEMO_SLUG ? `/r/${slug}/routes/${trip.lineId}` : `/w/${slug}/trips/${trip.id}`
+          }
+          viewTransition
+        >
           <RouteBadge code={trip.routeCode} color={trip.routeColor} />
           <span>
             <strong>{trip.vehicle}</strong> · {trip.driver}

@@ -14,7 +14,8 @@ A running record, so work can resume after an interruption.
 | 4 | Built. Driven on an Android emulator: locked for 3 minutes, largest gap 5.6 s, stop passed without signal off by 1.9 s. Not tried on a real phone |
 | 5 | Done. Error 93 s against 189 s for average speed, on test days. A new route needs 20 trips |
 | 6 | Built. A real push message reached Chrome through Google's push service. Not tried on a phone |
-| 7 | In progress |
+| 7 | Built: replay of 52 recorded trips from Visakhapatnam. Not yet tried by 3 people who have never seen it |
+| 8 | In progress |
 
 ## Decisions
 - Local and test database is PGlite with PostGIS (nothing to install). CI also runs against a real PostGIS server.

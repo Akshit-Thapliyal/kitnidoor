@@ -4,3 +4,4 @@ export * from './routes.ts';
 export * from './trips.ts';
 export * from './schemas.ts';
 export * from './alerts.ts';
+export * from './demo.ts';

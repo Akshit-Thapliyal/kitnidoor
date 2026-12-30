@@ -1,6 +1,8 @@
+import { isDemo } from '@kitnidoor/shared';
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { fetchRiderHome } from '../api.ts';
+import { DemoNotice } from '../components/DemoNotice.tsx';
 import { Loading, LoadError } from '../components/QueryState.tsx';
 import { RouteList } from '../components/RouteList.tsx';
 import { useI18n } from '../i18n/index.tsx';
@@ -24,6 +26,7 @@ export function RiderPage() {
   const isParent = me.data?.orgs.some((mine) => mine.slug === slug && mine.role === 'parent');
   return (
     <div className="page">
+      {isDemo(slug) && <DemoNotice slug={slug} />}
       <h1>{org.name}</h1>
       {routes.length > 0 ? (
         <RouteList slug={slug} routes={routes} />

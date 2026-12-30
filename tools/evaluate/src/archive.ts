@@ -28,6 +28,7 @@ export interface Route {
   stops: { place: string; distanceM: number; plannedOffsetS: number }[];
   /** Where the stops are, for the straight lines of method A. */
   places: [number, number][];
+  names: string[];
   trips: Trip[];
 }
 
@@ -58,6 +59,7 @@ async function readServiceTypes() {
 
 interface Row {
   place: string;
+  name: string;
   position: [number, number];
   plannedMs: number;
   arrivedMs: number | null;
@@ -81,6 +83,7 @@ async function* readTrips(day: string, types: Map<string, string>) {
     const [lat, lng, planned, arrived, departed] = cells.slice(-8, -3);
     rows.push({
       place: cells[5] ?? '',
+      name: cells.slice(6, -8).join(','),
       position: [Number(lng), Number(lat)],
       plannedMs: toMs(planned) ?? NaN,
       arrivedMs: toMs(arrived),
@@ -126,6 +129,7 @@ export async function readRoutes() {
         route = {
           id,
           places: rows.map(({ position }) => position),
+          names: rows.map(({ name }) => name),
           stops: rows.map((row, stop) => {
             const before = rows[stop - 1];
             if (before) distanceM += distanceBetweenM(before.position, row.position);

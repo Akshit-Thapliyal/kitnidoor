@@ -1,8 +1,54 @@
 # KitniDoor
 
-Live bus arrival times for Indian schools, companies and campuses. The name is Hindi for "how far?".
+**Live bus arrival times for Indian schools, companies and campuses.** The name is Hindi for "how far?".
 
-**Status: in development.** Working today: private and public workspaces with roles and invite links, and a bus that shares its location from a phone browser with riders on a map, in English and Hindi. Your own routes, arrival times and the Android driver app come next. See [PLAN.md](PLAN.md).
+**[Open the live site](https://kitnidoor.onrender.com)** and press *Try the demo*. No account is needed. The free server sleeps when nobody uses it, so the first visit can take about 30 seconds.
+
+![The front page with a live departure board](docs/images/landing.jpg)
+
+A driver's phone shares its position during a trip. Riders open a link and see when the bus reaches **their** stop, and when to leave home. Schools are always private: parents see only the routes they were given.
+
+## What is different about it
+
+**The arrival times are learned, and measured.** The app learns from every finished trip. On 6,626 real trips that it had never seen, the average error was **93 seconds**. Distance divided by average speed, the usual method, was off by 189. The [method](docs/eta-protocol.md) was written down before the [results](docs/eta-results.md).
+
+**It says when it does not know yet.** A new route needs about 20 trips. Until then the app says so. It starts with usual bus speeds on the same roads, which are 11% better than distance before the first trip.
+
+**"Leave by" is a tested promise.** On learned routes, 89.5% of the buses were caught by leaving when the app said.
+
+**The driver can lock the phone.** The Android app goes on sharing, and stores positions while there is no signal.
+
+| Rider | Dispatcher |
+|---|---|
+| ![A rider's page with the arrival time](docs/images/rider-phone.jpg) | ![All buses, those with problems first](docs/images/dispatcher.jpg) |
+
+## How it works
+
+```mermaid
+flowchart LR
+  phone["Driver: Android app<br/>or web page"] -- "positions, in batches" --> api
+  subgraph server["One Node server"]
+    api["Fastify API"] --> track["Follow the trip<br/>along its road"]
+    track --> eta["Predict arrivals"]
+    track --> watch["Notice problems"]
+    eta --> hub["Live hub"]
+  end
+  track <--> db[("PostgreSQL<br/>+ PostGIS")]
+  db -- "past trips" --> eta
+  hub -- WebSocket --> rider["Riders, parents,<br/>dispatchers"]
+  watch -- "Web Push" --> rider
+```
+
+| Folder | Content |
+|---|---|
+| `apps/api` | Routes (HTTP only), then services (rules), then repositories (SQL) |
+| `apps/web` | React app for riders, parents, drivers and dispatchers, in English and Hindi |
+| `apps/driver` | Android shell with background location |
+| `packages/eta` | Distances, predictions and problem rules. Pure functions, so the tests and the evaluation run the same code as the app |
+| `packages/shared` | Schemas used by both sides, so they cannot disagree |
+| `tools` | Evaluation, simulator, recorder |
+
+How each part works and why: [docs/learn](docs/learn).
 
 ## Run it
 
@@ -10,6 +56,7 @@ You need Node 26. Nothing else: the local database runs inside Node.
 
 ```
 npm install
+npm run db:migrate
 npm run db:seed
 npm run dev
 ```
@@ -19,29 +66,36 @@ Open http://localhost:5173. The seed adds a sample workspace. Its login is in `a
 | Command | What it does |
 |---|---|
 | `npm run check` | Types, lint and formatting |
-| `npm test` | All tests. Set `TEST_DATABASE_URL` to use a real PostGIS server |
+| `npm test` | Unit and API tests. Set `TEST_DATABASE_URL` to use a real PostGIS server |
+| `npm run test:e2e` | Browser tests, on phone and computer sizes |
 | `npm run build` then `npm start` | The production build on http://localhost:3000 |
+| `npm run drive` | Drives an invented bus on the sample route |
+| `npm run eta:evaluate` | Reproduces the accuracy table |
+| `npm run demo:sample` | Cuts the demo's trips out of the archive |
 | `npm run owner:reset -- --email you@example.com` | A password reset link for a locked-out owner |
-| `npm run record -- --routes 641 --check` | Reads Delhi's public bus feed and stores nothing |
 
-## How it works
+**Driver app:** open the latest successful [Android run](https://github.com/Akshit-Thapliyal/kitnidoor/actions/workflows/android.yml) while logged in to GitHub, download `kitnidoor-driver` and install the APK. It is a debug build, not from a store. Remove an older version first.
 
-```
-driver's phone --POST position--> Fastify API --> PostgreSQL + PostGIS
-rider's browser <--GET route, every 5 s-- Fastify API
-```
+## Decisions and their price
 
-- `apps/api`: HTTP routes, then services (rules), then repositories (SQL)
-- `apps/web`: React app for riders and drivers
-- `packages/shared`: schemas used by both sides, so they cannot disagree
-- `tools/recorder`: reads the public vehicle feed
+| Choice | Instead of | Price |
+|---|---|---|
+| Medians of past trips | A neural network | Knows nothing about rain or events. But 20 trips are enough, and every number can be explained |
+| Live state in one server's memory | Redis | Works for one server only |
+| OpenStreetMap | Google Maps | Fewer place names in small towns. No key, no bill |
+| Browser push | SMS | On an iPhone, the page must be added to the Home Screen first |
 
 ## Known limits
 
-- The sample route is invented for testing. It is not a real bus service.
-- The web driver page works only while the page is open and the screen is on.
-- Recording Delhi's feed is locked until permission to store it is documented.
+- **Not tried on a real phone yet.** The Android app runs in an emulator with a locked screen on every change. One of those runs failed for a reason not yet known. Battery savers of phone makers can only be tested on real phones.
+- The accuracy was measured on city buses of one operator, on three days. A school route may differ.
+- Free hosting: one server, and it sleeps after 15 minutes without visitors.
+- The limits for "stalled" and "off route" come from reasoning, not from data.
 
 ## Data credits
 
-Map data © OpenStreetMap contributors, under the ODbL. Map tiles by OpenFreeMap and OpenMapTiles. Delhi vehicle feed through maps.reclaim.city.
+- Map data © OpenStreetMap contributors, ODbL. Tiles by OpenFreeMap and OpenMapTiles.
+- Recorded trips in the demo and the evaluation: [reclaim.city](https://github.com/reclaimchennai/apsrtc), ODbL. The sample in `apps/api/src/demo` is under the same licence.
+- Usual road speeds: [reclaim.city](https://reclaim.city), CC BY 4.0.
+
+KitniDoor is not an official service of any bus operator or government body.

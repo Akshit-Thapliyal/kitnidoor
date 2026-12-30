@@ -164,6 +164,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 ## Stage 7: Public demo
 
+**State:** built. Trying it with 3 people waits for the owner.
+
 **Goal:** a recruiter understands it in one minute (F7).
 
 **Tasks**

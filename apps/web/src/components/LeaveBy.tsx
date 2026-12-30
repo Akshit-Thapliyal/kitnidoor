@@ -1,4 +1,4 @@
-import { ALERT_DAYS, type LiveLine } from '@kitnidoor/shared';
+import { ALERT_DAYS, isDemo, type LiveLine } from '@kitnidoor/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useState } from 'react';
 import { formatTime } from '../formatDeparture.ts';
@@ -53,6 +53,8 @@ export function LeaveBy({ live, sinceS, stopId, timeZone, address }: Props) {
     onSuccess: () => setIsOn(false),
   });
 
+  const canAlert = !isDemo(address.slug);
+
   const changeWalk = (minutes: number) => {
     setWalkMin(minutes);
     localStorage.setItem(WALK_KEY, String(minutes));
@@ -89,7 +91,7 @@ export function LeaveBy({ live, sinceS, stopId, timeZone, address }: Props) {
           <p className="muted">{t(isLearned ? 'leave.chance' : 'leave.new')}</p>
         </>
       )}
-      {support === 'yes' && (
+      {canAlert && support === 'yes' && (
         <button
           type="button"
           disabled={turnOn.isPending || turnOff.isPending}
@@ -100,9 +102,11 @@ export function LeaveBy({ live, sinceS, stopId, timeZone, address }: Props) {
         </button>
       )}
       <p className="muted" role="status">
-        {support !== 'yes'
-          ? t(`alert.${support}`)
-          : isOn && t('alert.active', { days: ALERT_DAYS })}
+        {!canAlert
+          ? t('demo.noAlert')
+          : support !== 'yes'
+            ? t(`alert.${support}`)
+            : isOn && t('alert.active', { days: ALERT_DAYS })}
       </p>
       {(turnOn.isError || turnOff.isError) && (
         <p className="notice notice-error" role="alert">

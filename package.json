@@ -26,6 +26,7 @@
     "db:seed": "npm run db:seed -w @kitnidoor/api",
     "record": "npm run record -w @kitnidoor/recorder --",
     "drive": "npm run drive -w @kitnidoor/simulator --",
+    "demo:sample": "npm run demo -w @kitnidoor/evaluate",
     "eta:evaluate": "npm run evaluate -w @kitnidoor/evaluate --",
     "owner:reset": "npm run owner:reset -w @kitnidoor/api --"
   },

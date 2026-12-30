@@ -170,6 +170,8 @@ export const fetchRoute = (slug: string, routeId: string) =>
   request(routeDetailSchema, 'GET', `${rider(slug)}/routes/${encodeURIComponent(routeId)}`);
 export const riderLive = (slug: string, lineId: string) =>
   `${rider(slug)}/routes/${encodeURIComponent(lineId)}/live`;
+export const DEMO_LIVE = '/api/demo/live';
+export const DEMO_BOARD = '/api/demo/board';
 export const orgLive = (slug: string) => `${org(slug)}/live`;
 
 const trip = (slug: string, tripId: string) => `${org(slug)}/trips/${encodeURIComponent(tripId)}`;

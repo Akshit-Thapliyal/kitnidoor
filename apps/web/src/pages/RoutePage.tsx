@@ -1,10 +1,11 @@
-import { liveLineSchema, type Stop } from '@kitnidoor/shared';
+import { isDemo, liveLineSchema, type Stop } from '@kitnidoor/shared';
 import { useQuery } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiRequestError, fetchRoute, riderLive } from '../api.ts';
 import { ArrivalTime } from '../components/ArrivalTime.tsx';
 import { LeaveBy } from '../components/LeaveBy.tsx';
+import { DemoNotice } from '../components/DemoNotice.tsx';
 import { BusStatus } from '../components/BusStatus.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { LoadError } from '../components/QueryState.tsx';
@@ -97,6 +98,7 @@ export function RoutePage() {
         />
       </Suspense>
       <div className="route-panel">
+        {isDemo(slug) && <DemoNotice slug={slug} isShort />}
         <Link className="back" to={`/r/${slug}`} viewTransition>
           <Icon name="back" />
           {home.data?.org.name ?? t('nav.home')}

@@ -10,6 +10,7 @@ import {
   timeBucket,
   type History,
   type PastTrip,
+  type PlannedStop,
   type Prediction,
   type RoadSpeeds,
   type StopTimes,
@@ -127,8 +128,7 @@ async function getModel(
 }
 
 interface RunningTrip {
-  routeId: string;
-  progress: TripProgress;
+  progress: Pick<TripProgress, 'distanceM' | 'distanceAtMs'>;
   plannedStartAt: Date | null;
   times: StopTimes[];
 }
@@ -136,18 +136,37 @@ interface RunningTrip {
 export async function predict(
   db: Database,
   org: { id: string; timeZone: string },
-  trip: RunningTrip,
+  trip: RunningTrip & { routeId: string },
   now: Date,
 ): Promise<{ predictions: Prediction[]; basis: PredictionBasis }> {
-  const { distanceM, distanceAtMs } = trip.progress;
   const { stops } = await measureRoute(db, org.id, trip.routeId);
   const { history, roads } = await getModel(db, org, trip.routeId, now);
+  return predictTrip({ ...trip, stops, history, roads, timeZone: org.timeZone, now });
+}
+
+/** Turns what is known about a route and one bus into arrival times. Also used by the demo. */
+export function predictTrip({
+  stops,
+  history,
+  roads,
+  timeZone,
+  now,
+  progress: { distanceM, distanceAtMs },
+  plannedStartAt,
+  times,
+}: RunningTrip & {
+  stops: readonly PlannedStop[];
+  history: History;
+  roads: RoadSpeeds | null;
+  timeZone: string;
+  now: Date;
+}): { predictions: Prediction[]; basis: PredictionBasis } {
   const expected = expectTimes({
     stops,
     history,
     roads,
-    bucket: timeBucket(now, org.timeZone),
-    hour: localClock(now, org.timeZone).hour,
+    bucket: timeBucket(now, timeZone),
+    hour: localClock(now, timeZone).hour,
   });
   const { tripCount } = history;
   const isLearned = tripCount >= RELIABLE_TRIPS;
@@ -159,8 +178,7 @@ export async function predict(
 
   const firstM = stops[0]?.distanceM ?? 0;
   const isAtStart = distanceM <= firstM + STOP_RADIUS_M;
-  const waitS =
-    isAtStart && trip.plannedStartAt ? (trip.plannedStartAt.getTime() - now.getTime()) / 1000 : 0;
+  const waitS = isAtStart && plannedStartAt ? (plannedStartAt.getTime() - now.getTime()) / 1000 : 0;
   const isWaiting = waitS > 0;
   return {
     basis,
@@ -172,7 +190,7 @@ export async function predict(
         distanceM: isWaiting ? firstM : distanceM,
         measuredAgoS: Math.max(0, (now.getTime() - distanceAtMs) / 1000),
         waitS,
-        pace: paceOf(expected, trip.times),
+        pace: paceOf(expected, times),
       },
       isLearned ? ERRORS.learned : ERRORS.newRoute,
     ),
