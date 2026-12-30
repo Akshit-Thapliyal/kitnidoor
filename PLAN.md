@@ -145,6 +145,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 ## Stage 6: Incidents and alerts
 
+**State:** built. A real push message reached Chrome on a computer. A phone has not been tried.
+
 **Goal:** the system notices problems before riders complain (F6).
 
 **Tasks**

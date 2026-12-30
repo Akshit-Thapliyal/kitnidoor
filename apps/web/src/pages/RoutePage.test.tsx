@@ -158,3 +158,39 @@ it('is in Hindi when Hindi was chosen before', async () => {
   expect(await screen.findByRole('heading', { name: 'लाइव' })).toBeTruthy();
   expect(document.querySelector('.eta')?.textContent).toBe('6 मिनट');
 });
+
+const leave = (text: RegExp) => screen.findByText(text, { selector: '.leave-time' });
+
+it('says when to leave for the walk that was chosen, and remembers it', async () => {
+  localStorage.setItem('kitnidoor.walkMin', '2');
+  show({ trips: [trip()] }, route, `?stop=${LAST}`);
+  // 280 s are left to be there, and the walk takes 120 s of them.
+  expect(await leave(/^Leave by \d/)).toBeTruthy();
+  expect(screen.getByText(/this route is still new/)).toBeTruthy();
+  const choice = screen.getByRole('combobox', { name: 'Your walk to the stop' });
+  await userEvent.selectOptions(choice, '5 min');
+  expect(await leave(/^Leave now$/)).toBeTruthy();
+  await userEvent.selectOptions(choice, '10 min');
+  expect(await leave(/^You may miss this bus$/)).toBeTruthy();
+  expect(localStorage.getItem('kitnidoor.walkMin')).toBe('10');
+});
+
+const learned = { method: 'history', tripCount: 30 } as const;
+
+it('promises a chance on a route it has learned', async () => {
+  show({ trips: [trip({ basis: learned })] }, route, `?stop=${LAST}`);
+  expect(await screen.findByText(/About 9 in 10/)).toBeTruthy();
+});
+
+it('gives no advice from an old position', async () => {
+  show({ trips: [trip({ basis: learned }, 90)] }, route, `?stop=${LAST}`);
+  expect(await screen.findByRole('combobox')).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: /Last seen/ })).toBeTruthy();
+  expect(document.querySelector('.leave-time')).toBeNull();
+});
+
+it('explains when the browser cannot show alerts', async () => {
+  show({ trips: [trip()] }, route, `?stop=${LAST}`);
+  expect(await screen.findByText('This browser cannot show alerts.')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Tell me when to leave' })).toBeNull();
+});

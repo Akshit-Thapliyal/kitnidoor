@@ -45,6 +45,8 @@ export interface Arrival {
   etaS: number;
   earliestS: number;
   latestS: number;
+  /** Be at the stop by then, and 9 of 10 buses are caught. */
+  leaveS: number;
   isLive: boolean;
 }
 
@@ -56,12 +58,13 @@ export function arrivalsAt({ trips }: LiveLine, stopId: string, sinceS: number):
       if (freshness === 'lost') return [];
       return trip.arrivals
         .filter((arrival) => arrival.stopId === stopId)
-        .map(({ etaS, earliestS, latestS }) => ({
+        .map(({ etaS, earliestS, latestS, leaveS }) => ({
           tripId: trip.id,
           vehicle: trip.vehicle,
           etaS: Math.max(0, etaS - sinceS),
           earliestS: Math.max(0, earliestS - sinceS),
           latestS: Math.max(0, latestS - sinceS),
+          leaveS: Math.max(0, leaveS - sinceS),
           isLive: freshness === 'live',
         }));
     })

@@ -1113,3 +1113,37 @@ td {
   text-align: left;
   color: var(--muted);
 }
+
+.leave {
+  display: grid;
+  gap: 0.5rem;
+  justify-items: start;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--rule);
+}
+.leave label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+.leave select {
+  width: auto;
+}
+.leave-time {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.incident {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--error);
+  font-weight: 600;
+}
+.plain {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

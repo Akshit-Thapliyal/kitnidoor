@@ -18,6 +18,8 @@ import { SessionStore } from './security/sessions.ts';
 import { registerOriginCheck } from './security/origin.ts';
 import { keepTidy } from './services/housekeeping.ts';
 import { LiveHub } from './services/hub.ts';
+import { webPushSender } from './services/push.ts';
+import { watchTrips } from './services/watch.ts';
 
 const MAP_HOST = 'https://tiles.openfreemap.org';
 // Draws a line along the roads, when a dispatcher asks for it.
@@ -65,16 +67,19 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   const sessions = new SessionStore(db, config.NODE_ENV === 'production');
   const logProblem = (error: unknown) => app.log.error({ err: loggable(error) }, 'Live updates');
   const hub = new LiveHub(logProblem);
+  const push = webPushSender(db);
   const stopTidying = keepTidy(db, hub, logProblem);
+  const stopWatching = watchTrips(db, hub, push, logProblem);
   // Before the server waits for open connections to end, so that it does not wait for these.
   app.addHook('preClose', (done) => {
     stopTidying();
+    stopWatching();
     hub.close();
     done();
   });
   authRoutes(app, db, sessions);
   linkRoutes(app, db, sessions);
-  riderRoutes(app, db, sessions, hub);
+  riderRoutes(app, db, sessions, hub, push);
   await orgRoutes(app, db, sessions, hub);
 
   const hasWebBuild = existsSync(path.join(webDist, 'index.html'));

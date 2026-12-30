@@ -20,6 +20,7 @@ import {
 } from '@kitnidoor/shared';
 import type { Database } from '../db/client.ts';
 import { AppError, notFound } from '../errors.ts';
+import { describeIncident, listIncidents } from '../repositories/incidents.ts';
 import { lockOrganization } from '../repositories/organizations.ts';
 import {
   findByStatus,
@@ -306,15 +307,17 @@ export async function getTrip(db: Database, org: Org, tripId: string): Promise<T
   const { orgId, timeZone } = org;
   const trip = await findTrip(db, orgId, tripId);
   if (!trip) throw notFound('This trip');
-  const [{ stops }, events] = await Promise.all([
+  const [{ stops }, events, incidents] = await Promise.all([
     measureRoute(db, orgId, trip.routeId),
     listStopEvents(db, [tripId]),
+    listIncidents(db, [tripId]),
   ]);
   const timeOf = (seq: number, kind: 'arrived' | 'departed') =>
     events.find((event) => event.seq === seq && event.kind === kind)?.at.toISOString() ?? null;
   return {
     ...describeTrip(trip),
     timeZone,
+    incidents: incidents.map(describeIncident),
     stops: stops.map(({ name }, seq) => ({
       name,
       arrivedAt: timeOf(seq, 'arrived'),

@@ -6,4 +6,5 @@ export * from './predict.ts';
 export * from './errors.ts';
 export * from './track.ts';
 export * from './learn.ts';
+export * from './incidents.ts';
 export * from './roads.ts';

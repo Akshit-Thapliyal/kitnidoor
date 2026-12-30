@@ -36,6 +36,38 @@ const editor = {
   [`PUT ${URL}`]: { status: 204 },
 };
 
+it('puts buses with a problem first and says what is wrong', async () => {
+  const bus = (n: number, incidents: object[]) => {
+    const id = `9d1f3f4e-7c0b-4a55-9b0e-3a4d3f1b7a0${n}`;
+    const startedAt = new Date().toISOString();
+    const trip = {
+      id,
+      lineId: LINE,
+      routeName: `Route ${n}`,
+      routeCode: `R${n}`,
+      routeColor: '#123456',
+      vehicle: `Bus ${n}`,
+      driver: 'Test Driver',
+      plannedStartAt: null,
+      startedAt,
+      lastPointAt: null,
+      endedAt: null,
+      endReason: null,
+    };
+    const live = { id, vehicle: trip.vehicle, position: null, distanceM: null, isOffRoute: false };
+    return { ...live, trip, incidents };
+  };
+  const problem = { kind: 'stalled', openedAt: new Date().toISOString(), closedAt: null };
+  openApp('/w/campus', {
+    ...workspace,
+    'GET /api/orgs/campus/live': { body: { trips: [bus(1, []), bus(2, [problem])] } },
+  });
+  expect(await screen.findByText('1 of 2 buses need attention.')).toBeTruthy();
+  expect(screen.getByText(/Not moving, noticed/)).toBeTruthy();
+  const page = document.body.textContent ?? '';
+  expect(page.indexOf('Bus 2')).toBeLessThan(page.indexOf('Bus 1'));
+});
+
 describe('the route editor', () => {
   const addPlace = async (user: ReturnType<typeof userEvent.setup>, button: string, at: string) => {
     await user.type(screen.getByLabelText('Or enter latitude, longitude'), at);

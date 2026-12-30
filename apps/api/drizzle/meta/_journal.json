@@ -50,6 +50,13 @@
       "when": 1798667050742,
       "tag": "0006_borrowed_speeds",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798669030232,
+      "tag": "0007_incidents_and_alerts",
+      "breakpoints": true
     }
   ]
 }

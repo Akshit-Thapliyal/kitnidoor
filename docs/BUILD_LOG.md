@@ -11,9 +11,10 @@ A running record, so work can resume after an interruption.
 | 1 | Built and checked locally, in development and production builds. Live on Render. Not tried on a phone |
 | 2 | Built and checked locally, with isolation tests over every workspace endpoint |
 | 3 | Built and checked in a browser, with a keyboard-only test. The 20-place map comparison waits for the owner |
-| 4 | Built. Driven on an Android emulator with a locked screen. Not tried on a real phone |
+| 4 | Built. Driven on an Android emulator: locked for 3 minutes, largest gap 5.6 s, stop passed without signal off by 1.9 s. Not tried on a real phone |
 | 5 | Done. Error 93 s against 189 s for average speed, on test days. A new route needs 20 trips |
-| 6 | In progress |
+| 6 | Built. A real push message reached Chrome through Google's push service. Not tried on a phone |
+| 7 | In progress |
 
 ## Decisions
 - Local and test database is PGlite with PostGIS (nothing to install). CI also runs against a real PostGIS server.

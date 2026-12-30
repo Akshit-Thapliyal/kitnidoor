@@ -1,4 +1,6 @@
 import {
+  pushKeySchema,
+  type NewAlert,
   apiErrorSchema,
   batchResultSchema,
   deviceCodeSchema,
@@ -91,6 +93,13 @@ export const get = <T>(schema: z.ZodType<T>, url: string) => request(schema, 'GE
 const nothing = z.undefined();
 const org = (slug: string) => `/api/orgs/${encodeURIComponent(slug)}`;
 const rider = (slug: string) => `/api/rider/${encodeURIComponent(slug)}`;
+
+export const fetchPushKey = () => request(pushKeySchema, 'GET', '/api/push-key');
+const alertOf = (slug: string, lineId: string) => `${rider(slug)}/routes/${lineId}/alert`;
+export const saveAlert = (slug: string, lineId: string, input: NewAlert) =>
+  request(nothing, 'PUT', alertOf(slug, lineId), input);
+export const deleteAlert = (slug: string, lineId: string, endpoint: string) =>
+  request(nothing, 'DELETE', alertOf(slug, lineId), { endpoint });
 
 export const fetchMe = () => request(meSchema, 'GET', '/api/auth/me');
 export const signUp = (input: Signup) => request(meSchema, 'POST', '/api/auth/signup', input);

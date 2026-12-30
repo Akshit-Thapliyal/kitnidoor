@@ -11,6 +11,8 @@ const PATHS = {
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
   direction: 'M12 4l6 15-6-4-6 4z',
   phone: 'M8 3h8v18H8zM11 18h2',
+  bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
+  warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
   back: 'M19 12H5M11 6l-6 6 6 6',
 } as const;
 

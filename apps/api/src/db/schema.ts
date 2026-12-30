@@ -315,6 +315,75 @@ export const stopEvents = pgTable(
   (table) => [primaryKey({ columns: [table.tripId, table.seq, table.kind] })],
 );
 
+/** A problem of a trip. It opens once, and closes when the trip is fine again or over. */
+export const incidents = pgTable(
+  'incidents',
+  {
+    id: id(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: ['silent', 'off_route', 'stalled', 'late'] }).notNull(),
+    openedAt: timestamptz('opened_at').notNull(),
+    closedAt: timestamptz('closed_at'),
+  },
+  (table) => [
+    index('incidents_trip_idx').on(table.tripId),
+    uniqueIndex('incidents_one_open')
+      .on(table.tripId, table.kind)
+      .where(sql`closed_at IS NULL`),
+  ],
+);
+
+/** The key pair that proves to browsers' push services that messages come from this site. */
+export const pushKeys = pgTable('push_keys', {
+  /** Always 1, so there can only be one pair. */
+  id: integer('id').primaryKey(),
+  publicKey: text('public_key').notNull(),
+  privateKey: text('private_key').notNull(),
+});
+
+/** One rider's browser that wants to know when to leave for one stop. */
+export const pushAlerts = pgTable(
+  'push_alerts',
+  {
+    id: id(),
+    orgId: orgId(),
+    lineId: uuid('line_id').notNull(),
+    stopId: uuid('stop_id')
+      .notNull()
+      .references(() => stops.id, { onDelete: 'cascade' }),
+    /** Only for private workspaces, where access is checked again before each message. */
+    userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    walkS: integer('walk_s').notNull(),
+    language: text('language', { enum: ['en', 'hi'] }).notNull(),
+    createdAt: timestamptz('created_at').notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('push_alerts_browser_line').on(table.endpoint, table.lineId),
+    index('push_alerts_line_idx').on(table.orgId, table.lineId),
+  ],
+);
+
+/** What was sent already. The key makes a second message about the same thing impossible. */
+export const pushSent = pgTable(
+  'push_sent',
+  {
+    alertId: uuid('alert_id')
+      .notNull()
+      .references(() => pushAlerts.id, { onDelete: 'cascade' }),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    sentAt: timestamptz('sent_at').notNull(),
+    kind: text('kind', { enum: ['leave', 'silent', 'off_route', 'stalled', 'late'] }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.alertId, table.tripId, table.kind] })],
+);
+
 export const driverDevices = pgTable(
   'driver_devices',
   {

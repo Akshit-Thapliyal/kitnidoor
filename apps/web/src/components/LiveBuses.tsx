@@ -1,4 +1,4 @@
-import { liveOrgSchema, type Trip } from '@kitnidoor/shared';
+import { liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shared';
 import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
@@ -7,6 +7,8 @@ import { formatAgo, useI18n } from '../i18n/index.tsx';
 import { busNow, type Bus } from '../live/buses.ts';
 import { useLive } from '../live/useLive.ts';
 import { useNow } from '../useNow.ts';
+import { INCIDENTS } from './incidents.ts';
+import { Icon } from './Icon.tsx';
 import { ActionError, Loading, LoadError } from './QueryState.tsx';
 import { RouteBadge } from './RouteBadge.tsx';
 
@@ -17,7 +19,15 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
   const now = useNow();
   const live = useLive(orgLive(slug), liveOrgSchema);
   const sinceS = Math.max(0, (now - live.dataUpdatedAt) / 1000);
-  const rows = live.data?.trips.map((entry) => ({ trip: entry.trip, bus: busNow(entry, sinceS) }));
+  const rows = live.data?.trips
+    .map((entry) => ({
+      trip: entry.trip,
+      incidents: entry.incidents,
+      bus: busNow(entry, sinceS),
+    }))
+    // Problems first. The order of the others stays, so the list does not jump.
+    .sort((a, b) => Number(b.incidents.length > 0) - Number(a.incidents.length > 0));
+  const troubled = rows?.filter(({ incidents }) => incidents.length > 0).length ?? 0;
   return (
     <section>
       <div className="part-heading">
@@ -47,9 +57,21 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
               lineIds={[...new Set(rows.map(({ trip }) => trip.lineId))].sort()}
             />
           </Suspense>
+          <p role="status">
+            {troubled === 0
+              ? 'No problems right now.'
+              : `${troubled} of ${rows.length} ${rows.length === 1 ? 'bus needs' : 'buses need'} attention.`}
+          </p>
           <ul className="members">
-            {rows.map(({ trip, bus }) => (
-              <LiveRow key={trip.id} slug={slug} trip={trip} bus={bus} canEnd={canEnd} />
+            {rows.map(({ trip, bus, incidents }) => (
+              <LiveRow
+                key={trip.id}
+                slug={slug}
+                trip={trip}
+                bus={bus}
+                incidents={incidents}
+                canEnd={canEnd}
+              />
             ))}
           </ul>
         </>
@@ -62,13 +84,17 @@ function LiveRow({
   slug,
   trip,
   bus,
+  incidents,
   canEnd,
 }: {
   slug: string;
   trip: Trip;
   bus: Bus;
+  incidents: Incident[];
   canEnd: boolean;
 }) {
+  const { t } = useI18n();
+  const now = useNow();
   const end = useMutation({ mutationFn: () => endTrip(slug, trip.id) });
   return (
     <li>
@@ -79,6 +105,12 @@ function LiveRow({
             <strong>{trip.vehicle}</strong> · {trip.driver}
             <br />
             <BusState bus={bus} />
+            {incidents.map(({ kind, openedAt }) => (
+              <span key={kind} className="incident">
+                <Icon name="warning" />
+                {INCIDENTS[kind]} {formatAgo(Math.max(0, now - Date.parse(openedAt)) / 1000, t)}
+              </span>
+            ))}
           </span>
         </Link>
         {canEnd && (

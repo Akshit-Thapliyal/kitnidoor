@@ -110,6 +110,7 @@ Roles: **owner** (everything), **dispatcher** (routes, vehicles, trips), **drive
 - F6.2 An incident opens once, updates in place and closes when the condition clears. Separate open and close thresholds prevent flapping.
 - F6.3 A rider sets their walking time to the stop. The page shows a "leave by" time chosen for a 90% chance of catching the vehicle, and can send one alert at that moment. They can also be told about incidents. Alerts use browser push. Public riders need no account.
 - F6.4 A rider gets at most one arrival alert and one alert per incident for each trip.
+- F6.5 After "time to leave", an alert stays quiet about other vehicles of the route for 3 hours. It ends after 30 days.
 - F6.6 Where push is unsupported, the page explains it. On iPhone, the page must first be added to the Home Screen.
 - F6.7 A private-route alert never shows the route or stop name on the lock screen, only "Your bus is about 8 minutes away".
 - F6.8 The evaluation reports how often following "leave by" would have caught the vehicle, against the promised 90%, and the average wait at the stop. If it misses the promise, the wording in the app changes to match the measured figure.
@@ -199,7 +200,9 @@ All tenant tables have `org_id`. Times are stored in UTC; each organisation has 
 | position_pings | id (made on the device), trip_id, recorded_at, received_at, location, accuracy_m, distance_m, rejected_reason |
 | stop_events | trip_id, route_stop_id, arrived_at, departed_at |
 | incidents | trip_id, kind, opened_at, closed_at, details |
-| push_subscriptions | org_id, route_stop_id, endpoint, keys, walk_minutes, expires_at |
+| push_alerts | org_id, line_id, stop_id, user_id (private workspaces only), endpoint, keys, walk_s, language, created_at |
+| push_sent | alert_id, trip_id, kind, sent_at. The key makes repeats impossible |
+| push_keys | One key pair for the whole site |
 | borrowed_speeds | route_id, city, speeds (for each piece and hour), fetched_at |
 
 Important constraints: a school organisation must be private (database check, not only application code); one active trip per vehicle and per driver (partial unique indexes); one stop event per trip and stop; one open incident per trip and kind; spatial index on `stops.location`; index on `position_pings (trip_id, recorded_at)`.
@@ -273,7 +276,7 @@ JSON under `/api`. Errors: `{ "error": { "code", "message", "fields?" } }`. List
 | Trips | `GET, POST .../trips`; `GET .../trips/:id`; `POST .../trips/:id/end` |
 | Points | `POST .../trips/:id/pings` (1-100 points; only that trip's driver) |
 | Incidents | `GET .../incidents` |
-| Rider | `GET /rider/:slug`; `GET /rider/:slug/stops/:id/arrivals`; `POST, DELETE /rider/:slug/alerts`. Private workspaces need a session with access to that route |
+| Rider | `GET /rider/:slug`; `GET /rider/:slug/stops/:id/arrivals`; `PUT, DELETE /rider/:slug/routes/:id/alert`; `GET /push-key`. Private workspaces need a session with access to that route |
 | Live | `WS /ws`: subscribe to one permitted route or, as a dispatcher, a whole organisation |
 
 The WebSocket sends a full snapshot on subscribe, then updates. After a reconnect the client takes a new snapshot, so missed messages do not matter.

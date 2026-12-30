@@ -4,6 +4,7 @@ import { lazy, Suspense, useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiRequestError, fetchRoute, riderLive } from '../api.ts';
 import { ArrivalTime } from '../components/ArrivalTime.tsx';
+import { LeaveBy } from '../components/LeaveBy.tsx';
 import { BusStatus } from '../components/BusStatus.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { LoadError } from '../components/QueryState.tsx';
@@ -126,6 +127,15 @@ export function RoutePage() {
               sinceS={sinceS}
               stopId={stop.id}
               plannedAt={plannedTime(stop)}
+            />
+            <LeaveBy
+              // Another stop starts with its own state.
+              key={stop.id}
+              live={live.data}
+              sinceS={sinceS}
+              stopId={stop.id}
+              timeZone={route.timeZone}
+              address={{ slug, lineId: route.id }}
             />
           </StopCard>
         ) : (

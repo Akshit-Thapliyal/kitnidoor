@@ -2,6 +2,7 @@ import { headingAtDeg, nextDeparture } from '@kitnidoor/eta';
 import { freshnessOf, type LiveLine, type LiveOrg, type RouteDetail } from '@kitnidoor/shared';
 import type { Database } from '../db/client.ts';
 import { notFound } from '../errors.ts';
+import { describeIncident, listIncidents } from '../repositories/incidents.ts';
 import { findByStatus, listDepartures, listRouteStops } from '../repositories/routes.ts';
 import {
   describeTrip,
@@ -100,6 +101,11 @@ export async function getLiveLine(
 /** What dispatchers see: every bus that is out. */
 export async function getLiveOrg(db: Database, orgId: string, now: Date): Promise<LiveOrg> {
   const active = await listActiveTrips(db, orgId);
+  const open = await listIncidents(
+    db,
+    active.map(({ id }) => id),
+    true,
+  );
   return {
     trips: await Promise.all(
       active.map(async (trip) => ({
@@ -107,6 +113,7 @@ export async function getLiveOrg(db: Database, orgId: string, now: Date): Promis
         vehicle: trip.vehicle,
         ...describePosition(trip, await measureRoute(db, orgId, trip.routeId), now),
         trip: describeTrip(trip),
+        incidents: open.filter(({ tripId }) => tripId === trip.id).map(describeIncident),
       })),
     ),
   };

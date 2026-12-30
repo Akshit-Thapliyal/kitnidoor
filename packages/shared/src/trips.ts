@@ -32,6 +32,13 @@ export const tripSchema = z.object({
 });
 export type Trip = z.infer<typeof tripSchema>;
 
+export const incidentSchema = z.object({
+  kind: z.enum(['silent', 'off_route', 'stalled', 'late']),
+  openedAt: z.iso.datetime(),
+  closedAt: z.iso.datetime().nullable(),
+});
+export type Incident = z.infer<typeof incidentSchema>;
+
 export const tripPageSchema = z.object({
   timeZone: z.string(),
   trips: z.array(tripSchema),
@@ -41,6 +48,7 @@ export type TripPage = z.infer<typeof tripPageSchema>;
 
 export const tripDetailSchema = tripSchema.extend({
   timeZone: z.string(),
+  incidents: z.array(incidentSchema),
   stops: z.array(
     z.object({
       name: z.string(),
@@ -144,7 +152,11 @@ export type LiveLine = z.infer<typeof liveLineSchema>;
 
 export const liveOrgSchema = z.object({
   trips: z.array(
-    liveTripSchema.omit({ arrivals: true, basis: true, passed: true }).extend({ trip: tripSchema }),
+    liveTripSchema.omit({ arrivals: true, basis: true, passed: true }).extend({
+      trip: tripSchema,
+      /** What is wrong now. */
+      incidents: z.array(incidentSchema),
+    }),
   ),
 });
 export type LiveOrg = z.infer<typeof liveOrgSchema>;

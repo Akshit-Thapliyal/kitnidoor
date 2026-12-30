@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { fetchTrip, fetchTrips } from '../api.ts';
+import { INCIDENTS } from '../components/incidents.ts';
 import { Icon } from '../components/Icon.tsx';
 import { Loading, LoadError } from '../components/QueryState.tsx';
 import { RouteBadge } from '../components/RouteBadge.tsx';
@@ -121,6 +122,19 @@ export function TripPage() {
         {startText(trip)}
       </p>
       {trip.endReason && <p className="muted">{ENDINGS[trip.endReason]}</p>}
+      {trip.incidents.length > 0 && (
+        <section>
+          <h2>Problems on this trip</h2>
+          <ul className="plain">
+            {trip.incidents.map(({ kind, openedAt, closedAt }) => (
+              <li key={kind + openedAt}>
+                {INCIDENTS[kind]} {clock(openedAt, timeZone)}
+                {closedAt ? ` to ${clock(closedAt, timeZone)}` : ', still going on'}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="table-frame">
         <table>
           <caption className="visually-hidden">When the bus was at each stop</caption>

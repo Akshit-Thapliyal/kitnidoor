@@ -38,7 +38,12 @@ export interface TripProgress {
   distanceAtMs: number | null;
   offRouteSinceMs: number | null;
   misses: number;
+  /** Where and when the bus last got clearly further. Missing in trips from before this existed. */
+  still?: { distanceM: number; sinceMs: number } | null;
 }
+
+/** Less progress than this is standing still. GPS alone moves a parked bus by some metres. */
+const STILL_M = 50;
 
 export interface StopEvent {
   stopIndex: number;
@@ -61,6 +66,7 @@ export const newTrip = (): TripProgress => ({
   distanceAtMs: null,
   offRouteSinceMs: null,
   misses: 0,
+  still: null,
 });
 
 function isReachable(from: Fix, to: Fix): boolean {
@@ -161,11 +167,15 @@ export function advanceTrip(
     next.distanceM = restarted?.distanceM ?? null;
     next.distanceAtMs = fix.atMs;
     next.misses = 0;
+    next.still = null;
     return { progress: next, events: [], rejected: null };
   }
   next.misses = 0;
   next.distanceM = Math.max(progress.distanceM ?? 0, place.distanceM);
   next.distanceAtMs = fix.atMs;
+  if (!progress.still || next.distanceM >= progress.still.distanceM + STILL_M) {
+    next.still = { distanceM: next.distanceM, sinceMs: fix.atMs };
+  }
   const from =
     progress.distanceM !== null && progress.distanceAtMs !== null
       ? { distanceM: progress.distanceM, atMs: progress.distanceAtMs }
