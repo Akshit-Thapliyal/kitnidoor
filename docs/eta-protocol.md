@@ -22,6 +22,7 @@ A route is one exact list of stops. It takes part if all of these hold:
 - A trip is dropped if it was ever more than 90 minutes off its timetable, because its GPS probably belongs to another trip.
 - A stop time is dropped if it is earlier than the one before it, or if the departure is before the arrival.
 - Everything dropped is counted and published.
+- **Added after the first look at validation days, before any test day was scored:** a route is left out if a bus would need more than 90 km/h between two neighbouring stops. The archive stores unknown places as 0,0, which put stops 9,000 km away and made every method based on distance meaningless.
 
 ## Split by day
 

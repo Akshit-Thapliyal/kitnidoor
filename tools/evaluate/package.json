@@ -1,0 +1,13 @@
+{
+  "name": "@kitnidoor/evaluate",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "evaluate": "node src/run.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kitnidoor/eta": "*"
+  }
+}

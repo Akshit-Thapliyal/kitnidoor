@@ -188,7 +188,7 @@ All tenant tables have `org_id`. Times are stored in UTC; each organisation has 
 | memberships | org_id, user_id, role |
 | route_access | org_id, user_id, line_id (which routes a parent may see) |
 | sessions | token_hash, user_id, expires_at |
-| driver_devices | org_id, user_id, token_hash, label, last_seen_at, revoked_at |
+| driver_devices | org_id, user_id, token_hash, label, last_seen_at (unlinking deletes the row) |
 | one_time_links | token_hash, purpose (invite / reset), org_id, role, expires_at, used_at |
 | vehicles | org_id, label, archived_at |
 | routes | org_id, name, code, color, path (LineString), length_m, status, line_id (the same for every version) |

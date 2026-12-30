@@ -123,7 +123,14 @@ export const liveTripSchema = z.object({
   distanceM: z.number().nullable(),
   isOffRoute: z.boolean(),
   arrivals: z.array(
-    z.object({ stopId: z.uuid(), etaS: z.number(), earliestS: z.number(), latestS: z.number() }),
+    z.object({
+      stopId: z.uuid(),
+      etaS: z.number(),
+      earliestS: z.number(),
+      latestS: z.number(),
+      /** Be at the stop by then, and 9 of 10 buses are caught. */
+      leaveS: z.number(),
+    }),
   ),
   basis: predictionBasisSchema,
   /** Stops this bus has already reached. */

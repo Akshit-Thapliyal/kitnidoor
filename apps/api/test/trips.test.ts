@@ -145,10 +145,10 @@ describe('sending points', () => {
     expect(trip?.vehicle).toBe(label);
     expect(trip?.position?.headingDeg).toBeCloseTo(90, 0);
     // The timetable gives 1956 m in 360 s, so the last 756 m would take 139 s. This bus drove
-    // nearly twice as fast, which counts up to the limit of 0.6: about 83 s.
+    // nearly twice as fast, which counts up to the limit of 0.9: about 125 s.
     expect(trip?.arrivals).toHaveLength(1);
-    expect(trip?.arrivals[0]?.etaS).toBeGreaterThan(78);
-    expect(trip?.arrivals[0]?.etaS).toBeLessThan(88);
+    expect(trip?.arrivals[0]?.etaS).toBeGreaterThan(120);
+    expect(trip?.arrivals[0]?.etaS).toBeLessThan(130);
     expect(trip?.passed).toHaveLength(2);
 
     const detail = tripDetailSchema.parse(

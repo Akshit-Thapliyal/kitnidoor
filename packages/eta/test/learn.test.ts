@@ -52,8 +52,8 @@ describe('expected times', () => {
 
   it('move only a little for one trip and nearly all the way for many', () => {
     const one = expectTimes({ ...NOW, history: history([trip(120, 300)]) });
-    // First all trips: 1/6 of 120 + 5/6 of 300 = 270. Then the bucket: 1/6 of 120 + 5/6 of 270.
-    expect(one.travelS[0]).toBeCloseTo(245, 6);
+    // First all trips: half of 120 and half of 300 = 210. Then this time of day: 165.
+    expect(one.travelS[0]).toBeCloseTo(165, 6);
     const many = expectTimes({
       ...NOW,
       history: history(Array.from({ length: 100 }, () => trip(120, 300))),
@@ -102,13 +102,14 @@ describe('the pace of this trip', () => {
 
   it('compares the last pieces of road with what was expected', () => {
     expect(paceOf(expected, [])).toBe(1);
-    expect(paceOf(expected, trip(360, 0).times.slice(0, 2))).toBeCloseTo(1.2, 6);
-    expect(paceOf(expected, trip(360, 240).times)).toBeCloseTo(1, 6);
+    expect(paceOf(expected, trip(285, 0).times.slice(0, 2))).toBeCloseTo(0.95, 6);
+    // 330 s and 240 s instead of twice 300 s.
+    expect(paceOf(expected, trip(330, 240).times)).toBeCloseTo(0.95, 6);
   });
 
-  it('is limited, so one long red light does not ruin the prediction', () => {
-    expect(paceOf(expected, trip(3000, 0).times.slice(0, 2))).toBe(1.8);
-    expect(paceOf(expected, trip(10, 0).times.slice(0, 2))).toBe(0.6);
+  it('is limited, and a slow piece does not count, as it says nothing about the next', () => {
+    expect(paceOf(expected, trip(3000, 0).times.slice(0, 2))).toBe(1);
+    expect(paceOf(expected, trip(10, 0).times.slice(0, 2))).toBe(0.9);
   });
 });
 
@@ -123,11 +124,9 @@ describe('predictions from times', () => {
     ]);
   });
 
-  it('let the pace fade with distance', () => {
-    const slow = predictFromTimes(stops, expected, { ...idle, distanceM: 0, pace: 1.5 });
-    expect(slow[1]?.etaS).toBe(300);
-    // After 330 s the extra half has faded to exp(-330 / 900) of it: 400 * (1 + 0.5 * 0.693).
-    expect(slow[2]?.etaS).toBe(330 + Math.round(400 * (1 + 0.5 * Math.exp(-330 / 900))));
+  it('scale the time on the road by the pace, but not the time at stops', () => {
+    const quick = predictFromTimes(stops, expected, { ...idle, distanceM: 0, pace: 0.9 });
+    expect(quick.map(({ etaS }) => etaS)).toEqual([0, 180, 180 + 30 + 360]);
   });
 
   it('take off the time since the last point, and wait for a planned start', () => {

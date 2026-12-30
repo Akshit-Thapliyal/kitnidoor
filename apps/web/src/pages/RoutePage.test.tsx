@@ -38,7 +38,7 @@ const trip = (changes: Partial<LiveTrip> = {}, ageS = 5): LiveTrip => ({
   position: { location: [77.21, 28.6], headingDeg: 90, ageS },
   distanceM: 1000,
   isOffRoute: false,
-  arrivals: [{ stopId: LAST, etaS: 400, earliestS: 310, latestS: 500 }],
+  arrivals: [{ stopId: LAST, etaS: 400, earliestS: 310, leaveS: 280, latestS: 500 }],
   basis: { method: 'distance', tripCount: 0 },
   passed: [{ stopId: FIRST, at: '2027-01-01T03:00:00.000Z' }],
   ...changes,
@@ -100,7 +100,7 @@ it('lists the next two buses, and says when all have passed', async () => {
   const later = trip({
     id: '9d1f3f4e-7c0b-4a55-9b0e-3a4d3f1b7a02',
     vehicle: 'Bus 7',
-    arrivals: [{ stopId: LAST, etaS: 1300, earliestS: 1000, latestS: 1600 }],
+    arrivals: [{ stopId: LAST, etaS: 1300, earliestS: 1000, leaveS: 900, latestS: 1600 }],
   });
   show({ trips: [later, trip()] }, route, `?stop=${LAST}`);
   expect(await screen.findByText('Then 21 min with Bus 7')).toBeTruthy();

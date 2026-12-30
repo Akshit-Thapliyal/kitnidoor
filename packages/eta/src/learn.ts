@@ -1,4 +1,10 @@
-import { averageSpeedMps, withRange, type PlannedStop, type Prediction } from './predict.ts';
+import {
+  averageSpeedMps,
+  withRange,
+  type MeasuredErrors,
+  type PlannedStop,
+  type Prediction,
+} from './predict.ts';
 import type { RoadSpeeds } from './roads.ts';
 import { localClock } from './schedule.ts';
 
@@ -16,21 +22,32 @@ export interface PastTrip {
   times: TripTimes;
 }
 
-/** Choices that only an evaluation on validation days may change. These have not been tuned yet. */
-export const SETTINGS = {
+export interface Settings {
   /** History counts as much as the fallback after this many trips. */
-  trust: 5,
-  minPace: 0.6,
-  maxPace: 1.8,
-  /** The pace of the last few stops says little about traffic this far ahead. */
-  paceFadeS: 900,
+  trust: number;
+  /** The limits of the pace of this trip. 0.9 means 10% less time than usual. */
+  minPace: number;
+  maxPace: number;
   /** How many finished pieces of road the pace looks back at. */
-  paceSegments: 3,
+  paceSegments: number;
   /** Seconds at a stop, until some have been measured. */
-  dwellS: 15,
+  dwellS: number;
   /** Borrowed speeds are used only if they cover this share of the route. */
+  minRoadCoverage: number;
+}
+
+/**
+ * Chosen on validation days with `npm run eta:evaluate -- --tune`. The highest pace is 1 because
+ * one slow piece says almost nothing about the next: usually it was a stop or a red light.
+ */
+export const SETTINGS: Settings = {
+  trust: 1,
+  minPace: 0.9,
+  maxPace: 1,
+  paceSegments: 3,
+  dwellS: 15,
   minRoadCoverage: 0.5,
-} as const;
+};
 
 /** Traffic repeats by time of day and differs at weekends. More buckets would each learn slower. */
 export function timeBucket(at: Date, timeZone: string): string {
@@ -104,16 +121,16 @@ export function learnHistory(trips: readonly PastTrip[], stopCount: number): His
 }
 
 /** The more samples there are, the more their median counts against the fallback. */
-function blend(samples: readonly number[], fallback: number): number {
+function blend(samples: readonly number[], fallback: number, trust: number): number {
   const middle = median(samples);
   if (middle === null) return fallback;
-  const weight = samples.length / (samples.length + SETTINGS.trust);
+  const weight = samples.length / (samples.length + trust);
   return weight * middle + (1 - weight) * fallback;
 }
 
 /** From coarse to fine: the fallback, then every trip, then trips at the same kind of time. */
-const refine = (samples: Samples | undefined, bucket: string, fallback: number) =>
-  blend(samples?.byBucket.get(bucket) ?? [], blend(samples?.all ?? [], fallback));
+const refine = (samples: Samples | undefined, bucket: string, fallback: number, trust: number) =>
+  blend(samples?.byBucket.get(bucket) ?? [], blend(samples?.all ?? [], fallback, trust), trust);
 
 export interface Expected {
   travelS: number[];
@@ -129,28 +146,34 @@ export function expectTimes(input: {
   roads: RoadSpeeds | null;
   bucket: string;
   hour: number;
+  settings?: Settings;
 }): Expected {
-  const { stops, history, roads, bucket, hour } = input;
+  const { stops, history, roads, bucket, hour, settings = SETTINGS } = input;
   const averageMps = averageSpeedMps(stops);
-  const useRoads = roads !== null && roads.coverage >= SETTINGS.minRoadCoverage;
+  const useRoads = roads !== null && roads.coverage >= settings.minRoadCoverage;
   const travelS = stops.slice(1).map(({ distanceM }, segment) => {
     const lengthM = distanceM - (stops[segment]?.distanceM ?? 0);
     const roadMps = useRoads ? roads.segments[segment]?.[hour] : null;
     // A borrowed speed includes the stops of city buses, so no dwell is taken off or added here.
-    return refine(history?.travel[segment], bucket, lengthM / (roadMps ?? averageMps));
+    return refine(
+      history?.travel[segment],
+      bucket,
+      lengthM / (roadMps ?? averageMps),
+      settings.trust,
+    );
   });
   const dwellS = stops.map((_, stop) => {
     // Waiting at the first stop follows the timetable, which `waitS` covers.
     if (stop === 0) return 0;
     // The average speed of method B already includes stopping, so only measured dwell counts.
     const samples = history?.dwell[stop];
-    return samples?.all.length ? refine(samples, bucket, SETTINGS.dwellS) : 0;
+    return samples?.all.length ? refine(samples, bucket, settings.dwellS, settings.trust) : 0;
   });
   return { travelS, dwellS, basis: useRoads ? 'roads' : 'distance' };
 }
 
 /** How this trip compares with what was expected: 1.2 means that it takes 20% longer. */
-export function paceOf(expected: Expected, times: TripTimes): number {
+export function paceOf(expected: Expected, times: TripTimes, settings = SETTINGS): number {
   let actualS = 0;
   let expectedS = 0;
   let counted = 0;
@@ -160,10 +183,10 @@ export function paceOf(expected: Expected, times: TripTimes): number {
     actualS += seconds;
     expectedS += expected.travelS[segment] ?? 0;
     counted += 1;
-    if (counted === SETTINGS.paceSegments) break;
+    if (counted === settings.paceSegments) break;
   }
   if (expectedS === 0) return 1;
-  return Math.min(SETTINGS.maxPace, Math.max(SETTINGS.minPace, actualS / expectedS));
+  return Math.min(settings.maxPace, Math.max(settings.minPace, actualS / expectedS));
 }
 
 export interface BusState {
@@ -176,12 +199,13 @@ export interface BusState {
 
 /**
  * Methods C and D: the rest of this piece of road, then each later piece and the time at each stop
- * between. The pace of this trip counts for the near future and fades with time.
+ * between. The time on the road is scaled by the pace of this trip.
  */
 export function predictFromTimes(
   stops: readonly PlannedStop[],
   expected: Expected,
   { distanceM, measuredAgoS, waitS, pace }: BusState,
+  errors?: MeasuredErrors,
 ): Prediction[] {
   const predictions: Prediction[] = [];
   let elapsedS = 0;
@@ -193,12 +217,11 @@ export function predictFromTimes(
       const leftM = Math.min(lengthM, stop.distanceM - distanceM);
       const share = lengthM > 0 ? leftM / lengthM : 0;
       const segmentS = share * (expected.travelS[stopIndex - 1] ?? 0);
-      const fadedPace = 1 + (pace - 1) * Math.exp(-elapsedS / SETTINGS.paceFadeS);
-      elapsedS += segmentS * fadedPace;
+      elapsedS += segmentS * pace;
     }
     // The bus has driven on since it was measured, unless it was still waiting.
     const etaS = Math.max(0, Math.max(0, waitS) + elapsedS - (waitS > 0 ? 0 : measuredAgoS));
-    predictions.push({ stopIndex, ...withRange(etaS) });
+    predictions.push({ stopIndex, ...withRange(etaS, errors) });
     elapsedS += expected.dwellS[stopIndex] ?? 0;
   }
   return predictions;

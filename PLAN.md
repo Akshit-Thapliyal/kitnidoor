@@ -117,6 +117,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 **Interview:** Why can't a web page do this? What is a foreground service? Why HTTP in and WebSocket out? What makes a retry safe? What breaks with two servers?
 
+**Status (2026-12-31):** the server, all screens and the Android app are built. A browser test covers a drive with lost signal and a reload. The app is built by GitHub Actions and driven on an emulator with a locked screen, see `docs/BUILD_LOG.md` for the result. **Not done:** the tests on real phones. Until then F3.7 is not met. Changed from the list: the replay tool (`npm run drive`) makes up its positions, because there is no recorded trip yet.
+
 ## Stage 5: Learned ETAs
 
 **Goal:** a better prediction and honest evidence for it (F5).

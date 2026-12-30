@@ -1,10 +1,9 @@
+import { ERROR_AT_S, ERRORS } from './errors.ts';
+
 /** City buses in Delhi traffic, for a route whose timetable is not known. */
 const DEFAULT_SPEED_MPS = 18 / 3.6;
 const MIN_SPEED_MPS = 5 / 3.6;
 const MAX_SPEED_MPS = 60 / 3.6;
-/** How wide the range is until errors have been measured. */
-const UNMEASURED_ERROR = 0.25;
-const MIN_ERROR_S = 60;
 
 export interface PlannedStop {
   distanceM: number;
@@ -17,6 +16,8 @@ export interface Prediction {
   etaS: number;
   earliestS: number;
   latestS: number;
+  /** Be at the stop by then, and 9 of 10 buses are caught. */
+  leaveS: number;
 }
 
 /** The route's own average speed from its timetable, kept within what a bus can do. */
@@ -32,30 +33,35 @@ export function averageSpeedMps(stops: readonly PlannedStop[]): number {
   return Math.min(MAX_SPEED_MPS, Math.max(MIN_SPEED_MPS, speed));
 }
 
-/**
- * Method B: the distance that is left, at the route's average speed. The learned method must beat
- * this one. `measuredAgoS` is the age of the bus's place, which it has used to drive further.
- */
-export function predictByDistance(
-  stops: readonly PlannedStop[],
-  busDistanceM: number,
-  measuredAgoS: number,
-): Prediction[] {
-  const speed = averageSpeedMps(stops);
-  return stops.flatMap(({ distanceM }, stopIndex) => {
-    const leftM = distanceM - busDistanceM;
-    if (leftM < 0) return [];
-    const etaS = Math.max(0, leftM / speed - measuredAgoS);
-    return [{ stopIndex, ...withRange(etaS) }];
-  });
+/** The errors on validation days for one kind of prediction. All lists belong to `ERROR_AT_S`. */
+export interface MeasuredErrors {
+  /** 10% of the buses came earlier than this many seconds after the predicted time. */
+  p10: readonly number[];
+  p20: readonly number[];
+  p80: readonly number[];
 }
 
-/** Adds how early and how late the bus may be. */
-export function withRange(etaS: number): Omit<Prediction, 'stopIndex'> {
-  const errorS = Math.max(MIN_ERROR_S, etaS * UNMEASURED_ERROR);
+/** Between two measured points on a straight line, and beyond the last in proportion. */
+export function errorAt(errors: readonly number[], etaS: number): number {
+  const after = ERROR_AT_S.findIndex((point) => point >= etaS);
+  const lastS = ERROR_AT_S.at(-1) ?? 1;
+  if (after === -1) return ((errors.at(-1) ?? 0) * etaS) / lastS;
+  const to = errors[after] ?? 0;
+  if (after === 0) return to;
+  const fromS = ERROR_AT_S[after - 1] ?? 0;
+  const from = errors[after - 1] ?? 0;
+  return from + ((etaS - fromS) / ((ERROR_AT_S[after] ?? 1) - fromS)) * (to - from);
+}
+
+/** Adds how early and how late the bus may be. 6 of 10 buses should come within this range. */
+export function withRange(
+  etaS: number,
+  errors: MeasuredErrors = ERRORS.newRoute,
+): Omit<Prediction, 'stopIndex'> {
   return {
     etaS: Math.round(etaS),
-    earliestS: Math.round(Math.max(0, etaS - errorS)),
-    latestS: Math.round(etaS + errorS),
+    earliestS: Math.round(Math.max(0, etaS + Math.min(0, errorAt(errors.p20, etaS)))),
+    latestS: Math.round(etaS + Math.max(0, errorAt(errors.p80, etaS))),
+    leaveS: Math.round(Math.max(0, etaS + Math.min(0, errorAt(errors.p10, etaS)))),
   };
 }

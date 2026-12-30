@@ -1,10 +1,10 @@
 import {
+  ERRORS,
   expectTimes,
   learnHistory,
   localClock,
   paceOf,
   predictFromTimes,
-  SETTINGS,
   STOP_RADIUS_M,
   timeBucket,
   type History,
@@ -27,6 +27,8 @@ import { measureRoute, type MeasuredRoute } from './trips.ts';
 const MAX_TRIPS = 200;
 /** A stop time between two points further apart than this is a guess. */
 export const MAX_GAP_S = 90;
+/** From here on a route counts as learned. The evaluation in docs/eta-results.md shows why. */
+const LEARNED_TRIPS = 5;
 const KEEP_MODEL_MS = 10 * 60 * 1000;
 const MAX_MODELS = 200;
 
@@ -149,8 +151,9 @@ export async function predict(
     hour: localClock(now, org.timeZone).hour,
   });
   const { tripCount } = history;
+  const isLearned = tripCount >= LEARNED_TRIPS;
   const basis: PredictionBasis = {
-    method: tripCount >= SETTINGS.trust ? 'history' : expected.basis,
+    method: isLearned ? 'history' : expected.basis,
     tripCount,
   };
   if (distanceM === null || distanceAtMs === null) return { predictions: [], basis };
@@ -162,12 +165,17 @@ export async function predict(
   const isWaiting = waitS > 0;
   return {
     basis,
-    predictions: predictFromTimes(stops, expected, {
-      // A bus that waits at the first stop has not left it yet, so riders there still see it.
-      distanceM: isWaiting ? firstM : distanceM,
-      measuredAgoS: Math.max(0, (now.getTime() - distanceAtMs) / 1000),
-      waitS,
-      pace: paceOf(expected, trip.times),
-    }),
+    predictions: predictFromTimes(
+      stops,
+      expected,
+      {
+        // A bus that waits at the first stop has not left it yet, so riders there still see it.
+        distanceM: isWaiting ? firstM : distanceM,
+        measuredAgoS: Math.max(0, (now.getTime() - distanceAtMs) / 1000),
+        waitS,
+        pace: paceOf(expected, trip.times),
+      },
+      isLearned ? ERRORS.learned : ERRORS.newRoute,
+    ),
   };
 }

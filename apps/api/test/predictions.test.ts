@@ -100,9 +100,9 @@ it('learns from finished trips, and keeps that until the road changes', async ()
   forgetModels(lineId);
   const learned = await driveFromStart(lineId);
   expect(learned.basis).toEqual({ method: 'history', tripCount: 10 });
-  // Ten trips count twice as much as the fallback: 100 s, then 73 s for this time of day.
-  expect(learned.toMiddleS).toBeGreaterThan(68);
-  expect(learned.toMiddleS).toBeLessThan(76);
+  // Ten trips count ten times as much as the fallback: 71 s, then 61 s for this time of day.
+  expect(learned.toMiddleS).toBeGreaterThan(57);
+  expect(learned.toMiddleS).toBeLessThan(73);
 
   const newTimetable = testDraft({ departures: [{ weekdays: [1], localTime: '08:00' }] });
   await publishAgain(id, newTimetable);
