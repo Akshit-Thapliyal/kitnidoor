@@ -1,22 +1,29 @@
 import type { Coordinates } from '@kitnidoor/shared';
 import sample from '../db/sample-route.json' with { type: 'json' };
 import type { Database } from '../db/client.ts';
-import { AppError } from '../errors.ts';
-import { countRoutes, insertRoute } from '../repositories/routes.ts';
+import { createRoute, getVersion, publishDraft, saveDraft } from './routes.ts';
 
-const MAX_ROUTES = 50;
+const DAILY = [1, 2, 3, 4, 5, 6, 7];
 
 /** Adds an invented route, clearly named as a sample, so a new workspace has something to try. */
-export async function addSampleRoute(db: Database, orgId: string): Promise<{ id: string }> {
-  if ((await countRoutes(db, orgId)) >= MAX_ROUTES) {
-    throw new AppError(409, 'too_many_routes', 'This workspace has the most routes allowed.');
-  }
-  const id = await insertRoute(db, orgId, {
-    name: sample.name,
-    code: sample.code,
-    color: sample.color,
-    path: sample.path as Coordinates[],
-    stops: sample.stops as { name: string; location: Coordinates }[],
+export async function addSampleRoute(db: Database, orgId: string): Promise<{ lineId: string }> {
+  return db.transaction(async (tx) => {
+    const { name, code, color } = sample;
+    const { id } = await createRoute(tx, orgId, { name, code, color });
+    await saveDraft(tx, orgId, id, {
+      name,
+      code,
+      color,
+      path: sample.path as Coordinates[],
+      // About 8 minutes between stops, which is an invented but believable timetable.
+      stops: sample.stops.map((stop, index) => ({
+        name: stop.name,
+        location: stop.location as Coordinates,
+        plannedOffsetS: index * 8 * 60,
+      })),
+      departures: ['07:30', '12:00', '17:15'].map((localTime) => ({ weekdays: DAILY, localTime })),
+    });
+    await publishDraft(tx, orgId, id);
+    return { lineId: (await getVersion(tx, orgId, id)).lineId };
   });
-  return { id };
 }

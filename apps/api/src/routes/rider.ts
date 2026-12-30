@@ -4,7 +4,8 @@ import { z } from 'zod';
 import type { Database } from '../db/client.ts';
 import { notFound } from '../errors.ts';
 import { findMemberRole, findOrganization } from '../repositories/organizations.ts';
-import { listRoutes } from '../repositories/routes.ts';
+import { listAccess } from '../repositories/route-access.ts';
+import { listPublishedRoutes } from '../repositories/routes.ts';
 import type { SessionStore } from '../security/sessions.ts';
 import { getRouteDetail } from '../services/live.ts';
 
@@ -16,30 +17,28 @@ export function riderRoutes(app: FastifyInstance, db: Database, sessions: Sessio
   async function openWorkspace(request: FastifyRequest, slug: string) {
     const org = await findOrganization(db, slug);
     if (!org) throw notFound('This page');
-    if (org.visibility === 'public') return { org, seesAllRoutes: true };
+    if (org.visibility === 'public') return { org, onlyLines: undefined };
     const user = await sessions.findUser(request);
     const role = user && (await findMemberRole(db, org.id, user.id));
     if (!role) throw notFound('This page');
-    // Parents see only routes they were given. Until Stage 3 adds that, they see none.
-    return { org, seesAllRoutes: role !== 'parent' };
+    // Parents see only the routes they were given.
+    const onlyLines = role === 'parent' ? await listAccess(db, org.id, user.id) : undefined;
+    return { org, onlyLines };
   }
 
   app.get('/api/rider/:slug', async (request): Promise<RiderHome> => {
-    const { org, seesAllRoutes } = await openWorkspace(
-      request,
-      homeParams.parse(request.params).slug,
-    );
+    const { org, onlyLines } = await openWorkspace(request, homeParams.parse(request.params).slug);
     const { slug, name, kind, visibility } = org;
     return {
       org: { slug, name, kind, visibility },
-      routes: seesAllRoutes ? await listRoutes(db, org.id) : [],
+      routes: await listPublishedRoutes(db, org.id, onlyLines),
     };
   });
 
   app.get('/api/rider/:slug/routes/:routeId', async (request) => {
     const { slug, routeId } = routeParams.parse(request.params);
-    const { org, seesAllRoutes } = await openWorkspace(request, slug);
-    if (!seesAllRoutes) throw notFound('This route');
-    return getRouteDetail(db, org.id, routeId, new Date());
+    const { org, onlyLines } = await openWorkspace(request, slug);
+    if (onlyLines && !onlyLines.includes(routeId)) throw notFound('This route');
+    return getRouteDetail(db, org, routeId, new Date());
   });
 }

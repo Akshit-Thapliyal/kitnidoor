@@ -39,6 +39,7 @@ export const stopSchema = z.object({
   name: z.string(),
   seq: z.number().int(),
   distanceM: z.number(),
+  plannedOffsetS: z.number().int().nullable(),
   location: coordinatesSchema,
 });
 export type Stop = z.infer<typeof stopSchema>;
@@ -46,6 +47,9 @@ export type Stop = z.infer<typeof stopSchema>;
 export const routeDetailSchema = routeSummarySchema.extend({
   path: z.array(coordinatesSchema),
   stops: z.array(stopSchema),
+  timeZone: z.string(),
+  /** Null if the route has no timetable. */
+  nextDepartureAt: z.iso.datetime().nullable(),
   latestPosition: z
     .object({
       location: coordinatesSchema,

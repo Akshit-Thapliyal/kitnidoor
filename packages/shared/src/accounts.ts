@@ -68,6 +68,16 @@ export type MemberPage = z.infer<typeof memberPageSchema>;
 
 export const roleChangeSchema = z.strictObject({ role: roleSchema });
 
+export const lineIdsSchema = z.array(z.uuid()).max(50);
+export const newInviteSchema = z.strictObject({
+  role: roleSchema,
+  /** The routes a parent will see. Only for parents. */
+  lineIds: lineIdsSchema.default([]),
+});
+export type NewInvite = z.input<typeof newInviteSchema>;
+
+export const routeAccessSchema = z.strictObject({ lineIds: lineIdsSchema });
+
 /** The token is shown once. Only its hash is stored. */
 export const newLinkSchema = z.object({ token: z.string(), expiresAt: z.iso.datetime() });
 export type NewLink = z.infer<typeof newLinkSchema>;

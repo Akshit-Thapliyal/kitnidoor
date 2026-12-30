@@ -25,7 +25,7 @@ export async function insertOrganization(
 
 export async function findOrganization(db: Database, slug: string) {
   const [org] = await db
-    .select({ id: organizations.id, ...summaryColumns })
+    .select({ id: organizations.id, timeZone: organizations.timezone, ...summaryColumns })
     .from(organizations)
     .where(eq(organizations.slug, slug));
   return org;

@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@fontsource/mukta": "^6.0.0",
+    "@kitnidoor/eta": "^0.0.0",
     "@kitnidoor/shared": "^0.0.0",
     "@tanstack/react-query": "^5.109.0",
     "maplibre-gl": "^6.23.1",

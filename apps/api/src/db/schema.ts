@@ -1,13 +1,16 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  foreignKey,
   doublePrecision,
   index,
   integer,
   pgTable,
   primaryKey,
   text,
+  time,
   timestamp,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { ROLES } from '@kitnidoor/shared';
@@ -94,6 +97,11 @@ export const oneTimeLinks = pgTable(
     role: text('role', { enum: ROLES }),
     /** Whose password a reset link changes. */
     userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    /** The routes a parent will see. Empty for other roles. */
+    lineIds: uuid('line_ids')
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
     expiresAt: timestamptz('expires_at').notNull(),
     usedAt: timestamptz('used_at'),
   },
@@ -111,14 +119,34 @@ export const routes = pgTable(
   {
     id: id(),
     orgId: orgId(),
+    /** The same for every version of a route, so links and parent access survive an edit. */
+    lineId: uuid('line_id').notNull().defaultRandom(),
+    status: text('status', { enum: ['draft', 'published', 'retired'] })
+      .notNull()
+      .default('draft'),
     name: text('name').notNull(),
     code: text('code').notNull(),
     color: text('color').notNull(),
-    path: lineString('path').notNull(),
-    lengthM: doublePrecision('length_m').notNull(),
+    /** Empty until the first points of a draft are drawn. */
+    path: lineString('path'),
+    lengthM: doublePrecision('length_m').notNull().default(0),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
   },
-  (table) => [index('routes_org_idx').on(table.orgId)],
+  (table) => [
+    index('routes_org_idx').on(table.orgId),
+    // At most one published version and one draft of each route, whatever the code does.
+    uniqueIndex('routes_one_published')
+      .on(table.lineId)
+      .where(sql`status = 'published'`),
+    uniqueIndex('routes_one_draft')
+      .on(table.lineId)
+      .where(sql`status = 'draft'`),
+    check('routes_status', sql`${table.status} IN ('draft', 'published', 'retired')`),
+    check(
+      'routes_published_have_path',
+      sql`${table.status} = 'draft' OR ${table.path} IS NOT NULL`,
+    ),
+  ],
 );
 
 export const stops = pgTable(
@@ -142,7 +170,10 @@ export const routeStops = pgTable(
       .notNull()
       .references(() => stops.id),
     seq: integer('seq').notNull(),
-    distanceM: doublePrecision('distance_m').notNull(),
+    /** Empty while a draft's stops do not fit its line. */
+    distanceM: doublePrecision('distance_m'),
+    /** Planned time from leaving the first stop to reaching this one. */
+    plannedOffsetS: integer('planned_offset_s'),
   },
   (table) => [primaryKey({ columns: [table.routeId, table.seq] })],
 );
@@ -160,4 +191,51 @@ export const positionPings = pgTable(
     receivedAt: timestamptz('received_at').notNull().defaultNow(),
   },
   (table) => [index('position_pings_route_time_idx').on(table.routeId, table.recordedAt)],
+);
+
+export const departures = pgTable(
+  'departures',
+  {
+    id: id(),
+    routeId: uuid('route_id')
+      .notNull()
+      .references(() => routes.id, { onDelete: 'cascade' }),
+    /** 1 is Monday and 7 is Sunday. */
+    weekdays: integer('weekdays').array().notNull(),
+    localTime: time('local_time').notNull(),
+  },
+  (table) => [index('departures_route_idx').on(table.routeId)],
+);
+
+export const vehicles = pgTable(
+  'vehicles',
+  {
+    id: id(),
+    orgId: orgId(),
+    label: text('label').notNull(),
+    archivedAt: timestamptz('archived_at'),
+  },
+  (table) => [
+    // An archived bus gives its name back, for example when a school replaces "Bus 4".
+    uniqueIndex('vehicles_label_in_use')
+      .on(table.orgId, sql`lower(${table.label})`)
+      .where(sql`archived_at IS NULL`),
+  ],
+);
+
+/** Which routes a parent may see. Leaving the workspace removes these too. */
+export const routeAccess = pgTable(
+  'route_access',
+  {
+    orgId: uuid('org_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    lineId: uuid('line_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.orgId, table.userId, table.lineId] }),
+    foreignKey({
+      columns: [table.orgId, table.userId],
+      foreignColumns: [memberships.orgId, memberships.userId],
+    }).onDelete('cascade'),
+  ],
 );

@@ -1,45 +1,97 @@
-import type { Coordinates, RouteSummary, Stop } from '@kitnidoor/shared';
-import { and, asc, count, eq, sql } from 'drizzle-orm';
+import type {
+  Coordinates,
+  DepartureInput,
+  EditorSummary,
+  NewRouteInput,
+  RouteDraft,
+  RouteStatus,
+  RouteSummary,
+} from '@kitnidoor/shared';
+import { and, asc, eq, inArray, ne, notExists, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { readLine, readPoint } from '../db/geo.ts';
-import { routes, routeStops, stops } from '../db/schema.ts';
+import { departures, routes, routeStops, stops } from '../db/schema.ts';
 
-const summaryColumns = {
-  id: routes.id,
+const looks = {
   name: routes.name,
   code: routes.code,
   color: routes.color,
   lengthM: routes.lengthM,
 };
+const versionColumns = {
+  id: routes.id,
+  lineId: routes.lineId,
+  status: routes.status,
+  ...looks,
+  path: readLine(routes.path),
+};
+const inOrder = [asc(routes.code), asc(routes.name), asc(routes.id)];
 
-export function listRoutes(db: Database, orgId: string): Promise<RouteSummary[]> {
+/** What riders see. Their `id` is the line, which stays the same when the route is edited. */
+export function listPublishedRoutes(
+  db: Database,
+  orgId: string,
+  onlyLines?: string[],
+): Promise<RouteSummary[]> {
   return db
-    .select(summaryColumns)
+    .select({ id: routes.lineId, ...looks })
     .from(routes)
-    .where(eq(routes.orgId, orgId))
-    .orderBy(asc(routes.code), asc(routes.name));
+    .where(
+      and(
+        eq(routes.orgId, orgId),
+        eq(routes.status, 'published'),
+        onlyLines && inArray(routes.lineId, onlyLines),
+      ),
+    )
+    .orderBy(...inOrder);
 }
 
-export async function countRoutes(db: Database, orgId: string): Promise<number> {
-  const [row] = await db.select({ total: count() }).from(routes).where(eq(routes.orgId, orgId));
-  return row?.total ?? 0;
+export async function listEditorRoutes(db: Database, orgId: string): Promise<EditorSummary[]> {
+  const rows = await db
+    .select({ id: routes.id, lineId: routes.lineId, status: routes.status, ...looks })
+    .from(routes)
+    .where(and(eq(routes.orgId, orgId), ne(routes.status, 'retired')))
+    .orderBy(...inOrder);
+  return rows.flatMap(({ status, ...row }) => (status === 'retired' ? [] : [{ ...row, status }]));
 }
 
-export async function findRoute(db: Database, orgId: string, routeId: string) {
+async function findOne(db: Database, orgId: string, condition: SQL | undefined) {
   const [route] = await db
-    .select({ ...summaryColumns, path: readLine(routes.path) })
+    .select(versionColumns)
     .from(routes)
-    .where(and(eq(routes.orgId, orgId), eq(routes.id, routeId)));
-  return route;
+    .where(and(eq(routes.orgId, orgId), condition));
+  // PostGIS gives null for an empty line, which the reader above cannot express in its type.
+  return route && { ...route, path: (route.path as Coordinates[] | null) ?? [] };
 }
 
-export function listRouteStops(db: Database, orgId: string, routeId: string): Promise<Stop[]> {
+export const findVersion = (db: Database, orgId: string, routeId: string) =>
+  findOne(db, orgId, eq(routes.id, routeId));
+
+export const findByStatus = (
+  db: Database,
+  orgId: string,
+  lineId: string,
+  status: 'draft' | 'published',
+) => findOne(db, orgId, and(eq(routes.lineId, lineId), eq(routes.status, status)));
+
+/** Makes edits of the same route wait for each other. */
+export async function lockLine(db: Database, orgId: string, lineId: string): Promise<void> {
+  await db
+    .select({ id: routes.id })
+    .from(routes)
+    .where(and(eq(routes.orgId, orgId), eq(routes.lineId, lineId)))
+    .orderBy(asc(routes.id))
+    .for('update');
+}
+
+export function listRouteStops(db: Database, orgId: string, routeId: string) {
   return db
     .select({
       id: stops.id,
       name: stops.name,
       seq: routeStops.seq,
       distanceM: routeStops.distanceM,
+      plannedOffsetS: routeStops.plannedOffsetS,
       location: readPoint(stops.location),
     })
     .from(routeStops)
@@ -48,46 +100,147 @@ export function listRouteStops(db: Database, orgId: string, routeId: string): Pr
     .orderBy(asc(routeStops.seq));
 }
 
-export interface NewRoute {
-  name: string;
-  code: string;
-  color: string;
-  path: Coordinates[];
-  stops: { name: string; location: Coordinates }[];
+export async function listDepartures(
+  db: Database,
+  orgId: string,
+  routeId: string,
+): Promise<DepartureInput[]> {
+  const rows = await db
+    .select({ weekdays: departures.weekdays, localTime: departures.localTime })
+    .from(departures)
+    .innerJoin(routes, eq(routes.id, departures.routeId))
+    .where(and(eq(routes.orgId, orgId), eq(departures.routeId, routeId)))
+    .orderBy(asc(departures.localTime), asc(departures.id));
+  // PostgreSQL answers with seconds: 07:30:00.
+  return rows.map((row) => ({ ...row, localTime: row.localTime.slice(0, 5) }));
 }
 
-/** Saves a route with its stops, or nothing at all if any part fails. */
-export function insertRoute(db: Database, orgId: string, input: NewRoute): Promise<string> {
-  return db.transaction(async (tx) => {
-    const { stops: newStops, ...route } = input;
-    const [saved] = await tx
-      .insert(routes)
-      .values({ ...route, orgId, lengthM: 0 })
-      .returning({ id: routes.id });
-    if (!saved) throw new Error('The database did not return the new route');
-    const routeId = saved.id;
+export async function insertDraft(
+  db: Database,
+  orgId: string,
+  input: NewRouteInput,
+  lineId?: string,
+): Promise<string> {
+  const { name, code, color } = input;
+  const [saved] = await db
+    .insert(routes)
+    .values({ orgId, name, code, color, ...(lineId && { lineId }) })
+    .returning({ id: routes.id });
+  if (!saved) throw new Error('The database did not return the new route');
+  return saved.id;
+}
 
-    // ::geography makes PostGIS measure in metres on the globe instead of in degrees.
-    await tx
-      .update(routes)
-      .set({ lengthM: sql`ST_Length(${routes.path}::geography)` })
-      .where(eq(routes.id, routeId));
+export interface MeasuredDraft extends RouteDraft {
+  lengthM: number;
+  /** One for each stop, or null while the stops do not fit the line. */
+  distancesM: number[] | null;
+}
 
-    const savedStops = await tx
+/** Replaces everything in a draft. Must run inside a transaction, after `lockLine`. */
+export async function replaceDraft(
+  db: Database,
+  orgId: string,
+  routeId: string,
+  draft: MeasuredDraft,
+): Promise<void> {
+  const { name, code, color, path, lengthM } = draft;
+  await db
+    .update(routes)
+    .set({ name, code, color, lengthM, path: path.length >= 2 ? path : null })
+    .where(and(eq(routes.orgId, orgId), eq(routes.id, routeId)));
+
+  // A stop that did not change keeps its id, so a link to it still works in the new version.
+  const existing = await db
+    .select({ id: stops.id, name: stops.name, location: readPoint(stops.location) })
+    .from(stops)
+    .innerJoin(routeStops, eq(routeStops.stopId, stops.id))
+    .innerJoin(routes, eq(routes.id, routeStops.routeId))
+    .where(
+      and(
+        eq(stops.orgId, orgId),
+        eq(routes.lineId, sql`(SELECT line_id FROM ${routes} AS this WHERE this.id = ${routeId})`),
+      ),
+    );
+  const key = (stop: { name: string; location: Coordinates }) =>
+    JSON.stringify([stop.name, stop.location]);
+  const idByStop = new Map(existing.map((stop) => [key(stop), stop.id]));
+  const added = draft.stops.filter((stop) => !idByStop.has(key(stop)));
+  if (added.length > 0) {
+    const unique = [...new Map(added.map((stop) => [key(stop), stop])).values()];
+    const saved = await db
       .insert(stops)
-      .values(newStops.map((stop) => ({ ...stop, orgId })))
+      .values(unique.map((stop) => ({ orgId, name: stop.name, location: stop.location })))
       .returning({ id: stops.id });
-    await tx.insert(routeStops).values(
-      savedStops.map((stop, seq) => ({
+    unique.forEach((stop, index) => idByStop.set(key(stop), saved[index]?.id ?? ''));
+  }
+
+  await db.delete(routeStops).where(eq(routeStops.routeId, routeId));
+  if (draft.stops.length > 0) {
+    await db.insert(routeStops).values(
+      draft.stops.map((stop, seq) => ({
         routeId,
-        stopId: stop.id,
+        stopId: idByStop.get(key(stop)) ?? '',
         seq,
-        distanceM: sql`(
-          SELECT ST_LineLocatePoint(r.path, s.location) * r.length_m
-          FROM routes r, stops s WHERE r.id = ${routeId} AND s.id = ${stop.id}
-        )`,
+        distanceM: draft.distancesM?.[seq] ?? null,
+        plannedOffsetS: stop.plannedOffsetS,
       })),
     );
-    return routeId;
-  });
+  }
+  await db.delete(departures).where(eq(departures.routeId, routeId));
+  if (draft.departures.length > 0) {
+    await db.insert(departures).values(draft.departures.map((entry) => ({ ...entry, routeId })));
+  }
+  await deleteUnusedStops(db, orgId);
+}
+
+async function deleteUnusedStops(db: Database, orgId: string): Promise<void> {
+  await db
+    .delete(stops)
+    .where(
+      and(
+        eq(stops.orgId, orgId),
+        notExists(db.select().from(routeStops).where(eq(routeStops.stopId, stops.id))),
+      ),
+    );
+}
+
+export async function setRouteStatus(
+  db: Database,
+  orgId: string,
+  routeId: string,
+  status: RouteStatus,
+): Promise<void> {
+  await db
+    .update(routes)
+    .set({ status })
+    .where(and(eq(routes.orgId, orgId), eq(routes.id, routeId)));
+}
+
+export async function deleteRoute(db: Database, orgId: string, routeId: string): Promise<void> {
+  await db.delete(routes).where(and(eq(routes.orgId, orgId), eq(routes.id, routeId)));
+  await deleteUnusedStops(db, orgId);
+}
+
+export async function countLines(db: Database, orgId: string): Promise<number> {
+  const [row] = await db
+    .select({ total: sql<number>`count(DISTINCT ${routes.lineId})::int` })
+    .from(routes)
+    .where(and(eq(routes.orgId, orgId), ne(routes.status, 'retired')));
+  return row?.total ?? 0;
+}
+
+/** Which of these routes exist in this workspace and are in use. */
+export async function filterLines(
+  db: Database,
+  orgId: string,
+  lineIds: string[],
+): Promise<string[]> {
+  if (lineIds.length === 0) return [];
+  const rows = await db
+    .selectDistinct({ lineId: routes.lineId })
+    .from(routes)
+    .where(
+      and(eq(routes.orgId, orgId), eq(routes.status, 'published'), inArray(routes.lineId, lineIds)),
+    );
+  return rows.map((row) => row.lineId);
 }

@@ -1,17 +1,30 @@
 import { randomUUID } from 'node:crypto';
 import { ROLES, type Role } from '@kitnidoor/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { addMember, Browser, newWorkspace, type Workspace } from './client.ts';
+import {
+  addMember,
+  Browser,
+  newWorkspace,
+  publishRoute,
+  testDraft,
+  type Workspace,
+} from './client.ts';
 import { startTestApp, type TestContext } from './helpers.ts';
 
 interface Ids {
   userId: string;
-  routeId: string;
+  parentId: string;
+  vehicleId: string;
+  lineId: string;
+  draftId: string;
+  publishedId: string;
 }
 interface Call {
   body?: () => object;
   /** True if the address names a record, which must stay hidden from other workspaces. */
   hasRecord?: true;
+  /** Which kind of route or person the call needs, if not the usual one. */
+  needs?: 'published' | 'parent';
 }
 
 /** One valid call for every workspace endpoint. A new endpoint without a line here fails the test. */
@@ -23,8 +36,30 @@ const CALLS: Record<string, Call> = {
   'PATCH /api/orgs/:slug/members/:userId': { body: () => ({ role: 'viewer' }), hasRecord: true },
   'DELETE /api/orgs/:slug/members/:userId': { hasRecord: true },
   'POST /api/orgs/:slug/members/:userId/reset-link': { hasRecord: true },
+  'GET /api/orgs/:slug/members/:userId/route-access': { hasRecord: true, needs: 'parent' },
+  'PUT /api/orgs/:slug/members/:userId/route-access': {
+    body: () => ({ lineIds: [] }),
+    hasRecord: true,
+    needs: 'parent',
+  },
+  'GET /api/orgs/:slug/vehicles': {},
+  'POST /api/orgs/:slug/vehicles': { body: () => ({ label: `Bus ${randomUUID()}` }) },
+  'PATCH /api/orgs/:slug/vehicles/:vehicleId': {
+    body: () => ({ label: 'Bus 5' }),
+    hasRecord: true,
+  },
+  'GET /api/orgs/:slug/routes': {},
+  'POST /api/orgs/:slug/routes': {
+    body: () => ({ name: 'New', code: 'N1', color: '#0b6e4f' }),
+  },
   'POST /api/orgs/:slug/routes/sample': {},
-  'POST /api/orgs/:slug/routes/:routeId/positions': {
+  'GET /api/orgs/:slug/routes/:routeId': { hasRecord: true },
+  'PUT /api/orgs/:slug/routes/:routeId': { body: testDraft, hasRecord: true },
+  'POST /api/orgs/:slug/routes/:routeId/publish': { hasRecord: true },
+  'DELETE /api/orgs/:slug/routes/:routeId': { hasRecord: true },
+  'POST /api/orgs/:slug/routes/:routeId/new-version': { hasRecord: true, needs: 'published' },
+  'POST /api/orgs/:slug/routes/:routeId/retire': { hasRecord: true, needs: 'published' },
+  'POST /api/orgs/:slug/lines/:lineId/positions': {
     body: () => ({
       id: randomUUID(),
       location: [77.23, 28.65],
@@ -44,9 +79,25 @@ const byRole = new Map<Role, Browser>();
 beforeAll(async () => {
   context = await startTestApp();
   [ours, theirs] = await Promise.all([newWorkspace(context), newWorkspace(context)]);
-  const sample = await ours.owner.post(`/api/orgs/${ours.slug}/routes/sample`);
   const member = await addMember(context, ours, 'driver');
-  ids = { userId: member.userId, routeId: sample.json<{ id: string }>().id };
+  const published = await publishRoute(ours);
+  const parent = await addMember(context, ours, 'parent', [published.lineId]);
+  const vehicle = await ours.owner.post(`/api/orgs/${ours.slug}/vehicles`, { label: 'Bus 4' });
+  const draft = await ours.owner.post(`/api/orgs/${ours.slug}/routes`, {
+    name: 'Draft',
+    code: 'D1',
+    color: '#0b6e4f',
+  });
+  const draftId = draft.json<{ id: string }>().id;
+  await ours.owner.call('PUT', `/api/orgs/${ours.slug}/routes/${draftId}`, testDraft());
+  ids = {
+    userId: member.userId,
+    parentId: parent.userId,
+    vehicleId: vehicle.json<{ id: string }>().id,
+    lineId: published.lineId,
+    publishedId: published.id,
+    draftId,
+  };
   for (const role of ROLES) byRole.set(role, (await addMember(context, ours, role)).browser);
 });
 afterAll(() => context.close());
@@ -56,8 +107,15 @@ const endpoints = () =>
     name: `${method} ${url}`,
     method: method,
     allow,
-    address: (slug: string) =>
-      url.replace(':slug', slug).replace(':userId', ids.userId).replace(':routeId', ids.routeId),
+    address: (slug: string) => {
+      const needs = CALLS[`${method} ${url}`]?.needs;
+      return url
+        .replace(':slug', slug)
+        .replace(':userId', needs === 'parent' ? ids.parentId : ids.userId)
+        .replace(':vehicleId', ids.vehicleId)
+        .replace(':lineId', ids.lineId)
+        .replace(':routeId', needs === 'published' ? ids.publishedId : ids.draftId);
+    },
     call: CALLS[`${method} ${url}`],
   }));
 
@@ -110,11 +168,24 @@ describe('every workspace endpoint', () => {
   });
 
   it('works for the roles that are allowed', async () => {
-    // Deleting comes last, because the other calls need the member.
+    // Some calls use up the record, so those come last.
+    const order = ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'];
+    const usesUp = (url: string) => Number(/retire$|publish$/.test(url));
+    const draftAgain = async () => {
+      // Publishing ends the draft, and the call that deletes a draft needs one.
+      const draft = await ours.owner.post(`/api/orgs/${ours.slug}/routes`, {
+        name: 'Another',
+        code: 'D2',
+        color: '#0b6e4f',
+      });
+      ids.draftId = draft.json<{ id: string }>().id;
+    };
     const ordered = endpoints().sort(
-      (a, b) => Number(a.method === 'DELETE') - Number(b.method === 'DELETE'),
+      (a, b) =>
+        order.indexOf(a.method) - order.indexOf(b.method) || usesUp(a.name) - usesUp(b.name),
     );
     for (const { name, method, address, call } of ordered) {
+      if (name === 'DELETE /api/orgs/:slug/routes/:routeId') await draftAgain();
       const response = await ours.owner.call(method, address(ours.slug), call?.body?.());
       expect(response.statusCode, name).toBeLessThan(300);
     }
@@ -124,25 +195,50 @@ describe('every workspace endpoint', () => {
 describe('rider pages', () => {
   const home = (slug: string) => `/api/rider/${slug}`;
   const route = (slug: string, id: string) => `/api/rider/${slug}/routes/${id}`;
+  let shared: string;
+  let other: string;
+  beforeAll(async () => {
+    shared = (await publishRoute(ours)).lineId;
+    other = (await publishRoute(ours)).lineId;
+  });
 
   it('hides a private workspace from visitors and other owners', async () => {
     for (const browser of [new Browser(context), theirs.owner]) {
       expect((await browser.get(home(ours.slug))).statusCode).toBe(404);
-      expect((await browser.get(route(ours.slug, ids.routeId))).statusCode).toBe(404);
+      expect((await browser.get(route(ours.slug, shared))).statusCode).toBe(404);
     }
   });
 
-  it('shows a parent no route that they were not given', async () => {
-    const parent = byRole.get('parent');
-    expect((await parent?.get(home(ours.slug)))?.json()).toMatchObject({ routes: [] });
-    expect((await parent?.get(route(ours.slug, ids.routeId)))?.statusCode).toBe(404);
+  it('shows a parent only the routes they were given, until that changes', async () => {
+    const { browser, userId } = await addMember(context, ours, 'parent', [shared]);
+    const visible = async () =>
+      (await browser.get(home(ours.slug)))
+        .json<{ routes: { id: string }[] }>()
+        .routes.map((entry) => entry.id);
+    expect(await visible()).toEqual([shared]);
+    expect((await browser.get(route(ours.slug, shared))).statusCode).toBe(200);
+    expect((await browser.get(route(ours.slug, other))).statusCode).toBe(404);
+
+    const access = `/api/orgs/${ours.slug}/members/${userId}/route-access`;
+    await ours.owner.call('PUT', access, { lineIds: [other] });
+    expect(await visible()).toEqual([other]);
+    expect((await browser.get(route(ours.slug, shared))).statusCode).toBe(404);
+  });
+
+  it('never gives a parent another workspace’s route', async () => {
+    const theirRoute = (await publishRoute(theirs)).lineId;
+    const invite = await ours.owner.post(`/api/orgs/${ours.slug}/invites`, {
+      role: 'parent',
+      lineIds: [theirRoute],
+    });
+    expect(invite.statusCode).toBe(404);
   });
 
   it('opens to everyone once public, but only for its own routes', async () => {
-    await ours.owner.call('PATCH', `/api/orgs/${ours.slug}/`, { visibility: 'public' });
-    await theirs.owner.call('PATCH', `/api/orgs/${theirs.slug}/`, { visibility: 'public' });
+    await ours.owner.call('PATCH', `/api/orgs/${ours.slug}`, { visibility: 'public' });
+    await theirs.owner.call('PATCH', `/api/orgs/${theirs.slug}`, { visibility: 'public' });
     const visitor = new Browser(context);
-    expect((await visitor.get(route(ours.slug, ids.routeId))).statusCode).toBe(200);
-    expect((await visitor.get(route(theirs.slug, ids.routeId))).statusCode).toBe(404);
+    expect((await visitor.get(route(ours.slug, shared))).statusCode).toBe(200);
+    expect((await visitor.get(route(theirs.slug, shared))).statusCode).toBe(404);
   });
 });

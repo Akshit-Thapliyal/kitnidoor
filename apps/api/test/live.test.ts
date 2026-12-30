@@ -1,9 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { routeDetailSchema, type NewPosition } from '@kitnidoor/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { insertRoute } from '../src/repositories/routes.ts';
-import { findOrganization } from '../src/repositories/organizations.ts';
-import { Browser, newWorkspace, type Workspace } from './client.ts';
+import { Browser, newWorkspace, publishRoute, type Workspace } from './client.ts';
 import { startTestApp, type TestContext } from './helpers.ts';
 
 let context: TestContext;
@@ -13,22 +11,7 @@ let routeId: string;
 beforeAll(async () => {
   context = await startTestApp();
   workspace = await newWorkspace(context);
-  const org = await findOrganization(context.db, workspace.slug);
-  routeId = await insertRoute(context.db, org?.id ?? '', {
-    name: 'Test route',
-    code: 'T1',
-    color: '#123456',
-    path: [
-      [77.2, 28.6],
-      [77.21, 28.6],
-      [77.22, 28.6],
-    ],
-    stops: [
-      { name: 'First', location: [77.2, 28.6] },
-      { name: 'Middle', location: [77.21, 28.6] },
-      { name: 'Last', location: [77.22, 28.6] },
-    ],
-  });
+  routeId = (await publishRoute(workspace)).lineId;
 });
 afterAll(() => context.close());
 
@@ -42,7 +25,7 @@ const position = (changes: Partial<NewPosition> = {}): NewPosition => ({
 
 const send = (payload: object, options: { from?: Browser; route?: string } = {}) =>
   (options.from ?? workspace.owner).post(
-    `/api/orgs/${workspace.slug}/routes/${options.route ?? routeId}/positions`,
+    `/api/orgs/${workspace.slug}/lines/${options.route ?? routeId}/positions`,
     payload,
   );
 const routeAddress = (id: string) => `/api/rider/${workspace.slug}/routes/${id}`;

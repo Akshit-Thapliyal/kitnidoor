@@ -4,7 +4,7 @@ import type { Database } from '../db/client.ts';
 import { oneTimeLinks, organizations } from '../db/schema.ts';
 
 type NewLinkRow = { tokenHash: string; expiresAt: Date } & (
-  | { purpose: 'invite'; orgId: string; role: Role }
+  | { purpose: 'invite'; orgId: string; role: Role; lineIds: string[] }
   | { purpose: 'reset'; orgId: string | null; userId: string }
 );
 
@@ -47,6 +47,7 @@ export async function consumeLink(
       orgId: oneTimeLinks.orgId,
       role: oneTimeLinks.role,
       userId: oneTimeLinks.userId,
+      lineIds: oneTimeLinks.lineIds,
     });
   return link;
 }

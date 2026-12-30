@@ -18,6 +18,8 @@ import {
   lockOrganization,
   updateMemberRole,
 } from '../repositories/organizations.ts';
+import { listAccess, replaceAccess } from '../repositories/route-access.ts';
+import { filterLines } from '../repositories/routes.ts';
 import { hashPassword } from '../security/passwords.ts';
 import { hashToken, newToken } from '../security/tokens.ts';
 import { createUser } from './accounts.ts';
@@ -66,9 +68,11 @@ function changeMember(
 }
 
 export const setMemberRole = (db: Database, orgId: string, userId: string, role: Role) =>
-  changeMember(db, orgId, userId, role === 'owner', (tx) =>
-    updateMemberRole(tx, orgId, userId, role),
-  );
+  changeMember(db, orgId, userId, role === 'owner', async (tx) => {
+    await updateMemberRole(tx, orgId, userId, role);
+    // Someone who becomes a parent again must be given routes again.
+    if (role !== 'parent') await replaceAccess(tx, orgId, userId, []);
+  });
 
 export const removeMember = (db: Database, orgId: string, userId: string) =>
   changeMember(db, orgId, userId, false, async (tx) => {
@@ -76,11 +80,63 @@ export const removeMember = (db: Database, orgId: string, userId: string) =>
     await deleteUserSessions(tx, userId);
   });
 
-export async function createInvite(db: Database, orgId: string, role: Role): Promise<NewLink> {
+/** Routes are named only for parents, and only routes that this workspace has published. */
+async function checkLines(db: Database, orgId: string, lineIds: string[]): Promise<string[]> {
+  const known = await filterLines(db, orgId, lineIds);
+  if (known.length < new Set(lineIds).size) throw notFound('One of these routes');
+  return known;
+}
+
+export async function createInvite(
+  db: Database,
+  orgId: string,
+  role: Role,
+  lineIds: string[],
+): Promise<NewLink> {
+  if (role === 'parent' && lineIds.length === 0) {
+    throw new AppError(400, 'choose_routes', 'Choose at least one route for this person.');
+  }
+  if (role !== 'parent' && lineIds.length > 0) {
+    throw new AppError(400, 'routes_not_used', 'Only parents and riders are given routes.');
+  }
+  const known = await checkLines(db, orgId, lineIds);
   const token = newToken();
   const expiresAt = new Date(Date.now() + 7 * DAY_MS);
-  await insertLink(db, { purpose: 'invite', tokenHash: hashToken(token), orgId, role, expiresAt });
+  await insertLink(db, {
+    purpose: 'invite',
+    tokenHash: hashToken(token),
+    orgId,
+    role,
+    lineIds: known,
+    expiresAt,
+  });
   return { token, expiresAt: expiresAt.toISOString() };
+}
+
+async function requireParent(db: Database, orgId: string, userId: string): Promise<void> {
+  const role = await findMemberRole(db, orgId, userId);
+  if (!role) throw notFound('This member');
+  if (role !== 'parent') {
+    throw new AppError(409, 'not_a_parent', 'This person already sees every route.');
+  }
+}
+
+export async function getParentRoutes(db: Database, orgId: string, userId: string) {
+  await requireParent(db, orgId, userId);
+  return { lineIds: await listAccess(db, orgId, userId) };
+}
+
+export function setParentRoutes(
+  db: Database,
+  orgId: string,
+  userId: string,
+  lineIds: string[],
+): Promise<void> {
+  return db.transaction(async (tx) => {
+    await lockOrganization(tx, orgId);
+    await requireParent(tx, orgId, userId);
+    await replaceAccess(tx, orgId, userId, await checkLines(tx, orgId, lineIds));
+  });
 }
 
 /** `orgId` is null only for the owner recovery command. */
@@ -150,6 +206,7 @@ export function acceptInvite(
     if (!(await insertMembership(tx, link.orgId, user.id, link.role))) {
       throw new AppError(409, 'already_member', 'You are already in this workspace.');
     }
+    if (link.role === 'parent') await replaceAccess(tx, link.orgId, user.id, link.lineIds);
     return user;
   });
 }

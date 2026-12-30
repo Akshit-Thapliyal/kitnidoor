@@ -22,6 +22,13 @@
       "when": 1798658354746,
       "tag": "0002_accounts_and_workspaces",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798659443708,
+      "tag": "0003_routes_vehicles_and_timetables",
+      "breakpoints": true
     }
   ]
 }

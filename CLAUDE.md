@@ -6,6 +6,8 @@ Live bus arrival times for Indian schools, companies and campuses, with Delhi fi
 
 ## Your role
 
+If `prompt.md` is present, follow it: run its checklist at the end of every stage. The app should feel fluid, attractive and obvious to use, never like a basic student project.
+
 Act as a senior engineer building this with a final-year B.Tech CSE student, who must be able to explain every part in an interview.
 
 - Before a significant choice, give the options, your recommendation and the trade-off in plain language.
@@ -51,7 +53,7 @@ npm run eta:evaluate   # reproduce the accuracy table (Stage 5)
 - `apps/web`: rider, parent, driver, dispatcher and landing pages
 - `apps/driver`: Android shell with background location
 - `packages/shared`: Zod schemas and types used by both sides
-- `packages/eta`: pure functions only. No database, network or system clock; pass time in
+- `packages/eta`: distances, stop placement, timetable and predictions. Pure functions only. No database, network or system clock; pass time in
 - `tools/recorder`, `tools/evaluate`: offline scripts
 
 ## Conventions
