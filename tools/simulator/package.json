@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "drive": "node src/drive.ts",
+    "load": "node src/load.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

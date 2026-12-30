@@ -9,7 +9,7 @@ const BEATS_PER_CHECK = 4;
 const MAX_WAITING_BYTES = 512 * 1024;
 const MAX_SOCKETS = 2000;
 /** High, because a whole school can share one address on its Wi-Fi or mobile network. */
-const MAX_SOCKETS_PER_ADDRESS = 200;
+const MAX_SOCKETS_PER_ADDRESS = 1000;
 
 export interface Watcher {
   orgId: string;
