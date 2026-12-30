@@ -1,0 +1,43 @@
+{
+  "name": "kitnidoor",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "workspaces": [
+    "packages/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -k -n api,web -c blue,yellow \"npm:dev -w @kitnidoor/api\" \"npm:dev -w @kitnidoor/web\"",
+    "check": "npm run typecheck && npm run lint && npm run format:check",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "build": "npm run build -w @kitnidoor/web",
+    "start": "npm start -w @kitnidoor/api",
+    "db:generate": "npm run db:generate -w @kitnidoor/api",
+    "db:migrate": "npm run db:migrate -w @kitnidoor/api",
+    "db:seed": "npm run db:seed -w @kitnidoor/api",
+    "record": "npm run record -w @kitnidoor/recorder --"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "jsdom": "^31.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.79.0",
+    "vitest": "^5.1.2"
+  }
+}
