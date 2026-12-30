@@ -1,0 +1,46 @@
+# KitniDoor
+
+Live bus arrival times for Indian schools, companies and campuses. The name is Hindi for "how far?".
+
+**Status: in development.** Working today: a bus shares its location from a phone browser and riders see it on a map, in English and Hindi. Accounts, arrival times and the Android driver app come next. See [PLAN.md](PLAN.md).
+
+## Run it
+
+You need Node 26. Nothing else: the local database runs inside Node.
+
+```
+npm install
+npm run db:seed
+npm run dev
+```
+
+Open http://localhost:5173. To share a location, copy `.env.example` to `.env`, set `DRIVER_TOKEN` to a random text of at least 16 characters, restart, and enter it on the Drive page.
+
+| Command | What it does |
+|---|---|
+| `npm run check` | Types, lint and formatting |
+| `npm test` | All tests. Set `TEST_DATABASE_URL` to use a real PostGIS server |
+| `npm run build` then `npm start` | The production build on http://localhost:3000 |
+| `npm run record -- --routes 641 --check` | Reads Delhi's public bus feed and stores nothing |
+
+## How it works
+
+```
+driver's phone --POST position--> Fastify API --> PostgreSQL + PostGIS
+rider's browser <--GET route, every 5 s-- Fastify API
+```
+
+- `apps/api`: HTTP routes, then services (rules), then repositories (SQL)
+- `apps/web`: React app for riders and drivers
+- `packages/shared`: schemas used by both sides, so they cannot disagree
+- `tools/recorder`: reads the public vehicle feed
+
+## Known limits
+
+- The sample route is invented for testing. It is not a real bus service.
+- The web driver page works only while the page is open and the screen is on.
+- Recording Delhi's feed is locked until permission to store it is documented.
+
+## Data credits
+
+Map data © OpenStreetMap contributors, under the ODbL. Map tiles by OpenFreeMap and OpenMapTiles. Delhi vehicle feed through maps.reclaim.city.
