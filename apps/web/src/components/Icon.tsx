@@ -9,6 +9,8 @@ const PATHS = {
   check: 'M5 12.5l4.5 4.5L19 7',
   undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',
   lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  direction: 'M12 4l6 15-6-4-6 4z',
+  phone: 'M8 3h8v18H8zM11 18h2',
   back: 'M19 12H5M11 6l-6 6 6 6',
 } as const;
 

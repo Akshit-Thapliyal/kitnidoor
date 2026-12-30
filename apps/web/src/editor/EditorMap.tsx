@@ -1,7 +1,7 @@
 import type { Coordinates, RouteDraft } from '@kitnidoor/shared';
 import { Marker, type MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
-import { boundsOf, prefersReducedMotion, ROUTE_PADDING, showPath } from '../map/baseMap.ts';
+import { boundsOf, prefersReducedMotion, ROUTE_PADDING, showPaths } from '../map/baseMap.ts';
 import { useMap } from '../map/useMap.ts';
 import type { Tool } from './RouteEditor.tsx';
 
@@ -26,7 +26,7 @@ export default function EditorMap({ draft, tool, fitKey, onAdd, onMove }: Props)
   });
 
   useEffect(() => {
-    if (map) showPath(map, path, color);
+    if (map) showPaths(map, [{ path, color }]);
   }, [map, path, color]);
 
   const latestPath = useRef(path);

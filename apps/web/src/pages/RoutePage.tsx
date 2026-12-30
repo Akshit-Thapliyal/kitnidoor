@@ -1,39 +1,27 @@
-import { measureLine, placesOnLine } from '@kitnidoor/eta';
-import { freshnessOf, type RouteDetail, type Stop } from '@kitnidoor/shared';
+import { liveLineSchema, type Stop } from '@kitnidoor/shared';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useMemo } from 'react';
+import { lazy, Suspense, useCallback } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
-import { fetchRoute } from '../api.ts';
+import { ApiRequestError, fetchRoute, riderLive } from '../api.ts';
+import { ArrivalTime } from '../components/ArrivalTime.tsx';
 import { BusStatus } from '../components/BusStatus.tsx';
 import { Icon } from '../components/Icon.tsx';
 import { LoadError } from '../components/QueryState.tsx';
 import { RouteBadge } from '../components/RouteBadge.tsx';
 import { RouteStrip } from '../components/RouteStrip.tsx';
 import { StopCard } from '../components/StopCard.tsx';
-import { POLL_INTERVAL_MS } from '../config.ts';
 import { formatTime } from '../formatDeparture.ts';
 import { useI18n } from '../i18n/index.tsx';
+import { arrivalsAt, busNow, minutesOf } from '../live/buses.ts';
+import { useLive } from '../live/useLive.ts';
 import { useNow } from '../useNow.ts';
 import { riderQuery } from './RiderPage.tsx';
 
 // The map library is large, so stops and bus status appear first and the map follows.
 const RouteMap = lazy(() => import('../components/RouteMap.tsx'));
 
-/** A bus further from its road than this is on a detour, so its place on the line is unknown. */
-const MAX_BUS_OFFSET_M = 150;
-
-function useBusDistance(route: RouteDetail | undefined): number | null {
-  const position = route?.latestPosition?.location;
-  const pathKey = JSON.stringify(route?.path ?? []);
-  const line = useMemo(() => measureLine(JSON.parse(pathKey) as RouteDetail['path']), [pathKey]);
-  if (!position) return null;
-  const places = placesOnLine(line, position, MAX_BUS_OFFSET_M);
-  const nearest = places.reduce<(typeof places)[number] | null>(
-    (best, place) => (best && best.offsetM <= place.offsetM ? best : place),
-    null,
-  );
-  return nearest?.distanceM ?? null;
-}
+/** Often enough to notice a new timetable or the next departure. */
+const ROUTE_INTERVAL_MS = 60_000;
 
 /** The chosen stop is in the address, so it can be shared, and remembered on this device. */
 function useSelectedStop(routeId: string) {
@@ -60,14 +48,16 @@ export function RoutePage() {
   const query = useQuery({
     queryKey: ['route', slug, routeId],
     queryFn: () => fetchRoute(slug, routeId),
-    refetchInterval: POLL_INTERVAL_MS,
+    refetchInterval: ROUTE_INTERVAL_MS,
   });
-  const busDistanceM = useBusDistance(query.data);
+  const live = useLive(riderLive(slug, routeId), liveLineSchema);
 
-  if (!query.data) {
-    return query.isError ? (
+  // An answer such as "not found" means that access was taken away while the page was open.
+  const error = live.error instanceof ApiRequestError ? live.error : query.error;
+  if (!query.data || error instanceof ApiRequestError) {
+    return error ? (
       <div className="page">
-        <LoadError error={query.error} onRetry={() => void query.refetch()} />
+        <LoadError error={error} onRetry={() => void query.refetch()} />
       </div>
     ) : (
       <RouteSkeleton />
@@ -75,12 +65,10 @@ export function RoutePage() {
   }
 
   const route = query.data;
-  const sinceFetchS = Math.max(0, (now - query.dataUpdatedAt) / 1000);
-  const position = route.latestPosition;
-  const freshness = position ? freshnessOf(position.ageS + sinceFetchS) : 'lost';
-  const shownDistanceM = freshness === 'lost' ? null : busDistanceM;
-  // Once a bus is running, these times would be about the bus after it.
-  const departsAt = freshness === 'lost' ? route.nextDepartureAt : null;
+  const sinceS = Math.max(0, (now - live.dataUpdatedAt) / 1000);
+  const buses = live.data?.trips.map((trip) => busNow(trip, sinceS)) ?? [];
+  // Once a bus is running, planned times would be about the bus after it.
+  const departsAt = live.data?.trips.length === 0 ? route.nextDepartureAt : null;
   const plannedTime = ({ plannedOffsetS }: Stop) =>
     departsAt && plannedOffsetS !== null
       ? formatTime(
@@ -89,6 +77,12 @@ export function RoutePage() {
           language,
         )
       : null;
+  const noteFor = (at: Stop) => {
+    const [next] = live.data ? arrivalsAt(live.data, at.id, sinceS) : [];
+    if (!next) return plannedTime(at);
+    const minutes = minutesOf(next.etaS);
+    return minutes < 1 ? t('eta.now') : t('eta.minutes', { n: minutes });
+  };
   const stop = route.stops.find((candidate) => candidate.id === selectedId);
 
   return (
@@ -96,8 +90,7 @@ export function RoutePage() {
       <Suspense fallback={<div className="map-frame skeleton" />}>
         <RouteMap
           route={route}
-          bus={position && freshness !== 'lost' ? position.location : null}
-          isLive={freshness === 'live'}
+          buses={buses}
           selectedStopId={stop?.id ?? null}
           onSelectStop={select}
         />
@@ -111,20 +104,30 @@ export function RoutePage() {
           <RouteBadge code={route.code} color={route.color} />
           {route.name}
         </h1>
-        {query.isError && (
+        {live.isError && (
           <p className="notice notice-error" role="alert">
             {t('route.reconnecting')}
           </p>
         )}
-        <BusStatus route={route} sinceFetchS={sinceFetchS} now={now} />
+        {live.data ? (
+          <BusStatus buses={buses} departure={route} now={now} />
+        ) : (
+          <div className="skeleton skeleton-block" />
+        )}
         {stop ? (
           <StopCard
             key={stop.id}
             stop={stop}
-            busAwayM={shownDistanceM === null ? null : stop.distanceM - shownDistanceM}
             canShare={home.data?.org.visibility === 'public'}
             onClose={() => select(null)}
-          />
+          >
+            <ArrivalTime
+              live={live.data}
+              sinceS={sinceS}
+              stopId={stop.id}
+              plannedAt={plannedTime(stop)}
+            />
+          </StopCard>
         ) : (
           <p className="hint">{t('stop.choose')}</p>
         )}
@@ -133,9 +136,8 @@ export function RoutePage() {
           stops={route.stops}
           selectedStopId={stop?.id ?? null}
           onSelect={select}
-          busDistanceM={shownDistanceM}
-          isLive={freshness === 'live'}
-          noteFor={plannedTime}
+          buses={buses}
+          noteFor={noteFor}
         />
       </div>
     </div>

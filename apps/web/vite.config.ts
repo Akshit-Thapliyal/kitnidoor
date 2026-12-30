@@ -8,7 +8,7 @@ export default defineConfig({
   server: {
     proxy: {
       // The API compares the browser's address with this one, so the proxy must not change it.
-      '/api': { target: 'http://localhost:3000', changeOrigin: false },
+      '/api': { target: 'http://localhost:3000', changeOrigin: false, ws: true },
     },
   },
 });

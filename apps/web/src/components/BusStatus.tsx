@@ -1,48 +1,84 @@
-import { freshnessOf, type RouteDetail } from '@kitnidoor/shared';
 import { formatDeparture } from '../formatDeparture.ts';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
+import type { Bus } from '../live/buses.ts';
 
+interface Departure {
+  nextDepartureAt: string | null;
+  timeZone: string;
+}
 interface Props {
-  route: Pick<RouteDetail, 'latestPosition' | 'nextDepartureAt' | 'timeZone'>;
-  /** Seconds since the server worked out the age, so the text keeps counting between updates. */
-  sinceFetchS: number;
+  buses: Bus[];
+  departure: Departure;
   now: number;
 }
 
-export function BusStatus({ route, sinceFetchS, now }: Props) {
+/** One sentence about the buses that are out. */
+export function BusStatus({ buses, departure, now }: Props) {
   const { t } = useI18n();
-  const position = route.latestPosition;
-  const ageS = position ? position.ageS + sinceFetchS : Infinity;
-  const freshness = freshnessOf(ageS);
-  if (!position || freshness === 'lost') {
-    // A position from days ago says nothing about the next bus.
-    const isRecent = position && ageS < 60 * 60;
+  // The bus with the newest point says the most.
+  const [bus] = [...buses].sort((a, b) => (a.ageS ?? Infinity) - (b.ageS ?? Infinity));
+  if (!bus) {
     return (
-      <section className="status status-none">
-        <h2>{t(isRecent ? 'route.lost' : 'route.none')}</h2>
-        {isRecent && <p>{t('route.lostDetail', { ago: formatAgo(ageS, t) })}</p>}
-        <NextDeparture route={route} now={now} />
-      </section>
+      <Status kind="none" title={t('route.none')}>
+        <NextDeparture departure={departure} now={now} />
+      </Status>
     );
   }
-  const ago = formatAgo(ageS, t);
+  if (bus.ageS === null) {
+    return (
+      <Status kind="none" title={t('route.finding')}>
+        {t('route.findingDetail')}
+      </Status>
+    );
+  }
+  const ago = formatAgo(bus.ageS, t);
+  if (bus.freshness === 'lost') {
+    return (
+      <Status kind="none" title={t('route.lost')}>
+        {t('route.lostDetail', { ago })}
+      </Status>
+    );
+  }
+  if (bus.isOffRoute) {
+    return (
+      <Status kind={bus.freshness} title={t('route.offRoute')}>
+        {t('route.offRouteDetail')}
+      </Status>
+    );
+  }
+  if (bus.freshness === 'stale')
+    return <Status kind="stale" title={t('route.lastSeen', { ago })} />;
+  const running = buses.filter(({ freshness }) => freshness === 'live').length;
   return (
-    <section className={`status status-${freshness}`}>
-      <h2>{freshness === 'live' ? t('route.live') : t('route.lastSeen', { ago })}</h2>
-      {freshness === 'live' && <p>{t('route.updated', { ago })}</p>}
-    </section>
+    <Status kind="live" title={t('route.live')}>
+      {running > 1 && `${t('route.buses', { n: running })} · `}
+      {t('route.updated', { ago })}
+    </Status>
   );
 }
 
-function NextDeparture({ route, now }: Pick<Props, 'route' | 'now'>) {
+interface StatusProps {
+  kind: 'live' | 'stale' | 'none';
+  title: string;
+  children?: React.ReactNode;
+}
+
+const Status = ({ kind, title, children }: StatusProps) => (
+  <section className={`status status-${kind}`}>
+    <h2>{title}</h2>
+    {children && <p>{children}</p>}
+  </section>
+);
+
+function NextDeparture({ departure, now }: { departure: Departure; now: number }) {
   const { t, language } = useI18n();
-  if (!route.nextDepartureAt) return <p>{t('route.noneDetail')}</p>;
+  if (!departure.nextDepartureAt) return t('route.noneDetail');
   const { text, isToday } = formatDeparture(
-    new Date(route.nextDepartureAt),
+    new Date(departure.nextDepartureAt),
     new Date(now),
-    route.timeZone,
+    departure.timeZone,
     language,
     t,
   );
-  return <p>{t(isToday ? 'departure.next' : 'departure.nextLater', { when: text })}</p>;
+  return t(isToday ? 'departure.next' : 'departure.nextLater', { when: text });
 }

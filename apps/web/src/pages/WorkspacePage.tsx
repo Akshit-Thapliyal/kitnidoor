@@ -2,12 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { fetchWorkspace, updateWorkspace } from '../api.ts';
 import { CopyLink } from '../components/CopyLink.tsx';
+import { LiveBuses } from '../components/LiveBuses.tsx';
 import { ManageRoutes } from '../components/ManageRoutes.tsx';
 import { Members } from '../components/Members.tsx';
+import { Phones } from '../components/Phones.tsx';
 import { ActionError, Loading, LoadError } from '../components/QueryState.tsx';
 import { Vehicles } from '../components/Vehicles.tsx';
+import { canManage } from '../session.ts';
 
-/** For owners and dispatchers. Staff screens are in English only. */
+/** For owners, dispatchers and viewers, who only watch. Staff screens are in English only. */
 export function WorkspacePage() {
   const { slug = '' } = useParams();
   const org = useQuery({ queryKey: ['workspace', slug], queryFn: () => fetchWorkspace(slug) });
@@ -18,8 +21,13 @@ export function WorkspacePage() {
   return (
     <div className="page">
       <h1>{name}</h1>
-      <ManageRoutes slug={slug} />
-      <Vehicles slug={slug} />
+      <LiveBuses slug={slug} canEnd={canManage(org.data)} />
+      {canManage(org.data) && (
+        <>
+          <ManageRoutes slug={slug} />
+          <Vehicles slug={slug} />
+        </>
+      )}
       <section>
         <h2>Rider link</h2>
         <p>
@@ -33,7 +41,12 @@ export function WorkspacePage() {
           <Visibility slug={slug} visibility={visibility} />
         )}
       </section>
-      {role === 'owner' && <Members slug={slug} kind={kind} />}
+      {role === 'owner' && (
+        <>
+          <Members slug={slug} kind={kind} />
+          <Phones slug={slug} />
+        </>
+      )}
     </div>
   );
 }

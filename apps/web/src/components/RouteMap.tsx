@@ -1,44 +1,62 @@
 import type { Coordinates, RouteDetail } from '@kitnidoor/shared';
-import { Marker, type MapMouseEvent } from 'maplibre-gl';
+import type { MapMouseEvent } from 'maplibre-gl';
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/index.tsx';
-import { glide, prefersReducedMotion, showPath, showStops } from '../map/baseMap.ts';
+import type { Bus } from '../live/buses.ts';
+import {
+  boundsOf,
+  prefersReducedMotion,
+  ROUTE_PADDING,
+  showPaths,
+  showStops,
+} from '../map/baseMap.ts';
+import { useBusMarkers } from '../map/useBusMarkers.ts';
 import { useMap } from '../map/useMap.ts';
 
 interface Props {
   route: Pick<RouteDetail, 'id' | 'path' | 'stops' | 'color'>;
-  bus: Coordinates | null;
-  isLive: boolean;
+  buses: Bus[];
   selectedStopId: string | null;
   onSelectStop: (stopId: string) => void;
 }
 
-export default function RouteMap({ route, bus, isLive, selectedStopId, onSelectStop }: Props) {
+export default function RouteMap({ route, buses, selectedStopId, onSelectStop }: Props) {
   const { t } = useI18n();
   const { container, map, failed } = useMap(route.path, true, route.id);
-  const busMarker = useRef<Marker | null>(null);
+  useBusMarkers(map, buses);
 
-  // Polling gives new arrays every few seconds. Only a real change should redraw the map.
+  // Each refresh gives new arrays. Only a real change should redraw the map.
   const pathKey = JSON.stringify(route.path);
   const stopsKey = JSON.stringify(route.stops.map(({ id, location }) => ({ id, location })));
 
   useEffect(() => {
-    if (map) showPath(map, JSON.parse(pathKey) as Coordinates[], route.color);
+    if (map) showPaths(map, [{ path: JSON.parse(pathKey) as Coordinates[], color: route.color }]);
   }, [map, pathKey, route.color]);
 
   useEffect(() => {
     if (!map) return;
     const stops = JSON.parse(stopsKey) as { id: string; location: Coordinates }[];
     showStops(map, stops, selectedStopId);
-    const selected = stops.find((stop) => stop.id === selectedStopId);
-    if (selected) {
-      map.easeTo({
-        center: selected.location,
-        zoom: Math.max(map.getZoom(), 14),
-        duration: prefersReducedMotion() ? 0 : 700,
-      });
-    }
   }, [map, stopsKey, selectedStopId]);
+
+  // The camera moves for a new choice or a new bus, but never because a bus drove on. That would
+  // pull the map away from someone who is looking around.
+  const located = useRef<Coordinates[]>([]);
+  useEffect(() => {
+    located.current = buses.flatMap(({ location }) => (location ? [location] : []));
+  });
+  const hasBus = buses.some(({ location }) => location);
+  useEffect(() => {
+    if (!map || !selectedStopId) return;
+    const stops = JSON.parse(stopsKey) as { id: string; location: Coordinates }[];
+    const selected = stops.find((stop) => stop.id === selectedStopId);
+    if (!selected) return;
+    map.fitBounds(boundsOf([selected.location, ...located.current]), {
+      padding: ROUTE_PADDING,
+      maxZoom: 15,
+      duration: prefersReducedMotion() ? 0 : 700,
+    });
+  }, [map, stopsKey, selectedStopId, hasBus]);
 
   useEffect(() => {
     if (!map) return;
@@ -56,30 +74,6 @@ export default function RouteMap({ route, bus, isLive, selectedStopId, onSelectS
       map.off('click', select);
     };
   }, [map, onSelectStop]);
-
-  const lng = bus?.[0];
-  const lat = bus?.[1];
-  useEffect(() => {
-    if (!map || lng === undefined || lat === undefined) {
-      busMarker.current?.remove();
-      busMarker.current = null;
-      return;
-    }
-    let stopGliding: (() => void) | undefined;
-    if (busMarker.current) {
-      stopGliding = glide(busMarker.current, [lng, lat]);
-    } else {
-      const element = document.createElement('div');
-      busMarker.current = new Marker({ element }).setLngLat([lng, lat]).addTo(map);
-    }
-    return stopGliding;
-  }, [map, lng, lat]);
-
-  useEffect(() => {
-    const element = busMarker.current?.getElement();
-    element?.classList.add('bus-marker');
-    element?.classList.toggle('bus-marker-stale', !isLive);
-  }, [map, lng, lat, isLive]);
 
   return (
     <div className="map-frame">

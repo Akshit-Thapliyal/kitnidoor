@@ -147,18 +147,20 @@ function setData(
   if (found instanceof maplibregl.GeoJSONSource) void found.setData(data);
 }
 
-export function showPath(map: maplibregl.Map, path: Coordinates[], color: string): void {
-  setData(
-    map,
-    'route',
-    path.length < 2
-      ? { type: 'FeatureCollection', features: [] }
-      : {
-          type: 'Feature',
-          properties: { color },
-          geometry: { type: 'LineString', coordinates: path },
-        },
-  );
+export function showPaths(
+  map: maplibregl.Map,
+  routes: { path: Coordinates[]; color: string }[],
+): void {
+  setData(map, 'route', {
+    type: 'FeatureCollection',
+    features: routes
+      .filter(({ path }) => path.length >= 2)
+      .map(({ path, color }) => ({
+        type: 'Feature',
+        properties: { color },
+        geometry: { type: 'LineString', coordinates: path },
+      })),
+  });
 }
 
 export function showStops(

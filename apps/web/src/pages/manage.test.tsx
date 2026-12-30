@@ -26,6 +26,8 @@ const workspace = {
   'GET /api/orgs/campus': { body: signedIn('owner').orgs[0] },
   'GET /api/orgs/campus/routes': { body: { routes: [] } },
   'GET /api/orgs/campus/vehicles': { body: { vehicles: [] } },
+  'GET /api/orgs/campus/live': { body: { trips: [] } },
+  'GET /api/orgs/campus/devices': { body: { devices: [] } },
   'GET /api/orgs/campus/members?page=1': { body: { members: [], hasMore: false } },
 };
 const editor = {
@@ -118,7 +120,14 @@ describe('managing a workspace', () => {
 
   it('invites a rider only after a route is chosen', async () => {
     const user = userEvent.setup();
-    const route = { id: LINE, name: 'North loop', code: 'N1', color: '#0b6e4f', lengthM: 900 };
+    const route = {
+      id: LINE,
+      name: 'North loop',
+      code: 'N1',
+      color: '#0b6e4f',
+      lengthM: 900,
+      isLive: false,
+    };
     const calls = openApp('/w/campus', {
       ...workspace,
       'GET /api/rider/campus': {

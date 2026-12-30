@@ -2,9 +2,32 @@ import type { Me, Role } from '@kitnidoor/shared';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, vi } from 'vitest';
+import { afterEach, beforeEach, vi } from 'vitest';
 import { App } from './App.tsx';
 import { I18nProvider } from './i18n/index.tsx';
+
+/** Stands in for the browser's WebSocket. A test sends messages through the newest one. */
+export class FakeSocket extends EventTarget {
+  static readonly OPEN = 1;
+  static all: FakeSocket[] = [];
+  readyState = 0;
+  constructor() {
+    super();
+    FakeSocket.all.push(this);
+  }
+  receive(state: unknown) {
+    this.readyState = 1;
+    this.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(state) }));
+  }
+  close() {
+    this.readyState = 3;
+    this.dispatchEvent(new Event('close'));
+  }
+}
+beforeEach(() => {
+  FakeSocket.all = [];
+  vi.stubGlobal('WebSocket', FakeSocket);
+});
 
 afterEach(() => {
   cleanup();

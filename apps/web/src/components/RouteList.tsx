@@ -1,9 +1,9 @@
-import type { RouteSummary } from '@kitnidoor/shared';
+import type { RiderHome } from '@kitnidoor/shared';
 import { Link } from 'react-router';
 import { useI18n } from '../i18n/index.tsx';
 import { RouteBadge } from './RouteBadge.tsx';
 
-export function RouteList({ slug, routes }: { slug: string; routes: RouteSummary[] }) {
+export function RouteList({ slug, routes }: { slug: string; routes: RiderHome['routes'] }) {
   const { t } = useI18n();
   return (
     <ul className="route-list">
@@ -12,6 +12,7 @@ export function RouteList({ slug, routes }: { slug: string; routes: RouteSummary
           <Link to={`/r/${slug}/routes/${route.id}`} viewTransition>
             <RouteBadge code={route.code} color={route.color} />
             <span className="route-name">{route.name}</span>
+            {route.isLive && <span className="live-tag">{t('home.live')}</span>}
             <span className="muted">
               {t('route.length', { km: (route.lengthM / 1000).toFixed(1) })}
             </span>

@@ -1,19 +1,16 @@
 import type { Stop } from '@kitnidoor/shared';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useI18n } from '../i18n/index.tsx';
 import { Icon } from './Icon.tsx';
 
 interface Props {
   stop: Stop;
-  /** How far the bus still has to go. Negative once it has passed, null if it is not known. */
-  busAwayM: number | null;
+  /** What is known about the next bus here. */
+  children: ReactNode;
   /** Only a public page can be opened by the person who gets the link. */
   canShare: boolean;
   onClose: () => void;
 }
-
-/** Closer than this, the bus is at the stop as far as GPS can tell. */
-const AT_STOP_M = 40;
 
 // Ordinary links to Google Maps. They need no key and cost nothing.
 const walkLink = ([lng, lat]: Stop['location']) =>
@@ -21,7 +18,7 @@ const walkLink = ([lng, lat]: Stop['location']) =>
 const streetLink = ([lng, lat]: Stop['location']) =>
   `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${lat},${lng}`;
 
-export function StopCard({ stop, busAwayM, canShare, onClose }: Props) {
+export function StopCard({ stop, children, canShare, onClose }: Props) {
   const { t } = useI18n();
   const [copied, setCopied] = useState(false);
 
@@ -46,13 +43,7 @@ export function StopCard({ stop, busAwayM, canShare, onClose }: Props) {
       </button>
       <p className="muted">{t('stop.yours')}</p>
       <h2>{stop.name}</h2>
-      {busAwayM !== null && (
-        <p className="big-fact" role="status">
-          {busAwayM > AT_STOP_M
-            ? t('stop.away', { km: (busAwayM / 1000).toFixed(1) })
-            : t(busAwayM > -AT_STOP_M ? 'stop.here' : 'stop.passed')}
-        </p>
-      )}
+      {children}
       <div className="actions">
         <a className="button" href={walkLink(stop.location)} target="_blank" rel="noreferrer">
           <Icon name="walk" />

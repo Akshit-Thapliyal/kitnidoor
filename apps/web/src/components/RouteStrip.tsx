@@ -1,15 +1,15 @@
 import type { Stop } from '@kitnidoor/shared';
 import { type CSSProperties } from 'react';
 import { useI18n } from '../i18n/index.tsx';
+import type { Bus } from '../live/buses.ts';
 
 interface Props {
   stops: Stop[];
   selectedStopId: string | null;
   onSelect: (stopId: string) => void;
-  /** How far along the route the bus is, or null to leave it out. */
-  busDistanceM: number | null;
-  isLive: boolean;
-  /** Replaces the distance next to a stop, for example with a planned time. */
+  /** Buses whose place on the route is not known are left out. */
+  buses: Pick<Bus, 'id' | 'distanceM' | 'freshness'>[];
+  /** Replaces the distance next to a stop, for example with an arrival time. */
   noteFor?: (stop: Stop) => string | null;
 }
 
@@ -24,21 +24,21 @@ export function busRow(stops: Pick<Stop, 'distanceM'>[], busDistanceM: number): 
 }
 
 /** The signature of the app: the same line of stops on every screen, with the bus moving along it. */
-export function RouteStrip({
-  stops,
-  selectedStopId,
-  onSelect,
-  busDistanceM,
-  isLive,
-  noteFor,
-}: Props) {
+export function RouteStrip({ stops, selectedStopId, onSelect, buses, noteFor }: Props) {
   const { t } = useI18n();
-  const row = busDistanceM === null ? null : busRow(stops, busDistanceM);
+  const rows = buses.flatMap(({ id, distanceM, freshness }) =>
+    distanceM === null ? [] : [{ id, row: busRow(stops, distanceM), isLive: freshness === 'live' }],
+  );
+  // A stop is behind only if no bus is still to come.
+  const lastRow = Math.min(...rows.map(({ row }) => row));
   return (
     <div className="strip-frame">
       <ol className="strip">
         {stops.map((stop, index) => (
-          <li key={stop.id} className={row !== null && index < row ? 'passed' : undefined}>
+          <li
+            key={stop.id}
+            className={Number.isFinite(lastRow) && index < lastRow ? 'passed' : undefined}
+          >
             <button
               type="button"
               aria-pressed={stop.id === selectedStopId}
@@ -52,13 +52,14 @@ export function RouteStrip({
           </li>
         ))}
       </ol>
-      {row !== null && (
+      {rows.map(({ id, row, isLive }) => (
         <span
+          key={id}
           className={`strip-bus ${isLive ? '' : 'strip-bus-stale'}`}
           style={{ '--row': row } as CSSProperties}
           aria-hidden="true"
         />
-      )}
+      ))}
     </div>
   );
 }

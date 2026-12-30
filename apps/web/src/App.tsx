@@ -11,6 +11,7 @@ import { RiderPage } from './pages/RiderPage.tsx';
 import { RouteEditorPage } from './pages/RouteEditorPage.tsx';
 import { RoutePage } from './pages/RoutePage.tsx';
 import { SignupPage } from './pages/SignupPage.tsx';
+import { TripPage, TripsPage } from './pages/TripPages.tsx';
 import { WorkspacePage } from './pages/WorkspacePage.tsx';
 import { useMe, useSetMe } from './session.ts';
 
@@ -48,6 +49,8 @@ export function App() {
           <Route path="/r/:slug/routes/:routeId" element={<RoutePage />} />
           <Route path="/w/:slug" element={<WorkspacePage />} />
           <Route path="/w/:slug/routes/:routeId" element={<RouteEditorPage />} />
+          <Route path="/w/:slug/trips" element={<TripsPage />} />
+          <Route path="/w/:slug/trips/:tripId" element={<TripPage />} />
           <Route path="/w/:slug/drive" element={<DrivePage />} />
           <Route path="*" element={<p className="notice">{t('common.notFound')}</p>} />
         </Routes>

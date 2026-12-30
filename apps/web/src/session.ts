@@ -24,7 +24,7 @@ export const canDrive = (org: OrgMembership) => canManage(org) || org.role === '
 
 /** Where this person does their work in a workspace. */
 export const startPage = (org: OrgMembership) => {
-  if (canManage(org)) return `/w/${org.slug}`;
+  if (canManage(org) || org.role === 'viewer') return `/w/${org.slug}`;
   return org.role === 'driver' ? `/w/${org.slug}/drive` : `/r/${org.slug}`;
 };
 

@@ -69,6 +69,14 @@ describe('signing up', () => {
   });
 });
 
+const driverHome = {
+  orgName: 'Test Campus',
+  timeZone: 'Asia/Kolkata',
+  routes: [],
+  vehicles: [],
+  activeTrip: null,
+};
+
 describe('invite link', () => {
   const invite = { body: { purpose: 'invite', orgName: 'Test School', role: 'parent' } };
 
@@ -101,7 +109,7 @@ describe('invite link', () => {
   });
 
   it.each([
-    ['driver', 'Share bus location'],
+    ['driver', 'No route is published yet'],
     ['parent', 'No route has been shared with you yet'],
   ] as const)('takes a new %s straight to their page', async (role, text) => {
     const org = signedIn(role).orgs[0];
@@ -110,6 +118,7 @@ describe('invite link', () => {
       'POST /api/links/inspect': invite,
       'POST /api/links/accept': { body: signedIn(role) },
       'GET /api/rider/campus': { body: { org, routes: [] } },
+      'GET /api/orgs/campus/driver': { body: driverHome },
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
     expect(await screen.findByText(new RegExp(text))).toBeTruthy();
@@ -139,6 +148,8 @@ describe('managing people', () => {
     'GET /api/rider/campus': { body: { org, routes: [] } },
     'GET /api/orgs/campus/routes': { body: { routes: [] } },
     'GET /api/orgs/campus/vehicles': { body: { vehicles: [] } },
+    'GET /api/orgs/campus/live': { body: { trips: [] } },
+    'GET /api/orgs/campus/devices': { body: { devices: [] } },
     'GET /api/orgs/campus/members?page=1': { body: { members: [member], hasMore: false } },
   };
 
@@ -173,11 +184,10 @@ describe('managing people', () => {
 
 it('sends a signed-out driver to log in, then back to the drive page', async () => {
   let me = visitor;
-  const org = signedIn('driver').orgs[0];
   openApp('/w/campus/drive', {
     [ME]: () => ({ body: me }),
-    'GET /api/rider/campus': () =>
-      me.user ? { body: { org, routes: [] } } : apiError(404, 'not_found'),
+    'GET /api/orgs/campus/driver': () =>
+      me.user ? { body: driverHome } : apiError(401, 'signed_out'),
     'POST /api/auth/login': () => {
       me = signedIn('driver');
       return { body: me };
@@ -185,5 +195,5 @@ it('sends a signed-out driver to log in, then back to the drive page', async () 
   });
   expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
   press('Log in');
-  expect(await screen.findByRole('heading', { name: 'Share bus location' })).toBeTruthy();
+  expect(await screen.findByRole('heading', { name: 'Drive a bus' })).toBeTruthy();
 });

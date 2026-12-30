@@ -9,6 +9,7 @@ import { useMe } from '../session.ts';
 export const riderQuery = (slug: string) => ({
   queryKey: ['rider', slug],
   queryFn: () => fetchRiderHome(slug),
+  refetchInterval: 30_000,
 });
 
 export function RiderPage() {

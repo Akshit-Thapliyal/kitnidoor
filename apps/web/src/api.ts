@@ -1,23 +1,32 @@
 import {
   apiErrorSchema,
+  batchResultSchema,
+  deviceCodeSchema,
+  deviceSchema,
+  driverHomeSchema,
   editorSummarySchema,
   lineIdsSchema,
+  linkedDeviceSchema,
   linkInfoSchema,
   memberPageSchema,
   meSchema,
   newLinkSchema,
   orgMembershipSchema,
   orgSummarySchema,
-  positionResultSchema,
   riderHomeSchema,
   routeDetailSchema,
   routeVersionSchema,
+  tripDetailSchema,
+  tripPageSchema,
+  tripSchema,
   vehicleSchema,
   type AcceptInvite,
+  type LinkDevice,
   type Login,
   type NewOrg,
   type NewRouteInput,
   type NewPosition,
+  type NewTrip,
   type OrgUpdate,
   type Role,
   type RouteDraft,
@@ -40,6 +49,12 @@ export class ApiRequestError extends Error {
   }
 }
 
+/** The driver app talks to a server at another address, with a token in place of a cookie. */
+let server: { origin: string; token: string | null } = { origin: '', token: null };
+export const setServer = (origin: string, token: string | null) => {
+  server = { origin, token };
+};
+
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Checks every answer against the shared schema, so a changed API fails here and not in a screen. */
@@ -49,9 +64,14 @@ async function request<T>(
   url: string,
   body?: object,
 ): Promise<T> {
-  const response = await fetch(url, {
+  const headers = {
+    ...(body && { 'content-type': 'application/json' }),
+    ...(server.token && { authorization: `Bearer ${server.token}` }),
+  };
+  const response = await fetch(server.origin + url, {
     method,
-    ...(body && { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    headers,
+    ...(body && { body: JSON.stringify(body) }),
   });
   const answer: unknown =
     response.status === 204 ? undefined : await response.json().catch(() => null);
@@ -65,6 +85,8 @@ async function request<T>(
   }
   return schema.parse(answer);
 }
+
+export const get = <T>(schema: z.ZodType<T>, url: string) => request(schema, 'GET', url);
 
 const nothing = z.undefined();
 const org = (slug: string) => `/api/orgs/${encodeURIComponent(slug)}`;
@@ -137,10 +159,29 @@ export const createResetLink = (slug: string, userId: string) =>
 export const fetchRiderHome = (slug: string) => request(riderHomeSchema, 'GET', rider(slug));
 export const fetchRoute = (slug: string, routeId: string) =>
   request(routeDetailSchema, 'GET', `${rider(slug)}/routes/${encodeURIComponent(routeId)}`);
-export const sendPosition = (slug: string, routeId: string, position: NewPosition) =>
-  request(
-    positionResultSchema,
-    'POST',
-    `${org(slug)}/lines/${encodeURIComponent(routeId)}/positions`,
-    position,
-  );
+export const riderLive = (slug: string, lineId: string) =>
+  `${rider(slug)}/routes/${encodeURIComponent(lineId)}/live`;
+export const orgLive = (slug: string) => `${org(slug)}/live`;
+
+const trip = (slug: string, tripId: string) => `${org(slug)}/trips/${encodeURIComponent(tripId)}`;
+export const fetchDriverHome = (slug: string) =>
+  request(driverHomeSchema, 'GET', `${org(slug)}/driver`);
+export const startTrip = (slug: string, input: NewTrip) =>
+  request(tripSchema, 'POST', `${org(slug)}/trips`, input);
+export const sendPoints = (slug: string, tripId: string, points: NewPosition[]) =>
+  request(batchResultSchema, 'POST', `${trip(slug, tripId)}/points`, { points });
+export const endTrip = (slug: string, tripId: string) =>
+  request(nothing, 'POST', `${trip(slug, tripId)}/end`);
+export const fetchTrips = (slug: string, page: number) =>
+  request(tripPageSchema, 'GET', `${org(slug)}/trips?page=${page}`);
+export const fetchTrip = (slug: string, tripId: string) =>
+  request(tripDetailSchema, 'GET', trip(slug, tripId));
+
+export const createDeviceCode = (slug: string) =>
+  request(deviceCodeSchema, 'POST', `${org(slug)}/devices/code`);
+export const linkDevice = (input: LinkDevice) =>
+  request(linkedDeviceSchema, 'POST', '/api/devices/link', input);
+export const fetchDevices = (slug: string) =>
+  request(z.object({ devices: z.array(deviceSchema) }), 'GET', `${org(slug)}/devices`);
+export const revokeDevice = (slug: string, deviceId: string) =>
+  request(nothing, 'DELETE', `${org(slug)}/devices/${deviceId}`);
