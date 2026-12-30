@@ -25,7 +25,7 @@ const body = (code: string, message: string, fields?: Record<string, string>): A
  * Database errors carry the query's values, such as emails and locations. Only the safe parts of
  * the underlying error reach the log.
  */
-function loggable(error: unknown) {
+export function loggable(error: unknown) {
   const cause = error instanceof DrizzleQueryError ? error.cause : error;
   if (!(cause instanceof Error)) return { message: 'Unknown error' };
   const { name, message, stack } = cause;

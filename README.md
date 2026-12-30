@@ -14,7 +14,7 @@ npm run db:seed
 npm run dev
 ```
 
-Open http://localhost:5173. The seed adds a sample workspace. Its login is in `apps/api/src/db/seed.ts` and works only on your computer.
+Open http://localhost:5173. The seed adds a sample workspace. Its login is in `apps/api/src/db/sample-account.ts` and works only on your computer.
 
 | Command | What it does |
 |---|---|

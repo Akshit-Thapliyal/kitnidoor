@@ -5,8 +5,11 @@ import {
   addMember,
   Browser,
   newWorkspace,
+  linkPhone,
   publishRoute,
+  startTrip,
   testDraft,
+  testPoint,
   type Workspace,
 } from './client.ts';
 import { startTestApp, type TestContext } from './helpers.ts';
@@ -15,6 +18,8 @@ interface Ids {
   userId: string;
   parentId: string;
   vehicleId: string;
+  tripId: string;
+  deviceId: string;
   lineId: string;
   draftId: string;
   publishedId: string;
@@ -59,15 +64,22 @@ const CALLS: Record<string, Call> = {
   'DELETE /api/orgs/:slug/routes/:routeId': { hasRecord: true },
   'POST /api/orgs/:slug/routes/:routeId/new-version': { hasRecord: true, needs: 'published' },
   'POST /api/orgs/:slug/routes/:routeId/retire': { hasRecord: true, needs: 'published' },
-  'POST /api/orgs/:slug/lines/:lineId/positions': {
-    body: () => ({
-      id: randomUUID(),
-      location: [77.23, 28.65],
-      accuracyM: 5,
-      recordedAt: new Date().toISOString(),
-    }),
+  'GET /api/orgs/:slug/driver': {},
+  'GET /api/orgs/:slug/trips': {},
+  'POST /api/orgs/:slug/trips': {
+    body: () => ({ lineId: ids.lineId, vehicleId: ids.vehicleId, plannedStartAt: null }),
     hasRecord: true,
   },
+  'GET /api/orgs/:slug/trips/:tripId': { hasRecord: true },
+  'POST /api/orgs/:slug/trips/:tripId/points': {
+    body: () => ({ points: [testPoint()] }),
+    hasRecord: true,
+  },
+  'POST /api/orgs/:slug/trips/:tripId/end': { hasRecord: true },
+  'GET /api/orgs/:slug/live': {},
+  'POST /api/orgs/:slug/devices/code': {},
+  'GET /api/orgs/:slug/devices': {},
+  'DELETE /api/orgs/:slug/devices/:deviceId': { hasRecord: true },
 };
 
 let context: TestContext;
@@ -97,6 +109,8 @@ beforeAll(async () => {
     lineId: published.lineId,
     publishedId: published.id,
     draftId,
+    tripId: (await startTrip(ours, published.lineId)).tripId,
+    deviceId: (await linkPhone(context, ours, ours.owner)).deviceId,
   };
   for (const role of ROLES) byRole.set(role, (await addMember(context, ours, role)).browser);
 });
@@ -113,7 +127,8 @@ const endpoints = () =>
         .replace(':slug', slug)
         .replace(':userId', needs === 'parent' ? ids.parentId : ids.userId)
         .replace(':vehicleId', ids.vehicleId)
-        .replace(':lineId', ids.lineId)
+        .replace(':tripId', ids.tripId)
+        .replace(':deviceId', ids.deviceId)
         .replace(':routeId', needs === 'published' ? ids.publishedId : ids.draftId);
     },
     call: CALLS[`${method} ${url}`],
@@ -170,7 +185,9 @@ describe('every workspace endpoint', () => {
   it('works for the roles that are allowed', async () => {
     // Some calls use up the record, so those come last.
     const order = ['GET', 'PUT', 'PATCH', 'POST', 'DELETE'];
-    const usesUp = (url: string) => Number(/retire$|publish$/.test(url));
+    // A driver has one trip at a time, so the running one must end before the next can start.
+    const usesUp = (url: string) =>
+      ['/end', '/trips', '/publish', '/retire'].findIndex((ending) => url.endsWith(ending));
     const draftAgain = async () => {
       // Publishing ends the draft, and the call that deletes a draft needs one.
       const draft = await ours.owner.post(`/api/orgs/${ours.slug}/routes`, {

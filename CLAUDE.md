@@ -43,6 +43,7 @@ npm run test:e2e       # browser tests (Playwright)
 npm run db:migrate
 npm run db:seed        # refuses to run against production
 npm run build
+npm run drive          # drive an invented bus on the local sample route
 npm run record         # save the public vehicle feed to data/
 npm run eta:evaluate   # reproduce the accuracy table (Stage 5)
 ```
@@ -54,7 +55,7 @@ npm run eta:evaluate   # reproduce the accuracy table (Stage 5)
 - `apps/driver`: Android shell with background location
 - `packages/shared`: Zod schemas and types used by both sides
 - `packages/eta`: distances, stop placement, timetable and predictions. Pure functions only. No database, network or system clock; pass time in
-- `tools/recorder`, `tools/evaluate`: offline scripts
+- `tools/recorder`, `tools/simulator`, `tools/evaluate`: scripts for development and measuring
 
 ## Conventions
 

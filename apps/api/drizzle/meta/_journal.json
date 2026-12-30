@@ -29,6 +29,20 @@
       "when": 1798659443708,
       "tag": "0003_routes_vehicles_and_timetables",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798660560838,
+      "tag": "0004_drop_route_positions",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798660562512,
+      "tag": "0005_trips_and_driver_phones",
+      "breakpoints": true
     }
   ]
 }

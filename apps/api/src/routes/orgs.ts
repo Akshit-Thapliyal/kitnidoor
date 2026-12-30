@@ -1,25 +1,23 @@
 import {
   newInviteSchema,
-  newPositionSchema,
   newRouteSchema,
   newVehicleSchema,
   orgUpdateSchema,
   roleChangeSchema,
   routeAccessSchema,
   routeDraftSchema,
-  type OrgMembership,
-  type Role,
   vehicleUpdateSchema,
 } from '@kitnidoor/shared';
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client.ts';
 import { AppError, notFound } from '../errors.ts';
 import { findMembership, updateOrganization } from '../repositories/organizations.ts';
 import { listEditorRoutes } from '../repositories/routes.ts';
 import { listVehicles } from '../repositories/vehicles.ts';
+import { findPhone } from '../security/phones.ts';
 import type { SessionStore } from '../security/sessions.ts';
-import { recordPosition } from '../services/live.ts';
+import type { LiveHub } from '../services/hub.ts';
 import {
   createInvite,
   createResetLink,
@@ -40,39 +38,20 @@ import {
 } from '../services/routes.ts';
 import { addSampleRoute } from '../services/sample.ts';
 import { addVehicle, changeVehicle } from '../services/vehicles.ts';
+import { allow, EVERYONE, orgOf, PLANNERS } from './org-scope.ts';
+import { tripRoutes } from './trips.ts';
 
-declare module 'fastify' {
-  interface FastifyContextConfig {
-    /** Which roles may call a workspace endpoint. */
-    allow?: readonly Role[];
-  }
-  interface FastifyRequest {
-    org: (OrgMembership & { orgId: string }) | null;
-  }
-  interface FastifyInstance {
-    /** Every workspace endpoint, so the isolation test can prove that it covers them all. */
-    orgEndpoints: { method: string; url: string; allow: readonly Role[] }[];
-  }
-}
-
-const PLANNERS: readonly Role[] = ['owner', 'dispatcher'];
-const EVERYONE: readonly Role[] = ['owner', 'dispatcher', 'driver', 'parent', 'viewer'];
 const slugParams = z.object({ slug: z.string().max(60) });
 const memberParams = z.object({ userId: z.uuid() });
 const vehicleParams = z.object({ vehicleId: z.uuid() });
 const routeParams = z.object({ routeId: z.uuid() });
-const lineParams = z.object({ lineId: z.uuid() });
 const pageQuery = z.object({ page: z.coerce.number().int().min(1).max(1000).default(1) });
-
-function orgOf(request: FastifyRequest) {
-  if (!request.org) throw new Error('This endpoint is outside the workspace guard');
-  return request.org;
-}
 
 export async function orgRoutes(
   app: FastifyInstance,
   db: Database,
   sessions: SessionStore,
+  hub: LiveHub,
 ): Promise<void> {
   app.decorateRequest('org', null);
   app.decorate('orgEndpoints', []);
@@ -83,22 +62,26 @@ export async function orgRoutes(
         // Refusing to start is safer than an endpoint that nobody decided the access for.
         if (!config?.allow) throw new Error(`${String(method)} ${url} does not say who may use it`);
         if (method !== 'HEAD') {
-          app.orgEndpoints.push({ method: String(method), url, allow: config.allow });
+          const { allow: roles, allowDevice = false } = config;
+          app.orgEndpoints.push({ method: String(method), url, allow: roles, allowDevice });
         }
       });
 
       scope.addHook('onRequest', async (request) => {
-        const user = await sessions.requireUser(request);
-        const org = await findMembership(db, slugParams.parse(request.params).slug, user.id);
+        const { slug } = slugParams.parse(request.params);
+        const phone = await findPhone(db, request);
+        const { id: userId } = phone ?? (await sessions.requireUser(request));
+        const org = await findMembership(db, slug, userId);
         // The same answer as for a workspace that does not exist, so outsiders learn nothing.
-        if (!org) throw notFound('This workspace');
+        if (!org || (phone && phone.orgId !== org.orgId)) throw notFound('This workspace');
+        if (phone && !request.routeOptions.config.allowDevice) {
+          throw new AppError(403, 'not_allowed', 'A phone cannot do this.');
+        }
         if (!request.routeOptions.config.allow?.includes(org.role)) {
           throw new AppError(403, 'not_allowed', 'Your role does not allow this.');
         }
-        request.org = org;
+        request.org = { ...org, userId };
       });
-
-      const allow = (...roles: Role[]) => ({ config: { allow: roles } });
 
       scope.get('/', { config: { allow: EVERYONE } }, (request) => {
         const { slug, name, kind, visibility, role } = orgOf(request);
@@ -111,7 +94,9 @@ export async function orgRoutes(
         if (org.kind === 'school' && update.visibility === 'public') {
           throw new AppError(409, 'school_is_private', 'A school workspace is always private.');
         }
-        return updateOrganization(db, org.orgId, update);
+        const updated = await updateOrganization(db, org.orgId, update);
+        await hub.recheck(org.orgId);
+        return updated;
       });
 
       scope.get('/members', allow('owner'), (request) =>
@@ -127,12 +112,14 @@ export async function orgRoutes(
         const { userId } = memberParams.parse(request.params);
         const { role } = roleChangeSchema.parse(request.body);
         await setMemberRole(db, orgOf(request).orgId, userId, role);
+        await hub.recheck(orgOf(request).orgId);
         return reply.status(204).send();
       });
 
       scope.delete('/members/:userId', allow('owner'), async (request, reply) => {
         const { userId } = memberParams.parse(request.params);
         await removeMember(db, orgOf(request).orgId, userId);
+        await hub.recheck(orgOf(request).orgId);
         return reply.status(204).send();
       });
 
@@ -149,6 +136,7 @@ export async function orgRoutes(
         const { userId } = memberParams.parse(request.params);
         const { lineIds } = routeAccessSchema.parse(request.body);
         await setParentRoutes(db, orgOf(request).orgId, userId, lineIds);
+        await hub.recheck(orgOf(request).orgId);
         return reply.status(204).send();
       });
 
@@ -215,11 +203,7 @@ export async function orgRoutes(
         reply.status(201).send(await addSampleRoute(db, orgOf(request).orgId)),
       );
 
-      scope.post('/lines/:lineId/positions', allow('owner', 'dispatcher', 'driver'), (request) => {
-        const { lineId } = lineParams.parse(request.params);
-        const position = newPositionSchema.parse(request.body);
-        return recordPosition(db, orgOf(request).orgId, lineId, position, new Date());
-      });
+      tripRoutes(scope, db, hub);
       done();
     },
     { prefix: '/api/orgs/:slug' },

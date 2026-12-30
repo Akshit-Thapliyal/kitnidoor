@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto';
-import type { Member, Role, RouteDraft } from '@kitnidoor/shared';
+import type { Device, Member, NewPosition, Role, RouteDraft } from '@kitnidoor/shared';
 import type { InjectOptions } from 'fastify';
 import { expect } from 'vitest';
 import type { TestContext } from './helpers.ts';
@@ -132,4 +132,50 @@ export async function publishRoute({ slug, owner }: Workspace, draft = testDraft
   expect((await owner.post(`${routes}/${id}/publish`)).statusCode).toBe(204);
   const { lineId } = (await owner.get(`${routes}/${id}`)).json<{ lineId: string }>();
   return { id, lineId };
+}
+
+/** A point on the road of `testDraft`, this many metres from its start. */
+export const testPoint = (metres = 0, changes: Partial<NewPosition> = {}): NewPosition => ({
+  id: randomUUID(),
+  location: [77.2 + metres / 97_811.668, 28.6],
+  accuracyM: 8,
+  recordedAt: new Date().toISOString(),
+  ...changes,
+});
+
+/** Adds a bus and starts a trip with it. */
+export async function startTrip({ slug, owner }: Workspace, lineId: string, driver = owner) {
+  const label = `Bus ${randomUUID().slice(0, 8)}`;
+  const vehicle = await owner.post(`/api/orgs/${slug}/vehicles`, { label });
+  const vehicleId = vehicle.json<{ id: string }>().id;
+  const response = await driver.post(`/api/orgs/${slug}/trips`, {
+    lineId,
+    vehicleId,
+    plannedStartAt: null,
+  });
+  expect(response.statusCode).toBe(201);
+  return { tripId: response.json<{ id: string }>().id, vehicleId, label };
+}
+
+/** Links a phone with a code from the web page. A phone has a token and no cookie or Origin. */
+export async function linkPhone(context: TestContext, { slug, owner }: Workspace, driver: Browser) {
+  const { code } = (await driver.post(`/api/orgs/${slug}/devices/code`)).json<{ code: string }>();
+  const label = `Phone ${randomUUID().slice(0, 8)}`;
+  const send = (method: Method, url: string, payload?: object, token?: string) =>
+    context.app.inject({
+      method,
+      url,
+      remoteAddress: `10.1.${randomInt(256)}.${randomInt(256)}`,
+      headers: token ? { authorization: `Bearer ${token}` } : {},
+      ...(payload && { payload }),
+    });
+  const link = (typed: string) => send('POST', '/api/devices/link', { code: typed, label });
+  const { token } = (await link(code)).json<{ token: string }>();
+  const { devices } = (await owner.get(`/api/orgs/${slug}/devices`)).json<{ devices: Device[] }>();
+  return {
+    code,
+    deviceId: devices.find((device) => device.label === label)?.id ?? '',
+    link,
+    call: (method: Method, url: string, payload?: object) => send(method, url, payload, token),
+  };
 }

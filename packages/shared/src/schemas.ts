@@ -8,8 +8,6 @@ export const coordinatesSchema = z.tuple([
 ]);
 export type Coordinates = z.infer<typeof coordinatesSchema>;
 
-export const MAX_ACCURACY_M = 100;
-
 export const newPositionSchema = z.strictObject({
   /** Made on the device, so that sending the same point twice stores it once. */
   id: z.uuid(),
@@ -18,12 +16,6 @@ export const newPositionSchema = z.strictObject({
   recordedAt: z.iso.datetime(),
 });
 export type NewPosition = z.infer<typeof newPositionSchema>;
-
-export const positionResultSchema = z.object({
-  accepted: z.boolean(),
-  reason: z.enum(['low_accuracy', 'duplicate']).optional(),
-});
-export type PositionResult = z.infer<typeof positionResultSchema>;
 
 export const routeSummarySchema = z.object({
   id: z.uuid(),
@@ -50,15 +42,6 @@ export const routeDetailSchema = routeSummarySchema.extend({
   timeZone: z.string(),
   /** Null if the route has no timetable. */
   nextDepartureAt: z.iso.datetime().nullable(),
-  latestPosition: z
-    .object({
-      location: coordinatesSchema,
-      accuracyM: z.number(),
-      recordedAt: z.iso.datetime(),
-      /** Worked out by the server, because a rider's own clock may be wrong. */
-      ageS: z.number().nonnegative(),
-    })
-    .nullable(),
 });
 export type RouteDetail = z.infer<typeof routeDetailSchema>;
 
@@ -73,6 +56,6 @@ export type ApiError = z.infer<typeof apiErrorSchema>;
 
 export const riderHomeSchema = z.object({
   org: orgSummarySchema,
-  routes: z.array(routeSummarySchema),
+  routes: z.array(routeSummarySchema.extend({ isLive: z.boolean() })),
 });
 export type RiderHome = z.infer<typeof riderHomeSchema>;

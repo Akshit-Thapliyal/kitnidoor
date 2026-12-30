@@ -1,10 +1,12 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
+  date,
   foreignKey,
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -13,6 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import type { TripProgress } from '@kitnidoor/eta';
 import { ROLES } from '@kitnidoor/shared';
 import { lineString, point } from './geo.ts';
 
@@ -91,11 +94,11 @@ export const oneTimeLinks = pgTable(
   'one_time_links',
   {
     tokenHash: text('token_hash').primaryKey(),
-    purpose: text('purpose', { enum: ['invite', 'reset'] }).notNull(),
+    purpose: text('purpose', { enum: ['invite', 'reset', 'device'] }).notNull(),
     /** Empty only for a reset made with the owner recovery command. */
     orgId: uuid('org_id').references(() => organizations.id, { onDelete: 'cascade' }),
     role: text('role', { enum: ROLES }),
-    /** Whose password a reset link changes. */
+    /** Whose password a reset link changes, or who a driver's phone will belong to. */
     userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
     /** The routes a parent will see. Empty for other roles. */
     lineIds: uuid('line_ids')
@@ -109,7 +112,8 @@ export const oneTimeLinks = pgTable(
     check(
       'one_time_links_complete',
       sql`(${table.purpose} = 'invite' AND ${table.orgId} IS NOT NULL AND ${table.role} IS NOT NULL)
-        OR (${table.purpose} = 'reset' AND ${table.userId} IS NOT NULL)`,
+        OR (${table.purpose} = 'reset' AND ${table.userId} IS NOT NULL)
+        OR (${table.purpose} = 'device' AND ${table.orgId} IS NOT NULL AND ${table.userId} IS NOT NULL)`,
     ),
   ],
 );
@@ -178,21 +182,6 @@ export const routeStops = pgTable(
   (table) => [primaryKey({ columns: [table.routeId, table.seq] })],
 );
 
-export const positionPings = pgTable(
-  'position_pings',
-  {
-    id: uuid('id').primaryKey(),
-    routeId: uuid('route_id')
-      .notNull()
-      .references(() => routes.id, { onDelete: 'cascade' }),
-    location: point('location').notNull(),
-    accuracyM: doublePrecision('accuracy_m').notNull(),
-    recordedAt: timestamptz('recorded_at').notNull(),
-    receivedAt: timestamptz('received_at').notNull().defaultNow(),
-  },
-  (table) => [index('position_pings_route_time_idx').on(table.routeId, table.recordedAt)],
-);
-
 export const departures = pgTable(
   'departures',
   {
@@ -233,6 +222,100 @@ export const routeAccess = pgTable(
   },
   (table) => [
     primaryKey({ columns: [table.orgId, table.userId, table.lineId] }),
+    foreignKey({
+      columns: [table.orgId, table.userId],
+      foreignColumns: [memberships.orgId, memberships.userId],
+    }).onDelete('cascade'),
+  ],
+);
+
+export const trips = pgTable(
+  'trips',
+  {
+    id: id(),
+    orgId: orgId(),
+    /** The exact version that was driven. */
+    routeId: uuid('route_id')
+      .notNull()
+      .references(() => routes.id, { onDelete: 'cascade' }),
+    vehicleId: uuid('vehicle_id')
+      .notNull()
+      .references(() => vehicles.id, { onDelete: 'cascade' }),
+    driverId: uuid('driver_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** The departure this trip serves. A time and not a link, because timetables are replaced. */
+    plannedStartAt: timestamptz('planned_start_at'),
+    /** The day at the bus's own place, for the "same day" rules in the evaluation. */
+    serviceDate: date('service_date').notNull(),
+    startedAt: timestamptz('started_at').notNull(),
+    endedAt: timestamptz('ended_at'),
+    endReason: text('end_reason', { enum: ['driver', 'dispatcher', 'silent'] }),
+    /** When the server last heard from the phone. */
+    lastHeardAt: timestamptz('last_heard_at').notNull(),
+    /** Where the matching has got to. Stored, so a restarted server continues the trip. */
+    progress: jsonb('progress').$type<TripProgress>().notNull(),
+  },
+  (table) => [
+    index('trips_org_started_idx').on(table.orgId, table.startedAt),
+    index('trips_route_idx').on(table.routeId),
+    uniqueIndex('trips_one_per_vehicle')
+      .on(table.vehicleId)
+      .where(sql`ended_at IS NULL`),
+    uniqueIndex('trips_one_per_driver')
+      .on(table.orgId, table.driverId)
+      .where(sql`ended_at IS NULL`),
+    check('trips_end', sql`(${table.endedAt} IS NULL) = (${table.endReason} IS NULL)`),
+  ],
+);
+
+/** Raw GPS points. Deleted after 14 days. */
+export const positionPings = pgTable(
+  'position_pings',
+  {
+    /** Made on the phone, so sending the same point twice stores it once. */
+    id: uuid('id').primaryKey(),
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    location: point('location').notNull(),
+    accuracyM: doublePrecision('accuracy_m').notNull(),
+    recordedAt: timestamptz('recorded_at').notNull(),
+    receivedAt: timestamptz('received_at').notNull(),
+    distanceM: doublePrecision('distance_m'),
+    rejectedReason: text('rejected_reason', { enum: ['low_accuracy', 'too_old', 'jump'] }),
+  },
+  (table) => [index('position_pings_trip_time_idx').on(table.tripId, table.recordedAt)],
+);
+
+export const stopEvents = pgTable(
+  'stop_events',
+  {
+    tripId: uuid('trip_id')
+      .notNull()
+      .references(() => trips.id, { onDelete: 'cascade' }),
+    /** The position of the stop in the version that was driven. */
+    seq: integer('seq').notNull(),
+    kind: text('kind', { enum: ['arrived', 'departed'] }).notNull(),
+    at: timestamptz('at').notNull(),
+    /** The time between the two points that this moment was worked out from. */
+    gapS: doublePrecision('gap_s').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.tripId, table.seq, table.kind] })],
+);
+
+export const driverDevices = pgTable(
+  'driver_devices',
+  {
+    id: id(),
+    orgId: uuid('org_id').notNull(),
+    userId: uuid('user_id').notNull(),
+    tokenHash: text('token_hash').notNull().unique(),
+    label: text('label').notNull(),
+    lastSeenAt: timestamptz('last_seen_at'),
+  },
+  (table) => [
+    // Someone who leaves the workspace loses their linked phones too.
     foreignKey({
       columns: [table.orgId, table.userId],
       foreignColumns: [memberships.orgId, memberships.userId],

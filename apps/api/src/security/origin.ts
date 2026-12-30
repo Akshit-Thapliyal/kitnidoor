@@ -13,8 +13,9 @@ export function registerOriginCheck(app: FastifyInstance): void {
     const { origin, cookie } = request.headers;
     // Browsers send Origin with every change. Only a non-browser client, such as the Android app,
     // leaves it out, and that never uses a cookie.
-    const allowed =
-      SAFE_METHODS.has(request.method) || (origin ? isSameSite(origin, request.host) : !cookie);
+    // A WebSocket opens with GET, but it reads with the visitor's session, so it is checked too.
+    const isSafe = SAFE_METHODS.has(request.method) && !request.headers.upgrade;
+    const allowed = isSafe || (origin ? isSameSite(origin, request.host) : !cookie);
     done(allowed ? undefined : new AppError(403, 'wrong_origin', 'This request was blocked.'));
   });
 }

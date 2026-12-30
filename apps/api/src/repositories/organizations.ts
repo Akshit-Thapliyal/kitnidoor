@@ -51,7 +51,12 @@ export async function lockOrganization(db: Database, orgId: string): Promise<voi
 
 export async function findMembership(db: Database, slug: string, userId: string) {
   const [row] = await db
-    .select({ orgId: organizations.id, ...summaryColumns, role: memberships.role })
+    .select({
+      orgId: organizations.id,
+      timeZone: organizations.timezone,
+      ...summaryColumns,
+      role: memberships.role,
+    })
     .from(memberships)
     .innerJoin(organizations, eq(organizations.id, memberships.orgId))
     .where(and(eq(organizations.slug, slug), eq(memberships.userId, userId)));

@@ -90,3 +90,32 @@ export function offsetFromLineM(line: Line, position: Position): number {
     Infinity,
   );
 }
+
+/** The direction of the line at a distance along it, in degrees from north. */
+export function headingAtDeg(line: Line, distanceM: number): number | null {
+  // Past the last point the bus still faces the way it came.
+  let heading: number | null = null;
+  for (const [index, end] of line.points.entries()) {
+    const start = line.points[index - 1];
+    if (!start) continue;
+    const { x, y } = stepM(start, end);
+    if (x === 0 && y === 0) continue;
+    heading = (Math.atan2(x, y) * 180) / Math.PI;
+    if ((line.distancesM[index] ?? 0) > distanceM) break;
+  }
+  return heading === null ? null : (heading + 360) % 360;
+}
+
+/** The position at a distance along the line, or its nearest end if that is outside the line. */
+export function positionAt(line: Line, distanceM: number): Position | null {
+  const last = line.points.at(-1);
+  if (!last) return null;
+  const index = line.distancesM.findIndex((passedM) => passedM > distanceM);
+  if (index === -1) return last;
+  const end = line.points[index];
+  const start = line.points[index - 1];
+  if (!end || !start) return line.points[0] ?? null;
+  const from = line.distancesM[index - 1] ?? 0;
+  const share = (distanceM - from) / ((line.distancesM[index] ?? 0) - from);
+  return [start[0] + share * (end[0] - start[0]), start[1] + share * (end[1] - start[1])];
+}

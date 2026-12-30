@@ -6,6 +6,7 @@ import { oneTimeLinks, organizations } from '../db/schema.ts';
 type NewLinkRow = { tokenHash: string; expiresAt: Date } & (
   | { purpose: 'invite'; orgId: string; role: Role; lineIds: string[] }
   | { purpose: 'reset'; orgId: string | null; userId: string }
+  | { purpose: 'device'; orgId: string; userId: string }
 );
 
 export async function insertLink(db: Database, link: NewLinkRow): Promise<void> {
@@ -35,7 +36,7 @@ export async function findUsableLink(db: Database, tokenHash: string, now: Date)
 /** Finds and uses the link in one step, so two people cannot both use it. */
 export async function consumeLink(
   db: Database,
-  purpose: 'invite' | 'reset',
+  purpose: 'invite' | 'reset' | 'device',
   tokenHash: string,
   now: Date,
 ) {

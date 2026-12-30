@@ -1,0 +1,14 @@
+{
+  "name": "@kitnidoor/simulator",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "drive": "node src/drive.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kitnidoor/eta": "^0.0.0",
+    "@kitnidoor/shared": "^0.0.0"
+  }
+}

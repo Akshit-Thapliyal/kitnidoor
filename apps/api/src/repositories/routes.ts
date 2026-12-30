@@ -7,10 +7,11 @@ import type {
   RouteStatus,
   RouteSummary,
 } from '@kitnidoor/shared';
-import { and, asc, eq, inArray, ne, notExists, sql, type SQL } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, notExists, sql, type SQL } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import type { Database } from '../db/client.ts';
 import { readLine, readPoint } from '../db/geo.ts';
-import { departures, routes, routeStops, stops } from '../db/schema.ts';
+import { departures, routes, routeStops, stops, trips } from '../db/schema.ts';
 
 const looks = {
   name: routes.name,
@@ -32,9 +33,20 @@ export function listPublishedRoutes(
   db: Database,
   orgId: string,
   onlyLines?: string[],
-): Promise<RouteSummary[]> {
+): Promise<(RouteSummary & { versionId: string; isLive: boolean })[]> {
+  const version = alias(routes, 'version');
+  const activeTrip = db
+    .select({ one: sql`1` })
+    .from(trips)
+    .innerJoin(version, eq(version.id, trips.routeId))
+    .where(and(eq(version.lineId, routes.lineId), isNull(trips.endedAt)));
   return db
-    .select({ id: routes.lineId, ...looks })
+    .select({
+      id: routes.lineId,
+      versionId: routes.id,
+      isLive: sql<boolean>`EXISTS (${activeTrip})`,
+      ...looks,
+    })
     .from(routes)
     .where(
       and(

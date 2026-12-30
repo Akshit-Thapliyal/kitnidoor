@@ -39,25 +39,39 @@ function toMoment(wallMs: number, timeZone: string): number {
   return guess - (wallClockMs(guess, timeZone) - wallMs);
 }
 
+/** Every departure from `from` up to `to`, earliest first. */
+export function departuresBetween(
+  departures: readonly Departure[],
+  from: Date,
+  to: Date,
+  timeZone: string,
+): Date[] {
+  const localMidnight = Math.floor(wallClockMs(from.getTime(), timeZone) / DAY_MS) * DAY_MS;
+  const lastDay = wallClockMs(to.getTime(), timeZone);
+  const moments: number[] = [];
+  for (let date = localMidnight; date <= lastDay; date += DAY_MS) {
+    const weekday = new Date(date).getUTCDay() || 7;
+    for (const { weekdays, localTime } of departures) {
+      if (!weekdays.includes(weekday)) continue;
+      const [hours = 0, minutes = 0] = localTime.split(':').map(Number);
+      const moment = toMoment(date + (hours * 60 + minutes) * 60_000, timeZone);
+      if (moment >= from.getTime() && moment <= to.getTime()) moments.push(moment);
+    }
+  }
+  return moments.sort((a, b) => a - b).map((moment) => new Date(moment));
+}
+
 /** The next time a bus leaves after `now`, or null if the route has no departures. */
 export function nextDeparture(
   departures: readonly Departure[],
   now: Date,
   timeZone: string,
 ): Date | null {
-  const localNow = wallClockMs(now.getTime(), timeZone);
-  const localMidnight = Math.floor(localNow / DAY_MS) * DAY_MS;
-  let next = Infinity;
-  // The same weekday next week is included, for a service whose only bus today has left.
-  for (let day = 0; day <= 7; day += 1) {
-    const date = localMidnight + day * DAY_MS;
-    const weekday = new Date(date).getUTCDay() || 7;
-    for (const { weekdays, localTime } of departures) {
-      if (!weekdays.includes(weekday)) continue;
-      const [hours = 0, minutes = 0] = localTime.split(':').map(Number);
-      const moment = toMoment(date + (hours * 60 + minutes) * 60_000, timeZone);
-      if (moment > now.getTime()) next = Math.min(next, moment);
-    }
-  }
-  return next === Infinity ? null : new Date(next);
+  // A week and a day, for a service whose only bus of the week has just left.
+  const end = new Date(now.getTime() + 8 * DAY_MS);
+  return departuresBetween(departures, new Date(now.getTime() + 1), end, timeZone)[0] ?? null;
 }
+
+/** The date at the bus's own place, as "2026-12-31". */
+export const localDate = (at: Date, timeZone: string): string =>
+  new Date(wallClockMs(at.getTime(), timeZone)).toISOString().slice(0, 10);

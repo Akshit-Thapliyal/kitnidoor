@@ -8,15 +8,7 @@ import {
 import { signUp } from '../services/accounts.ts';
 import { addSampleRoute } from '../services/sample.ts';
 import { connect } from './client.ts';
-
-// A made-up account for local use only. This script refuses to run in production.
-const SAMPLE_ACCOUNT = {
-  name: 'Sample Owner',
-  email: 'owner@example.test',
-  password: 'sample-password',
-  orgName: 'Sample Campus',
-  kind: 'other',
-} as const;
+import { SAMPLE_ACCOUNT } from './sample-account.ts';
 
 const config = loadConfig();
 if (config.NODE_ENV === 'production') {
@@ -35,7 +27,7 @@ if (await findUserByEmail(db, SAMPLE_ACCOUNT.email)) {
   await updateOrganization(db, org.id, { visibility: 'public' });
   await addSampleRoute(db, org.id);
   console.log(
-    `Added "${org.name}". Log in as ${user.email} (password in apps/api/src/db/seed.ts).`,
+    `Added "${org.name}". Log in as ${user.email} (password in apps/api/src/db/sample-account.ts).`,
   );
 }
 await close();

@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { routeDetailSchema, type NewPosition } from '@kitnidoor/shared';
+import { routeDetailSchema } from '@kitnidoor/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Browser, newWorkspace, publishRoute, type Workspace } from './client.ts';
+import { newWorkspace, publishRoute, type Workspace } from './client.ts';
 import { startTestApp, type TestContext } from './helpers.ts';
 
 let context: TestContext;
@@ -15,19 +15,6 @@ beforeAll(async () => {
 });
 afterAll(() => context.close());
 
-const position = (changes: Partial<NewPosition> = {}): NewPosition => ({
-  id: randomUUID(),
-  location: [77.205, 28.6],
-  accuracyM: 8,
-  recordedAt: new Date().toISOString(),
-  ...changes,
-});
-
-const send = (payload: object, options: { from?: Browser; route?: string } = {}) =>
-  (options.from ?? workspace.owner).post(
-    `/api/orgs/${workspace.slug}/lines/${options.route ?? routeId}/positions`,
-    payload,
-  );
 const routeAddress = (id: string) => `/api/rider/${workspace.slug}/routes/${id}`;
 
 const readRoute = async () => {
@@ -45,72 +32,11 @@ describe('reading a route', () => {
     expect(route.lengthM).toBeLessThan(1970);
     expect(route.stops.map((stop) => stop.name)).toEqual(['First', 'Middle', 'Last']);
     expect(route.stops[1]?.distanceM).toBeCloseTo(route.lengthM / 2, 0);
-    expect(route.latestPosition).toBeNull();
   });
 
   it('returns 404 for an unknown route and 400 for a malformed id', async () => {
     expect((await workspace.owner.get(routeAddress(randomUUID()))).statusCode).toBe(404);
     expect((await workspace.owner.get(routeAddress('not-an-id'))).statusCode).toBe(400);
-  });
-});
-
-describe('sending a position', () => {
-  it('rejects a visitor without storing anything', async () => {
-    expect((await send(position(), { from: new Browser(context) })).statusCode).toBe(401);
-    expect((await readRoute()).latestPosition).toBeNull();
-  });
-
-  it('is then returned as the latest position', async () => {
-    const sent = position();
-    expect((await send(sent)).json()).toEqual({ accepted: true });
-    const { latestPosition } = await readRoute();
-    expect(latestPosition?.location).toEqual(sent.location);
-    expect(latestPosition?.recordedAt).toBe(sent.recordedAt);
-    expect(latestPosition?.ageS).toBeLessThan(5);
-  });
-
-  it('stores the same point once when it is sent twice', async () => {
-    const sent = position();
-    await send(sent);
-    expect((await send(sent)).json()).toEqual({ accepted: false, reason: 'duplicate' });
-  });
-
-  it('keeps the newest point when an older one arrives late', async () => {
-    const newest = position({ location: [77.215, 28.6] });
-    await send(newest);
-    await send(position({ recordedAt: new Date(Date.now() - 30_000).toISOString() }));
-    expect((await readRoute()).latestPosition?.location).toEqual(newest.location);
-  });
-
-  it('ignores a point with poor accuracy', async () => {
-    expect((await send(position({ accuracyM: 500 }))).json()).toEqual({
-      accepted: false,
-      reason: 'low_accuracy',
-    });
-  });
-
-  it.each([
-    ['latitude out of range', { location: [77, 95] }],
-    ['longitude out of range', { location: [200, 28] }],
-    ['text as a coordinate', { location: ['77', 28] }],
-    ['negative accuracy', { accuracyM: -1 }],
-    ['a date that is not a date', { recordedAt: 'yesterday' }],
-    ['an unknown field', { driverName: 'x' }],
-  ])('rejects %s', async (_name, change) => {
-    const response = await send({ ...position(), ...change });
-    expect(response.statusCode).toBe(400);
-    expect(response.json()).toMatchObject({ error: { code: 'invalid_input' } });
-  });
-
-  it('rejects a point from the future', async () => {
-    const recordedAt = new Date(Date.now() + 10 * 60_000).toISOString();
-    expect((await send(position({ recordedAt }))).json()).toMatchObject({
-      error: { code: 'clock_ahead' },
-    });
-  });
-
-  it('returns 404 for an unknown route', async () => {
-    expect((await send(position(), { route: randomUUID() })).statusCode).toBe(404);
   });
 });
 

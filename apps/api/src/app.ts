@@ -2,12 +2,13 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
+import websocket from '@fastify/websocket';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
 import Fastify, { type FastifyInstance } from 'fastify';
 import type { Config } from './config.ts';
 import type { Database } from './db/client.ts';
-import { registerErrorHandler } from './errors.ts';
+import { loggable, registerErrorHandler } from './errors.ts';
 import { healthRoutes } from './routes/health.ts';
 import { authRoutes } from './routes/auth.ts';
 import { linkRoutes } from './routes/links.ts';
@@ -15,6 +16,8 @@ import { orgRoutes } from './routes/orgs.ts';
 import { riderRoutes } from './routes/rider.ts';
 import { SessionStore } from './security/sessions.ts';
 import { registerOriginCheck } from './security/origin.ts';
+import { keepTidy } from './services/housekeeping.ts';
+import { LiveHub } from './services/hub.ts';
 
 const MAP_HOST = 'https://tiles.openfreemap.org';
 // Draws a line along the roads, when a dispatcher asks for it.
@@ -30,6 +33,8 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     trustProxy: config.NODE_ENV === 'production' ? ['loopback', 'linklocal', 'uniquelocal'] : false,
   });
   registerErrorHandler(app);
+  // First, because it closes only the refused sockets that it has already seen.
+  await app.register(websocket, { options: { maxPayload: 1024 } });
 
   await app.register(helmet, {
     contentSecurityPolicy: {
@@ -53,10 +58,19 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   await app.register(cookie);
   registerOriginCheck(app);
   const sessions = new SessionStore(db, config.NODE_ENV === 'production');
+  const logProblem = (error: unknown) => app.log.error({ err: loggable(error) }, 'Live updates');
+  const hub = new LiveHub(logProblem);
+  const stopTidying = keepTidy(db, hub, logProblem);
+  // Before the server waits for open connections to end, so that it does not wait for these.
+  app.addHook('preClose', (done) => {
+    stopTidying();
+    hub.close();
+    done();
+  });
   authRoutes(app, db, sessions);
   linkRoutes(app, db, sessions);
-  riderRoutes(app, db, sessions);
-  await orgRoutes(app, db, sessions);
+  riderRoutes(app, db, sessions, hub);
+  await orgRoutes(app, db, sessions, hub);
 
   const hasWebBuild = existsSync(path.join(webDist, 'index.html'));
   if (hasWebBuild) await app.register(fastifyStatic, { root: webDist });
