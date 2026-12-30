@@ -3,6 +3,7 @@ import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
 import { logOut } from './api.ts';
 import { APP_NAME } from './config.ts';
 import { useI18n } from './i18n/index.tsx';
+import { AccuracyPage } from './pages/AccuracyPage.tsx';
 import { DrivePage } from './pages/DrivePage.tsx';
 import { HomePage } from './pages/HomePage.tsx';
 import { JoinPage, ResetPage } from './pages/LinkPages.tsx';
@@ -42,6 +43,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/signup" element={<SignupPage />} />
+          <Route path="/accuracy" element={<AccuracyPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/join" element={<JoinPage />} />
           <Route path="/reset" element={<ResetPage />} />

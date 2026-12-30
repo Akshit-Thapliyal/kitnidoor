@@ -1,0 +1,150 @@
+{
+  "counts": {
+    "tripCount": 51109,
+    "dropped": {
+      "fewStops": 21073,
+      "wrongClock": 2213,
+      "stopTimes": 2939
+    },
+    "wrongPlaces": 22,
+    "routes": 76,
+    "learnTrips": 6869,
+    "testTrips": 6626,
+    "predictions": 148096
+  },
+  "methods": {
+    "A": {
+      "all": 265,
+      "p90": 584.7,
+      "upTo5": 150.2,
+      "upTo10": 217.8,
+      "upTo20": 350.3
+    },
+    "B": {
+      "all": 188.9,
+      "p90": 414.8,
+      "upTo5": 121.9,
+      "upTo10": 163.3,
+      "upTo20": 237.5
+    },
+    "T": {
+      "all": 205.3,
+      "p90": 445.3,
+      "upTo5": 141.5,
+      "upTo10": 187.5,
+      "upTo20": 247.9
+    },
+    "C": {
+      "all": 99.3,
+      "p90": 242.5,
+      "upTo5": 39.5,
+      "upTo10": 80.9,
+      "upTo20": 140.1
+    },
+    "D": {
+      "all": 92.9,
+      "p90": 225.7,
+      "upTo5": 37.9,
+      "upTo10": 76.3,
+      "upTo20": 130.4
+    }
+  },
+  "gains": {
+    "A": {
+      "low": 140.3,
+      "high": 205.3
+    },
+    "B": {
+      "low": 84.6,
+      "high": 107.4
+    },
+    "T": {
+      "low": 96.1,
+      "high": 130
+    },
+    "C": {
+      "low": 3.7,
+      "high": 8.8
+    }
+  },
+  "newRoute": {
+    "curve": [
+      {
+        "trips": 0,
+        "distance": 167.3,
+        "roads": 148.1
+      },
+      {
+        "trips": 5,
+        "distance": 115.2,
+        "roads": 112.4
+      },
+      {
+        "trips": 10,
+        "distance": 105.9,
+        "roads": 104.4
+      },
+      {
+        "trips": 20,
+        "distance": 97.5,
+        "roads": 97.3
+      },
+      {
+        "trips": 40,
+        "distance": 91.9,
+        "roads": 92.1
+      },
+      {
+        "trips": null,
+        "distance": 92.9,
+        "roads": 93.3
+      }
+    ],
+    "reliableTrips": 20,
+    "coveredRoutes": 57,
+    "coveredCurve": [
+      {
+        "trips": 0,
+        "distance": 168.8,
+        "roads": 145.9
+      },
+      {
+        "trips": 5,
+        "distance": 112.8,
+        "roads": 109.4
+      },
+      {
+        "trips": 10,
+        "distance": 102.6,
+        "roads": 100.9
+      },
+      {
+        "trips": 20,
+        "distance": 93.9,
+        "roads": 93.8
+      },
+      {
+        "trips": 40,
+        "distance": 87.9,
+        "roads": 88.2
+      },
+      {
+        "trips": null,
+        "distance": 89,
+        "roads": 89.4
+      }
+    ]
+  },
+  "ranges": {
+    "learned": {
+      "inRangePercent": 65.6,
+      "caughtPercent": 89.5,
+      "meanWaitS": 153.8
+    },
+    "newRoute": {
+      "inRangePercent": 62.1,
+      "caughtPercent": 88.5,
+      "meanWaitS": 264.2
+    }
+  }
+}

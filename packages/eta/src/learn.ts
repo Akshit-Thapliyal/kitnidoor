@@ -49,6 +49,9 @@ export const SETTINGS: Settings = {
   minRoadCoverage: 0.5,
 };
 
+/** Trips until a new route is reliable, as measured in docs/eta-results.md. */
+export const RELIABLE_TRIPS = 20;
+
 /** Traffic repeats by time of day and differs at weekends. More buckets would each learn slower. */
 export function timeBucket(at: Date, timeZone: string): string {
   const { hour, weekday } = localClock(at, timeZone);

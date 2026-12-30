@@ -11,7 +11,9 @@ A running record, so work can resume after an interruption.
 | 1 | Built and checked locally, in development and production builds. Live on Render. Not tried on a phone |
 | 2 | Built and checked locally, with isolation tests over every workspace endpoint |
 | 3 | Built and checked in a browser, with a keyboard-only test. The 20-place map comparison waits for the owner |
-| 4 | In progress, without phone tests |
+| 4 | Built. Driven on an Android emulator with a locked screen. Not tried on a real phone |
+| 5 | Done. Error 93 s against 189 s for average speed, on test days. A new route needs 20 trips |
+| 6 | In progress |
 
 ## Decisions
 - Local and test database is PGlite with PostGIS (nothing to install). CI also runs against a real PostGIS server.

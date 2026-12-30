@@ -5,6 +5,7 @@ import {
   localClock,
   paceOf,
   predictFromTimes,
+  RELIABLE_TRIPS,
   STOP_RADIUS_M,
   timeBucket,
   type History,
@@ -27,8 +28,6 @@ import { measureRoute, type MeasuredRoute } from './trips.ts';
 const MAX_TRIPS = 200;
 /** A stop time between two points further apart than this is a guess. */
 export const MAX_GAP_S = 90;
-/** From here on a route counts as learned. The evaluation in docs/eta-results.md shows why. */
-const LEARNED_TRIPS = 5;
 const KEEP_MODEL_MS = 10 * 60 * 1000;
 const MAX_MODELS = 200;
 
@@ -151,7 +150,7 @@ export async function predict(
     hour: localClock(now, org.timeZone).hour,
   });
   const { tripCount } = history;
-  const isLearned = tripCount >= LEARNED_TRIPS;
+  const isLearned = tripCount >= RELIABLE_TRIPS;
   const basis: PredictionBasis = {
     method: isLearned ? 'history' : expected.basis,
     tripCount,

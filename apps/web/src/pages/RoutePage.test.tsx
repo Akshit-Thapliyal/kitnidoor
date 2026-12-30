@@ -88,11 +88,12 @@ it('shows minutes as the largest fact, with a range, and remembers the stop', as
 });
 
 it.each<[LiveTrip['basis'], string, boolean]>([
-  [{ method: 'roads', tripCount: 2 }, 'Estimated from usual bus speeds on these roads', true],
+  [{ method: 'roads', tripCount: 0 }, 'Estimated from usual bus speeds on these roads', true],
+  [{ method: 'distance', tripCount: 7 }, 'Still learning this route: 7 of 20 trips', false],
   [{ method: 'history', tripCount: 23 }, 'Learned from 23 trips on this route', false],
 ])('says where the time comes from: %o', async (basis, text, hasCredit) => {
   show({ trips: [trip({ basis })] }, route, `?stop=${LAST}`);
-  expect(await screen.findByText(text)).toBeTruthy();
+  expect(await screen.findByText(text, { exact: false })).toBeTruthy();
   expect(Boolean(screen.queryByRole('link', { name: /reclaim.city/ }))).toBe(hasCredit);
 });
 

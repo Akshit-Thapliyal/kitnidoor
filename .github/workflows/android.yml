@@ -18,7 +18,8 @@ permissions:
 
 concurrency:
   group: android-${{ github.ref }}
-  cancel-in-progress: true
+  # A run takes 12 minutes, so frequent pushes would otherwise never let one finish.
+  cancel-in-progress: false
 
 jobs:
   build:

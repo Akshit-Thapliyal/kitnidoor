@@ -141,6 +141,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 **Interview:** How many trips does a new route need, and how do you know? Why medians? Why split by day? Where does it still go wrong? Why not a neural network?
 
+**Status (2026-12-31):** done with the APSRTC archive instead of Delhi. Results: `docs/eta-results.md`. Changed from the list: segment statistics are worked out from the stored trips when needed, instead of being kept in a table.
+
 ## Stage 6: Incidents and alerts
 
 **Goal:** the system notices problems before riders complain (F6).

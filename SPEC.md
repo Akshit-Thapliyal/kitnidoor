@@ -198,10 +198,9 @@ All tenant tables have `org_id`. Times are stored in UTC; each organisation has 
 | trips | org_id, route_id, vehicle_id, driver_id, departure_id, service_date, started_at, ended_at, end_reason |
 | position_pings | id (made on the device), trip_id, recorded_at, received_at, location, accuracy_m, distance_m, rejected_reason |
 | stop_events | trip_id, route_stop_id, arrived_at, departed_at |
-| segment_stats | route_id, from_seq, bucket, sample_count, p20_s, p50_s, p80_s |
 | incidents | trip_id, kind, opened_at, closed_at, details |
 | push_subscriptions | org_id, route_stop_id, endpoint, keys, walk_minutes, expires_at |
-| road_speeds | city, road_id, path (LineString), hour, speed_kmph, fetched_at (borrowed speeds) |
+| borrowed_speeds | route_id, city, speeds (for each piece and hour), fetched_at |
 
 Important constraints: a school organisation must be private (database check, not only application code); one active trip per vehicle and per driver (partial unique indexes); one stop event per trip and stop; one open incident per trip and kind; spatial index on `stops.location`; index on `position_pings (trip_id, recorded_at)`.
 
@@ -214,7 +213,7 @@ Retention: raw pings 14 days, stop events kept. Neon's free plan allows 1 GB per
 1. Match the vehicle to a distance along the route.
 2. Add the rest of the current segment, the median time of each later segment, and dwell time at stops in between.
 3. Segment time comes from history for that segment and time bucket, blended with a fallback: `w * segment_median + (1 - w) * fallback`, where `w = n / (n + k)`. More history means more trust in it.
-4. Scale by a pace factor (this trip's recent times / expected times), limited to a safe range and fading for stops further away.
+4. Scale by a pace factor (this trip's recent times / expected times), which may shorten the time by up to 10%. Being slow does not count: measured, it says almost nothing about the next piece.
 5. The range comes from 20th to 80th percentile errors measured on validation days.
 
 **Methods compared**
@@ -236,6 +235,7 @@ We record 4-6 busy Delhi routes for at least 4 weeks.
 - *Mirror:* reclaim.city republishes the feed with no key. It allows free live use with credit, but says storing or republishing raw positions needs the operator's permission.
 - So we register, state "student research: store positions to measure arrival predictions", and save the licence and reply in `docs/data-licence.md` **before recording**.
 - *If refused:* use the APSRTC (Andhra Pradesh) open archive of GPS arrival and departure times per stop, marked ODbL. It has only 8 days and mostly longer routes, so the claim would be weaker. Its quality is unchecked.
+- **Decided on 2026-12-31:** the evaluation uses the APSRTC archive, because its licence allows it today and it has GPS times to the second. Results: `docs/eta-results.md`. Delhi can follow under the same rules once the owner has permission.
 
 **New-route test.** We pretend each route is new: train on only its first N trips, for N = 0, 5, 10, 20, 40 and all, and score the same test days each time. "Reliable" is defined before looking at results: average error within 10% of the error with full history. The app uses the answer to decide when to drop the "estimated from distance" label.
 

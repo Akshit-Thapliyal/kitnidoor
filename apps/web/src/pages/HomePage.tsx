@@ -26,6 +26,11 @@ export function HomePage() {
           </Link>
         </div>
         <p className="hint">{t('home.findBus')}</p>
+        <p>
+          <Link to="/accuracy" viewTransition>
+            {t('accuracy.title')}
+          </Link>
+        </p>
         <ul className="points">
           <li>
             <Icon name="lock" />

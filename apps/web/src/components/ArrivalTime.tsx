@@ -1,4 +1,6 @@
+import { RELIABLE_TRIPS } from '@kitnidoor/eta';
 import type { LiveLine } from '@kitnidoor/shared';
+import { Link } from 'react-router';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
 import { arrivalsAt, busNow, hasPassed, minutesOf } from '../live/buses.ts';
 
@@ -29,6 +31,7 @@ export function ArrivalTime({ live, sinceS, stopId, plannedAt }: Props) {
   const trip = live.trips.find(({ id }) => id === next.tripId);
   const ageS = trip ? busNow(trip, sinceS).ageS : null;
   const basis = trip?.basis ?? { method: 'distance', tripCount: 0 };
+  const isLearning = basis.method !== 'history' && basis.tripCount > 0;
   const minutes = minutesOf(next.etaS);
   const from = minutesOf(next.earliestS);
   const to = Math.max(1, Math.ceil(next.latestS / 60));
@@ -41,7 +44,10 @@ export function ArrivalTime({ live, sinceS, stopId, plannedAt }: Props) {
       <p className="muted">
         {!next.isLive && ageS !== null
           ? t('eta.lastSeen', { ago: formatAgo(ageS, t) })
-          : t(`eta.${basis.method}`, { n: basis.tripCount })}
+          : isLearning
+            ? t('eta.learning', { n: basis.tripCount, needed: RELIABLE_TRIPS })
+            : t(`eta.${basis.method}`, { n: basis.tripCount })}{' '}
+        <Link to="/accuracy">{t('eta.accuracy')}</Link>
       </p>
       {basis.method === 'roads' && (
         <p className="muted">
