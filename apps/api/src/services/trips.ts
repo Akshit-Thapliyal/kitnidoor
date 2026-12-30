@@ -34,9 +34,9 @@ import {
   endTripRow,
   findActiveTripOf,
   findConflict,
-  findKnownPings,
   findTrip,
   insertTrip,
+  listKnownPings,
   listStopEvents,
   listTrips,
   lockTrip,
@@ -245,12 +245,14 @@ export async function recordPoints(
 
     const route = await measureRoute(tx, orgId, trip.routeId);
     const stopsM = route.stops.map((stop) => stop.distanceM);
-    const known = await findKnownPings(
+    const known = await listKnownPings(
       tx,
-      points.map((point) => point.id),
+      tripId,
+      points.map(({ id, recordedAt }) => ({ id, recordedAt: new Date(recordedAt) })),
     );
+    const knownKeys = new Set(known.flatMap((ping) => [ping.id, ping.recordedAt.getTime()]));
     const fresh = points
-      .filter((point) => !known.has(point.id))
+      .filter(({ id, recordedAt }) => !knownKeys.has(id) && !knownKeys.has(Date.parse(recordedAt)))
       .sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
     let { progress } = trip;
     const pings: PingRow[] = [];

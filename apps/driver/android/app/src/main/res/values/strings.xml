@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">KitniDoor Driver</string>
+    <string name="title_activity_main">KitniDoor Driver</string>
+    <string name="package_name">io.github.akshit_thapliyal.kitnidoor</string>
+    <string name="custom_url_scheme">io.github.akshit_thapliyal.kitnidoor</string>
+</resources>

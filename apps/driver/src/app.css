@@ -1,0 +1,11 @@
+/* Newer Android draws apps under the status bar and the camera hole. */
+.site-header {
+  padding-top: calc(0.6rem + env(safe-area-inset-top));
+}
+body {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+input.code {
+  width: 100%;
+  text-transform: uppercase;
+}

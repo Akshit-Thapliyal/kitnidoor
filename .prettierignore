@@ -2,5 +2,6 @@ dist/
 data/
 package-lock.json
 apps/api/drizzle/
+apps/driver/android/
 apps/api/src/db/sample-route.json
 *.md

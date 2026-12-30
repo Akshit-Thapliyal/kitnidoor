@@ -158,12 +158,33 @@ export interface PingRow {
   rejectedReason: 'low_accuracy' | 'too_old' | 'jump' | null;
 }
 
-export async function findKnownPings(db: Database, ids: string[]): Promise<Set<string>> {
-  const rows = await db
-    .select({ id: positionPings.id })
+/**
+ * Points of this trip that are stored already. A phone cannot be in two places at one moment, so
+ * the same moment is the same point, also if Android and the app both sent it.
+ */
+export async function listKnownPings(
+  db: Database,
+  tripId: string,
+  points: { id: string; recordedAt: Date }[],
+) {
+  return db
+    .select({ id: positionPings.id, recordedAt: positionPings.recordedAt })
     .from(positionPings)
-    .where(inArray(positionPings.id, ids));
-  return new Set(rows.map((row) => row.id));
+    .where(
+      and(
+        eq(positionPings.tripId, tripId),
+        or(
+          inArray(
+            positionPings.id,
+            points.map((point) => point.id),
+          ),
+          inArray(
+            positionPings.recordedAt,
+            points.map((point) => point.recordedAt),
+          ),
+        ),
+      ),
+    );
 }
 
 /** Stores a batch and what it meant, in one transaction with the caller's lock on the trip. */

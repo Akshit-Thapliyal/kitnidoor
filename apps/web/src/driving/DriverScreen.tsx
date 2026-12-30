@@ -52,6 +52,12 @@ export function DriverScreen({ slug, source }: Props) {
     void home.refetch();
   };
 
+  // A dispatcher may have ended the trip while this app was closed. Then sharing must stop here too.
+  const hasNoTrip = home.data?.activeTrip === null;
+  useEffect(() => {
+    if (hasNoTrip) source.clean?.();
+  }, [hasNoTrip, source]);
+
   if (home.isPending) return <Loading />;
   if (!home.data) return <LoadError error={home.error} onRetry={() => void home.refetch()} />;
   const { activeTrip, timeZone } = home.data;

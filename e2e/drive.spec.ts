@@ -1,44 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { expect, test, type APIRequestContext } from '@playwright/test';
-
-const headers = { origin: 'http://localhost:3100' };
-
-/** Prepares a public workspace with one route and one bus through the API, which is quicker. */
-async function prepare(request: APIRequestContext) {
-  const send = async (method: string, url: string, data?: object) => {
-    const response = await request.fetch(url, { method, headers, ...(data && { data }) });
-    expect(response.ok(), `${method} ${url}`).toBe(true);
-    return response.status() === 204 ? null : ((await response.json()) as unknown);
-  };
-  const me = (await send('POST', '/api/auth/signup', {
-    name: 'Asha',
-    email: `${randomUUID()}@example.test`,
-    password: 'a long test password',
-    orgName: 'Drive Campus',
-    kind: 'other',
-  })) as { orgs: { slug: string }[] };
-  const slug = me.orgs[0]?.slug ?? '';
-  const org = `/api/orgs/${slug}`;
-  await send('PATCH', org, { visibility: 'public' });
-  await send('POST', `${org}/vehicles`, { label: 'Bus 4' });
-  const looks = { name: 'Gate to library', code: 'B1', color: '#0b6e4f' };
-  const { id } = (await send('POST', `${org}/routes`, looks)) as { id: string };
-  await send('PUT', `${org}/routes/${id}`, {
-    ...looks,
-    path: [
-      [77.2, 28.6],
-      [77.24, 28.6],
-    ],
-    stops: [
-      { name: 'Gate', location: [77.2, 28.6], plannedOffsetS: 0 },
-      { name: 'Library', location: [77.24, 28.6], plannedOffsetS: 600 },
-    ],
-    departures: [],
-  });
-  await send('POST', `${org}/routes/${id}/publish`);
-  const { lineId } = (await send('GET', `${org}/routes/${id}`)) as { lineId: string };
-  return { slug, lineId };
-}
+import { expect, test } from '@playwright/test';
+import { prepareWorkspace } from './workspace.ts';
 
 test('riders follow a trip live, also after the driver was without signal', async ({
   page,
@@ -46,7 +7,13 @@ test('riders follow a trip live, also after the driver was without signal', asyn
   browser,
 }) => {
   test.setTimeout(90_000);
-  const { slug, lineId } = await prepare(context.request);
+  const { slug, lineId } = await prepareWorkspace(context.request, {
+    origin: 'http://localhost:3100',
+    stops: [
+      ['Gate', 77.2],
+      ['Library', 77.24],
+    ],
+  });
   await context.grantPermissions(['geolocation']);
   const moveTo = (longitude: number) =>
     context.setGeolocation({ longitude, latitude: 28.6, accuracy: 6 });

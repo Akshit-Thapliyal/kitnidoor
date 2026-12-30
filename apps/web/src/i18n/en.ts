@@ -156,6 +156,22 @@ export const en = {
   'route.findingDetail': 'Waiting for its first position.',
   'route.buses': '{n} buses are running',
   'home.live': 'Running now',
+  'app.linkTitle': 'Link this phone',
+  'app.linkHint':
+    'Open your Drive page on kitnidoor.onrender.com, choose “Use the Android app” and get a code.',
+  'app.code': 'Code',
+  'app.link': 'Link phone',
+  'app.linking': 'Linking… The server may need a minute to wake up.',
+  'app.unlink': 'Link this phone again',
+  'app.battery': 'Does sharing stop when the screen is off?',
+  'app.batteryHint':
+    'Some phones close apps to save battery. In the app settings, open Battery and choose “Unrestricted” or “No restrictions”. On Xiaomi, Oppo, Vivo and Realme phones, also allow Autostart.',
+  'app.settings': 'Open app settings',
+  'app.notificationTitle': 'Sharing the bus location',
+  'app.notificationText': 'Riders can see this bus until you end the trip.',
+  'app.denied':
+    'Location is not allowed. Open the app settings, choose Permissions, Location, and allow it with precise location.',
+  'app.gpsOff': 'Location is switched off on this phone. Switch it on to continue.',
 } as const;
 
 export type MessageKey = keyof typeof en;

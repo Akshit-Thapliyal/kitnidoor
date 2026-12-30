@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The same picture as apps/web/public/icon.svg: a line of stops and the bus. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="54" android:viewportHeight="54">
+    <group android:translateX="11" android:translateY="11">
+        <path android:pathData="M10 5v22" android:strokeColor="#fafaf7" android:strokeWidth="3" />
+        <path android:pathData="M10 4a3 3 0 1 0 0.01 0zM10 22a3 3 0 1 0 0.01 0z" android:fillColor="#fafaf7" />
+        <path android:pathData="M15 16l10-6v12z" android:fillColor="#ffc72c" />
+    </group>
+</vector>

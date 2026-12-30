@@ -1,0 +1,73 @@
+name: Android
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/driver/**'
+      - 'apps/web/src/driving/**'
+      - 'apps/web/src/api.ts'
+      - 'apps/api/src/services/trips.ts'
+      - 'packages/shared/src/trips.ts'
+      - 'e2e/android/**'
+      - 'playwright.android.config.ts'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+
+      - name: Build the app
+        run: npm run sync -w @kitnidoor/driver && cd apps/driver/android && ./gradlew assembleDebug --no-daemon -q
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kitnidoor-driver
+          path: apps/driver/android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Build it again for the test server on this computer
+        env:
+          VITE_SERVER: http://10.0.2.2:3000
+          KITNIDOOR_TEST_BUILD: '1'
+        run: npm run sync -w @kitnidoor/driver && cd apps/driver/android && ./gradlew assembleDebug --no-daemon -q
+      - name: Allow the emulator to use the processor directly
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Drive with a locked screen
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            adb install apps/driver/android/app/build/outputs/apk/debug/app-debug.apk
+            npx playwright test --config playwright.android.config.ts
+            adb logcat -d -t 300 > test-results/logcat.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-results
+          path: test-results
+          if-no-files-found: ignore

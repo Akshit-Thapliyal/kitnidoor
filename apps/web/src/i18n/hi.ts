@@ -155,4 +155,19 @@ export const hi: Record<MessageKey, string> = {
   'route.findingDetail': 'उसकी पहली लोकेशन का इंतज़ार है।',
   'route.buses': '{n} बसें चल रही हैं',
   'home.live': 'अभी चल रही है',
+  'app.linkTitle': 'यह फ़ोन जोड़ें',
+  'app.linkHint':
+    'kitnidoor.onrender.com पर अपना ड्राइव पेज खोलें, “Android ऐप इस्तेमाल करें” चुनें और कोड लें।',
+  'app.code': 'कोड',
+  'app.link': 'फ़ोन जोड़ें',
+  'app.linking': 'जोड़ा जा रहा है… सर्वर को जागने में एक मिनट लग सकता है।',
+  'app.unlink': 'यह फ़ोन फिर से जोड़ें',
+  'app.battery': 'क्या स्क्रीन बंद होने पर शेयरिंग रुक जाती है?',
+  'app.batteryHint':
+    'कुछ फ़ोन बैटरी बचाने के लिए ऐप बंद कर देते हैं। ऐप सेटिंग में बैटरी खोलें और “Unrestricted” या “No restrictions” चुनें। Xiaomi, Oppo, Vivo और Realme फ़ोन में Autostart भी चालू करें।',
+  'app.settings': 'ऐप सेटिंग खोलें',
+  'app.notificationTitle': 'बस की लोकेशन शेयर हो रही है',
+  'app.notificationText': 'ट्रिप ख़त्म करने तक यात्री इस बस को देख सकते हैं।',
+  'app.denied': 'लोकेशन की अनुमति नहीं है। ऐप सेटिंग में अनुमतियाँ, फिर लोकेशन खोलें और सटीक लोकेशन की अनुमति दें।',
+  'app.gpsOff': 'इस फ़ोन में लोकेशन बंद है। जारी रखने के लिए उसे चालू करें।',
 };

@@ -21,7 +21,10 @@ export interface LocationSource {
   watch: (
     onReading: (reading: Reading) => void,
     onProblem: (problem: LocationProblem) => void,
+    tripId: string,
   ) => () => void;
+  /** Ends what an earlier run of the app may have left behind. Called when there is no trip. */
+  clean?: () => void;
 }
 
 export const browserLocation: LocationSource = {

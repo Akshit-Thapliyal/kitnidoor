@@ -1,4 +1,10 @@
-import { newTripSchema, pointBatchSchema } from '@kitnidoor/shared';
+import { randomUUID } from 'node:crypto';
+import {
+  nativePointSchema,
+  newPositionSchema,
+  newTripSchema,
+  pointBatchSchema,
+} from '@kitnidoor/shared';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '../db/client.ts';
@@ -38,6 +44,17 @@ export function tripRoutes(scope: FastifyInstance, db: Database, hub: LiveHub): 
     const { tripId } = tripParams.parse(request.params);
     const { points } = pointBatchSchema.parse(request.body);
     return recordPoints(db, hub, orgId, userId, tripId, points, new Date());
+  });
+
+  /** For uploads by Android itself while the app is asleep. The app sends the same points again. */
+  scope.post('/trips/:tripId/native-point', allowWithPhone(...DRIVERS), (request) => {
+    const { orgId, userId } = orgOf(request);
+    const { tripId } = tripParams.parse(request.params);
+    const point = newPositionSchema.parse({
+      id: randomUUID(),
+      ...nativePointSchema.parse(request.body),
+    });
+    return recordPoints(db, hub, orgId, userId, tripId, [point], new Date());
   });
 
   scope.post('/trips/:tripId/end', allowWithPhone(...DRIVERS), async (request, reply) => {

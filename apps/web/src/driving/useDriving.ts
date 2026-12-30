@@ -95,6 +95,7 @@ export function useDriving(
         );
       },
       ({ message }) => change({ problem: message }),
+      tripId,
     );
   }, [tools, tripId, source, isEnding, change]);
 

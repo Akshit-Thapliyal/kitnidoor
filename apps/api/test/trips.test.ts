@@ -319,6 +319,25 @@ describe("a driver's phone", () => {
     expect(sent.json()).toEqual({ used: 1, isWeak: false });
   });
 
+  it('stores a point once when Android and the app both send it', async () => {
+    const phone = await linkPhone(context, workspace, driver);
+    const point = testPoint(100);
+    const native = {
+      latitude: point.location[1],
+      longitude: point.location[0],
+      accuracy: point.accuracyM,
+      time: Date.parse(point.recordedAt),
+      speed: 7,
+      source: 'native',
+    };
+    const address = org(`/trips/${tripId}/native-point`);
+    expect((await phone.call('POST', address, native)).json()).toMatchObject({ used: 1 });
+    expect((await send([point])).json()).toMatchObject({ used: 0 });
+    const broken = await phone.call('POST', address, { ...native, latitude: 95, time: Date.now() });
+    expect(broken.statusCode).toBe(400);
+    expect((await readLive()).trips[0]?.distanceM).toBeCloseTo(100, 0);
+  });
+
   it('accepts a code typed in small letters without the dash', async () => {
     const { code } = (await driver.post(org('/devices/code'))).json<{ code: string }>();
     const { link } = await linkPhone(context, workspace, driver);

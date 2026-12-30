@@ -5,6 +5,7 @@ const PORT = 3100;
 /** Runs the built app against an empty database in memory, in the same way as the live site. */
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'android/**',
   forbidOnly: Boolean(process.env.CI),
   reporter: process.env.CI ? 'github' : 'list',
   use: {

@@ -74,6 +74,23 @@ export const pointBatchSchema = z.strictObject({
   points: z.array(newPositionSchema).min(1).max(MAX_POINTS_PER_BATCH),
 });
 
+/**
+ * One point as Android's location service sends it, without the app's own code. Unknown fields are
+ * dropped, because the plugin decides what else it adds.
+ */
+export const nativePointSchema = z
+  .object({
+    latitude: z.number(),
+    longitude: z.number(),
+    accuracy: z.number(),
+    time: z.number().int().positive().max(8.64e15),
+  })
+  .transform(({ latitude, longitude, accuracy, time }) => ({
+    location: [longitude, latitude],
+    accuracyM: accuracy,
+    recordedAt: new Date(time).toISOString(),
+  }));
+
 export const batchResultSchema = z.object({
   /** Points that moved the trip forward. */
   used: z.number().int(),

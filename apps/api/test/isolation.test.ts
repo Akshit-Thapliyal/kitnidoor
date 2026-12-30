@@ -75,6 +75,10 @@ const CALLS: Record<string, Call> = {
     body: () => ({ points: [testPoint()] }),
     hasRecord: true,
   },
+  'POST /api/orgs/:slug/trips/:tripId/native-point': {
+    body: () => ({ latitude: 28.6, longitude: 77.2, accuracy: 5, time: Date.now() }),
+    hasRecord: true,
+  },
   'POST /api/orgs/:slug/trips/:tripId/end': { hasRecord: true },
   'GET /api/orgs/:slug/live': {},
   'POST /api/orgs/:slug/devices/code': {},
