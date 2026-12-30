@@ -103,12 +103,13 @@ describe('publishing', () => {
     const corner: [number, number] = [77.21, 28.61];
     const draft = testDraft({
       path: [first.location, middle.location, corner, first.location],
-      stops: [first, middle, { ...first, name: 'Back at first', plannedOffsetS: 900 }],
+      stops: [first, middle, { ...first, plannedOffsetS: 900 }],
     });
     const { lineId } = await publishRoute(workspace, draft);
     const route = await riderView(lineId);
     expect(route.stops[0]?.distanceM).toBe(0);
     expect(route.stops[2]?.distanceM).toBeCloseTo(route.lengthM, 0);
+    expect(route.stops[2]?.id).not.toBe(route.stops[0]?.id);
   });
 });
 

@@ -8,7 +8,7 @@ import { ActionError, Loading, LoadError } from '../components/QueryState.tsx';
 import { formText, readAccount } from '../formText.ts';
 import { useI18n } from '../i18n/index.tsx';
 import { roleName } from '../roles.ts';
-import { useMe, useSetMe } from '../session.ts';
+import { newWorkspacePage, useMe, useSetMe } from '../session.ts';
 
 /** The secret is after the # in the address. Browsers never send that part to any server. */
 const useLinkToken = () => useLocation().hash.slice(1);
@@ -60,8 +60,9 @@ function JoinForm({ token, info }: JoinProps) {
     mutationFn: (form: HTMLFormElement | null) =>
       acceptInvite({ token, ...(form && { account: readAccount(form) }) }),
     onSuccess: (updated) => {
+      const next = newWorkspacePage(me.data, updated);
       setMe(updated);
-      void navigate('/', { replace: true });
+      void navigate(next, { replace: true, viewTransition: true });
     },
   });
   if (me.isPending) return <Loading />;

@@ -160,26 +160,34 @@ export async function replaceDraft(
         eq(stops.orgId, orgId),
         eq(routes.lineId, sql`(SELECT line_id FROM ${routes} AS this WHERE this.id = ${routeId})`),
       ),
-    );
+    )
+    .orderBy(asc(routeStops.seq));
   const key = (stop: { name: string; location: Coordinates }) =>
     JSON.stringify([stop.name, stop.location]);
-  const idByStop = new Map(existing.map((stop) => [key(stop), stop.id]));
-  const added = draft.stops.filter((stop) => !idByStop.has(key(stop)));
-  if (added.length > 0) {
-    const unique = [...new Map(added.map((stop) => [key(stop), stop])).values()];
-    const saved = await db
-      .insert(stops)
-      .values(unique.map((stop) => ({ orgId, name: stop.name, location: stop.location })))
-      .returning({ id: stops.id });
-    unique.forEach((stop, index) => idByStop.set(key(stop), saved[index]?.id ?? ''));
-  }
+  const unused = new Map(existing.map((stop) => [stop.id, key(stop)]));
+  // On a loop the same stop comes twice. Each visit is a stop of its own, with its own link.
+  const reused = draft.stops.map((stop) => {
+    const id = [...unused].find(([, existingKey]) => existingKey === key(stop))?.[0];
+    if (id) unused.delete(id);
+    return id;
+  });
+  const added = draft.stops.filter((_, index) => !reused[index]);
+  const saved =
+    added.length === 0
+      ? []
+      : await db
+          .insert(stops)
+          .values(added.map((stop) => ({ orgId, name: stop.name, location: stop.location })))
+          .returning({ id: stops.id });
+  const newIds = saved.map((stop) => stop.id);
+  const stopIds = reused.map((id) => id ?? newIds.shift());
 
   await db.delete(routeStops).where(eq(routeStops.routeId, routeId));
   if (draft.stops.length > 0) {
     await db.insert(routeStops).values(
       draft.stops.map((stop, seq) => ({
         routeId,
-        stopId: idByStop.get(key(stop)) ?? '',
+        stopId: stopIds[seq] ?? '',
         seq,
         distanceM: draft.distancesM?.[seq] ?? null,
         plannedOffsetS: stop.plannedOffsetS,

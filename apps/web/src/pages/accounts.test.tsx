@@ -49,6 +49,7 @@ describe('signing up', () => {
     const calls = openApp('/signup', {
       [ME]: { body: visitor },
       'POST /api/auth/signup': { status: 201, body: signedIn('owner') },
+      'GET /api/orgs/campus': { body: signedIn('owner').orgs[0] },
     });
     await screen.findByLabelText('Email');
     type('Name of your school, company or campus', 'Test Campus');
@@ -57,7 +58,8 @@ describe('signing up', () => {
     type('Password', 'a long password');
     press('Create workspace');
     expect(await screen.findByRole('heading', { name: 'Test Campus' })).toBeTruthy();
-    expect(calls.at(-1)?.body).toEqual({
+    const sent = calls.find((call) => call.name === 'POST /api/auth/signup');
+    expect(sent?.body).toEqual({
       orgName: 'Test Campus',
       kind: 'other',
       name: 'Asha',
@@ -98,6 +100,21 @@ describe('invite link', () => {
     });
   });
 
+  it.each([
+    ['driver', 'Share bus location'],
+    ['parent', 'No route has been shared with you yet'],
+  ] as const)('takes a new %s straight to their page', async (role, text) => {
+    const org = signedIn(role).orgs[0];
+    openApp('/join#secret-token', {
+      [ME]: { body: visitor },
+      'POST /api/links/inspect': invite,
+      'POST /api/links/accept': { body: signedIn(role) },
+      'GET /api/rider/campus': { body: { org, routes: [] } },
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Join' }));
+    expect(await screen.findByText(new RegExp(text))).toBeTruthy();
+  });
+
   it('explains a used link in Hindi', async () => {
     localStorage.setItem('kitnidoor.language', 'hi');
     openApp('/join#old', {
@@ -120,6 +137,8 @@ describe('managing people', () => {
     [ME]: { body: signedIn('owner') },
     'GET /api/orgs/campus': { body: org },
     'GET /api/rider/campus': { body: { org, routes: [] } },
+    'GET /api/orgs/campus/routes': { body: { routes: [] } },
+    'GET /api/orgs/campus/vehicles': { body: { vehicles: [] } },
     'GET /api/orgs/campus/members?page=1': { body: { members: [member], hasMore: false } },
   };
 

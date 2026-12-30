@@ -8,6 +8,7 @@ import { HomePage } from './pages/HomePage.tsx';
 import { JoinPage, ResetPage } from './pages/LinkPages.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { RiderPage } from './pages/RiderPage.tsx';
+import { RouteEditorPage } from './pages/RouteEditorPage.tsx';
 import { RoutePage } from './pages/RoutePage.tsx';
 import { SignupPage } from './pages/SignupPage.tsx';
 import { WorkspacePage } from './pages/WorkspacePage.tsx';
@@ -46,6 +47,7 @@ export function App() {
           <Route path="/r/:slug" element={<RiderPage />} />
           <Route path="/r/:slug/routes/:routeId" element={<RoutePage />} />
           <Route path="/w/:slug" element={<WorkspacePage />} />
+          <Route path="/w/:slug/routes/:routeId" element={<RouteEditorPage />} />
           <Route path="/w/:slug/drive" element={<DrivePage />} />
           <Route path="*" element={<p className="notice">{t('common.notFound')}</p>} />
         </Routes>

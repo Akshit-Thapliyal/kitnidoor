@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { Icon } from '../components/Icon.tsx';
 import { Loading, LoadError } from '../components/QueryState.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { roleName } from '../roles.ts';
@@ -13,18 +14,32 @@ export function HomePage() {
   const { user, orgs } = me.data;
   if (!user) {
     return (
-      <div className="page">
-        <h1>{t('home.title')}</h1>
-        <p>{t('home.intro')}</p>
-        <p>{t('home.findBus')}</p>
+      <div className="page landing">
+        <h1>{t('landing.title')}</h1>
+        <p className="lead">{t('home.intro')}</p>
         <div className="actions">
-          <Link className="button primary" to="/signup">
+          <Link className="button primary" to="/signup" viewTransition>
             {t('home.create')}
           </Link>
-          <Link className="button" to="/login">
+          <Link className="button" to="/login" viewTransition>
             {t('nav.login')}
           </Link>
         </div>
+        <p className="hint">{t('home.findBus')}</p>
+        <ul className="points">
+          <li>
+            <Icon name="lock" />
+            {t('landing.schools')}
+          </li>
+          <li>
+            <Icon name="bus" />
+            {t('landing.phone')}
+          </li>
+          <li>
+            <Icon name="view" />
+            {t('landing.language')}
+          </li>
+        </ul>
       </div>
     );
   }

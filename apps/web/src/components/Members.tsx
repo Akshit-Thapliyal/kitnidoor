@@ -5,6 +5,7 @@ import { changeRole, createResetLink, fetchMembers, inviteMember, removeMember }
 import { en } from '../i18n/en.ts';
 import { roleName } from '../roles.ts';
 import { CopyLink } from './CopyLink.tsx';
+import { ParentRoutes, RoutePicker } from './ParentRoutes.tsx';
 import { ActionError, Loading, LoadError } from './QueryState.tsx';
 
 const label = (role: Role, kind: OrgKind) => en[roleName(role, kind)];
@@ -70,7 +71,11 @@ export function Members({ slug, kind }: { slug: string; kind: OrgKind }) {
 
 function Invite({ slug, kind }: { slug: string; kind: OrgKind }) {
   const [role, setRole] = useState<Role>('driver');
-  const invite = useMutation({ mutationFn: () => inviteMember(slug, role) });
+  const [lineIds, setLineIds] = useState<string[]>([]);
+  const isParent = role === 'parent';
+  const invite = useMutation({
+    mutationFn: () => inviteMember(slug, role, isParent ? lineIds : []),
+  });
   return (
     <div className="invite">
       <div className="actions">
@@ -84,7 +89,24 @@ function Invite({ slug, kind }: { slug: string; kind: OrgKind }) {
             invite.reset();
           }}
         />
-        <button type="button" disabled={invite.isPending} onClick={() => invite.mutate()}>
+      </div>
+      {isParent && (
+        <RoutePicker
+          slug={slug}
+          label="Routes they can see"
+          selected={lineIds}
+          onChange={(next) => {
+            setLineIds(next);
+            invite.reset();
+          }}
+        />
+      )}
+      <div className="actions">
+        <button
+          type="button"
+          disabled={invite.isPending || (isParent && lineIds.length === 0)}
+          onClick={() => invite.mutate()}
+        >
           Create invite link
         </button>
       </div>
@@ -109,6 +131,7 @@ function Invite({ slug, kind }: { slug: string; kind: OrgKind }) {
 function MemberRow({ slug, kind, member }: { slug: string; kind: OrgKind; member: Member }) {
   const client = useQueryClient();
   const [confirming, setConfirming] = useState(false);
+  const [showRoutes, setShowRoutes] = useState(false);
   // Also refreshes "me", because an owner may have changed their own role.
   const refresh = () =>
     Promise.all(
@@ -141,6 +164,15 @@ function MemberRow({ slug, kind, member }: { slug: string; kind: OrgKind; member
           disabled={isBusy}
           onChange={(role) => change.mutate(role)}
         />
+        {member.role === 'parent' && (
+          <button
+            type="button"
+            aria-expanded={showRoutes}
+            onClick={() => setShowRoutes(!showRoutes)}
+          >
+            Routes
+          </button>
+        )}
         <button type="button" disabled={isBusy} onClick={() => reset.mutate()}>
           Reset password
         </button>
@@ -164,6 +196,9 @@ function MemberRow({ slug, kind, member }: { slug: string; kind: OrgKind; member
           </button>
         )}
       </div>
+      {showRoutes && member.role === 'parent' && (
+        <ParentRoutes slug={slug} userId={member.userId} name={member.name} />
+      )}
       <ActionError error={change.error ?? remove.error ?? reset.error} />
       {reset.data && (
         <>

@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
-import { addSampleRoute, fetchWorkspace, updateWorkspace } from '../api.ts';
+import { fetchWorkspace, updateWorkspace } from '../api.ts';
 import { CopyLink } from '../components/CopyLink.tsx';
+import { ManageRoutes } from '../components/ManageRoutes.tsx';
 import { Members } from '../components/Members.tsx';
 import { ActionError, Loading, LoadError } from '../components/QueryState.tsx';
-import { RouteList } from '../components/RouteList.tsx';
-import { riderQuery } from './RiderPage.tsx';
+import { Vehicles } from '../components/Vehicles.tsx';
 
 /** For owners and dispatchers. Staff screens are in English only. */
 export function WorkspacePage() {
@@ -18,7 +18,8 @@ export function WorkspacePage() {
   return (
     <div className="page">
       <h1>{name}</h1>
-      <Routes slug={slug} />
+      <ManageRoutes slug={slug} />
+      <Vehicles slug={slug} />
       <section>
         <h2>Rider link</h2>
         <p>
@@ -34,41 +35,6 @@ export function WorkspacePage() {
       </section>
       {role === 'owner' && <Members slug={slug} kind={kind} />}
     </div>
-  );
-}
-
-function Routes({ slug }: { slug: string }) {
-  const client = useQueryClient();
-  const home = useQuery(riderQuery(slug));
-  const addSample = useMutation({
-    mutationFn: () => addSampleRoute(slug),
-    onSuccess: () => client.invalidateQueries({ queryKey: ['rider', slug] }),
-  });
-  return (
-    <section>
-      <h2>Routes</h2>
-      {home.isPending && <Loading />}
-      {home.isError && <LoadError error={home.error} onRetry={() => void home.refetch()} />}
-      {home.data?.routes.length === 0 && (
-        <p className="notice">
-          No routes yet. Add the sample route to try the app. It is invented, not a real service.
-        </p>
-      )}
-      {home.data && home.data.routes.length > 0 && (
-        <RouteList slug={slug} routes={home.data.routes} />
-      )}
-      <ActionError error={addSample.error} />
-      {home.data?.routes.length === 0 && (
-        <button
-          type="button"
-          className="primary"
-          disabled={addSample.isPending}
-          onClick={() => addSample.mutate()}
-        >
-          Add sample route
-        </button>
-      )}
-    </section>
   );
 }
 

@@ -219,7 +219,7 @@ button,
 }
 .map-frame {
   position: relative;
-  height: 60vh;
+  height: 44vh;
   background: var(--rule);
 }
 .map {
@@ -261,7 +261,11 @@ button,
   border-color: var(--muted);
 }
 
-/* The route strip: the same line of stops on every screen. */
+/* The route strip: the same line of stops on every screen, with the bus moving along it. */
+.strip-frame {
+  --row-height: 3.75rem;
+  position: relative;
+}
 .strip {
   list-style: none;
   margin: 0;
@@ -269,19 +273,48 @@ button,
 }
 .strip li {
   position: relative;
+}
+.strip button {
   display: flex;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  padding: 0.55rem 0 0.55rem 2rem;
+  width: 100%;
+  height: var(--row-height);
+  padding: 0 0.75rem 0 2.75rem;
+  border: 0;
+  background: none;
+  text-align: left;
+  font-weight: 400;
+}
+.strip button:hover {
+  background: var(--panel);
+}
+.strip button[aria-pressed='true'] {
+  background: var(--panel);
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.strip button .muted {
+  flex: none;
+}
+.stop-name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-weight: 600;
+  line-height: 1.25;
 }
 .strip li::before {
   content: '';
   position: absolute;
-  left: 7px;
+  left: 17px;
   top: 0;
   bottom: 0;
   width: 4px;
   background: var(--ink);
+  pointer-events: none;
 }
 .strip li:first-child::before {
   top: 50%;
@@ -292,13 +325,34 @@ button,
 .strip li::after {
   content: '';
   position: absolute;
-  left: 1px;
+  left: 11px;
   top: calc(50% - 8px);
   width: 16px;
   height: 16px;
   border: 4px solid var(--ink);
   border-radius: 50%;
   background: var(--paper);
+  pointer-events: none;
+}
+.strip .passed .stop-name {
+  color: var(--muted);
+}
+.strip-bus {
+  position: absolute;
+  left: 5px;
+  top: calc((var(--row) + 0.5) * var(--row-height) - 14px);
+  width: 28px;
+  height: 28px;
+  border: 4px solid #16181a;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 2px var(--paper);
+  transition: top 1.5s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.strip-bus-stale {
+  background: #a9aeb2;
+  border-style: dashed;
 }
 
 .bus-marker {
@@ -431,4 +485,435 @@ button:disabled {
 .copy-link input {
   flex: 1;
   min-width: 0;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.icon {
+  flex: none;
+  width: 1.25em;
+  height: 1.25em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+button:has(.icon),
+.button:has(.icon),
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.icon-button {
+  justify-content: center;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border-color: transparent;
+  background: none;
+}
+.back {
+  justify-self: start;
+  min-height: 44px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.back:hover {
+  text-decoration: underline;
+}
+.hint {
+  color: var(--muted);
+}
+
+/* Small, quick movement that answers a press. Nothing here is needed to understand the page. */
+button,
+.button {
+  transition:
+    transform 120ms ease-out,
+    background-color 120ms ease-out,
+    box-shadow 120ms ease-out;
+}
+button:not(:disabled):active,
+.button:active {
+  transform: scale(0.97);
+}
+button:not(:disabled, .primary, .icon-button, .strip button, .site-header button):hover,
+.button:not(.primary):hover {
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+.primary:not(:disabled):hover {
+  background: #ffd65c;
+  border-color: #ffd65c;
+}
+
+.stop-card {
+  position: relative;
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem 1rem;
+  border: 2px solid var(--ink);
+  background: var(--panel);
+  animation: rise 240ms ease-out;
+}
+.stop-card h2 {
+  padding-right: 2.5rem;
+  font-size: 1.35rem;
+  line-height: 1.25;
+}
+.stop-card > .icon-button {
+  position: absolute;
+  top: 0.25rem;
+  right: 0.25rem;
+}
+.stop-card .actions {
+  margin-top: 0.5rem;
+}
+.big-fact {
+  font-size: 1.75rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+.skeleton {
+  background: var(--rule);
+  opacity: 0.5;
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+.skeleton-title {
+  width: 70%;
+  height: 2rem;
+}
+.skeleton-block {
+  height: 5rem;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.25;
+  }
+}
+
+.landing {
+  gap: 1.5rem;
+  padding-top: clamp(2rem, 10vh, 6rem);
+}
+.landing h1 {
+  max-width: 12ch;
+  font-size: clamp(2.75rem, 12vw, 5rem);
+  line-height: 1.02;
+}
+.lead {
+  max-width: 34ch;
+  font-size: 1.35rem;
+}
+.points {
+  display: grid;
+  gap: 0;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 2px solid var(--ink);
+}
+.points li {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+.points .icon {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.manage-row {
+  display: grid;
+  gap: 0.6rem;
+  padding: 0.9rem 0;
+}
+.manage-route {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+}
+.new-route,
+.page > section > form {
+  width: 100%;
+}
+.name-fields {
+  display: grid;
+  grid-template-columns: 6rem 1fr;
+  gap: 0.75rem;
+}
+.name-fields input {
+  width: 100%;
+  font-weight: 400;
+}
+.part-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.editor .route-panel {
+  gap: 1.5rem;
+  padding-bottom: 0;
+}
+.editor-part {
+  display: grid;
+  gap: 0.75rem;
+}
+.editor .muted {
+  font-size: 0.95rem;
+}
+.swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.swatches legend {
+  margin-bottom: 0.25rem;
+}
+.swatch {
+  position: relative;
+  float: left;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 4px;
+  color: #fff;
+  cursor: pointer;
+}
+.swatch input,
+.segments input,
+.day input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.swatch .icon {
+  opacity: 0;
+}
+.swatch input:checked + .icon {
+  opacity: 1;
+}
+.swatch:has(:focus-visible),
+.segments label:has(:focus-visible),
+.day:has(:focus-visible) {
+  outline: 3px solid #1a6fd4;
+  outline-offset: 2px;
+}
+.segments,
+.days {
+  display: flex;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.segments:has(:focus-visible),
+.days:has(:focus-visible) {
+  overflow: visible;
+}
+.segments label,
+.day {
+  position: relative;
+  flex: 1;
+}
+.segments span,
+.day span {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  transition: background-color 120ms ease-out;
+}
+.segments input:checked + span,
+.day input:checked + span {
+  background: var(--ink);
+  color: var(--paper);
+}
+.place-form {
+  gap: 0.25rem;
+}
+
+.stop-rows,
+.departures {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.stop-rows li {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.4rem 0.6rem;
+  padding: 0.6rem 0;
+  border-top: 1px solid var(--rule);
+}
+.stop-rows .has-problem {
+  box-shadow:
+    -10px 0 var(--paper),
+    -14px 0 var(--error);
+}
+.stop-row-name {
+  min-width: 0;
+  padding: 0.25rem 0.6rem;
+}
+.minutes {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 400;
+}
+.minutes input {
+  width: 4.5rem;
+  padding: 0.25rem 0.5rem;
+}
+.row-buttons {
+  grid-column: 2 / -1;
+  display: flex;
+  margin-left: -0.6rem;
+}
+.departures li {
+  display: grid;
+  grid-template-columns: 4rem 1fr auto;
+  align-items: center;
+  border-top: 1px solid var(--rule);
+}
+.departure-form {
+  display: grid;
+  gap: 0.75rem;
+}
+.publish-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  gap: 0.6rem;
+  margin: 0 -1rem;
+  padding: 0.85rem 1rem;
+  border-top: 2px solid var(--ink);
+  background: var(--panel);
+}
+.publish-bar .actions {
+  align-items: center;
+}
+.publish-bar .todo::before {
+  content: 'To do: ';
+  font-weight: 800;
+}
+.publish-bar .ready {
+  font-weight: 600;
+}
+
+.stop-handle {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 3px solid #16181a;
+  border-radius: 50%;
+  background: #fafaf7;
+  color: #16181a;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.line-handle {
+  width: 16px;
+  height: 16px;
+  border: 3px solid #16181a;
+  border-radius: 50%;
+  background: #fafaf7;
+}
+.maplibregl-marker.stop-handle,
+.maplibregl-marker.line-handle {
+  cursor: grab;
+}
+.crosshair {
+  position: absolute;
+  left: calc(50% - 12px);
+  top: calc(50% - 12px);
+  width: 24px;
+  height: 24px;
+  background:
+    linear-gradient(#1a6fd4, #1a6fd4) center / 2px 100% no-repeat,
+    linear-gradient(#1a6fd4, #1a6fd4) center / 100% 2px no-repeat;
+  pointer-events: none;
+}
+.map-add {
+  position: absolute;
+  left: 50%;
+  bottom: 2.5rem;
+  translate: -50% 0;
+  white-space: nowrap;
+}
+
+/* Pages fade into each other where the browser can do that. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
+@media (min-width: 56rem) {
+  /* The panel comes after the map in the page, but stands to its left on a wide screen. */
+  .route-page {
+    grid-template-columns: 26rem 1fr;
+  }
+  .route-page > .route-panel {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .route-page > .map-frame {
+    grid-column: 2;
+  }
+}
+
+/* The map is light in both themes, so its own controls must not take the page's colours. */
+.map .maplibregl-ctrl-attrib,
+.map .maplibregl-ctrl-attrib a {
+  color: #16181a;
+}
+.map .maplibregl-ctrl button {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+}
+.map .maplibregl-ctrl-group:not(:empty) {
+  overflow: hidden;
+}
+.map .maplibregl-ctrl-group button {
+  width: 44px;
+  height: 44px;
+  border-width: 0 0 1px;
 }

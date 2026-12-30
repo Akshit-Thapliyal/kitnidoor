@@ -180,7 +180,9 @@ export async function orgRoutes(
         getVersion(db, orgOf(request).orgId, routeParams.parse(request.params).routeId),
       );
 
-      scope.put('/routes/:routeId', allow(...PLANNERS), async (request, reply) => {
+      // A long line needs more room than other requests.
+      const forDrafts = { ...allow(...PLANNERS), bodyLimit: 128 * 1024 };
+      scope.put('/routes/:routeId', forDrafts, async (request, reply) => {
         const { routeId } = routeParams.parse(request.params);
         await saveDraft(db, orgOf(request).orgId, routeId, routeDraftSchema.parse(request.body));
         return reply.status(204).send();

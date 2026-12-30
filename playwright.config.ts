@@ -1,0 +1,26 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 3100;
+
+/** Runs the built app against an empty database in memory, in the same way as the live site. */
+export default defineConfig({
+  testDir: 'e2e',
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? 'github' : 'list',
+  use: {
+    baseURL: `http://localhost:${PORT}`,
+    trace: 'retain-on-failure',
+    // CI downloads its own browser. Elsewhere, the installed Chrome saves that download.
+    ...(!process.env.CI && { channel: 'chrome' }),
+  },
+  projects: [
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+    { name: 'computer', use: { ...devices['Desktop Chrome'] } },
+  ],
+  webServer: {
+    command: `npm run build && npm start -- -- --port ${PORT}`,
+    url: `http://localhost:${PORT}/health`,
+    env: { DATABASE_URL: 'pglite:memory', LOG_LEVEL: 'error' },
+    timeout: 60_000,
+  },
+});

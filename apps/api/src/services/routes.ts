@@ -1,4 +1,4 @@
-import { measureLine, placeStops } from '@kitnidoor/eta';
+import { findRouteProblem, measureLine, placeStops } from '@kitnidoor/eta';
 import type { NewRouteInput, RouteDraft, RouteVersion } from '@kitnidoor/shared';
 import type { Database } from '../db/client.ts';
 import { AppError, notFound } from '../errors.ts';
@@ -69,37 +69,6 @@ function measure(draft: RouteDraft): MeasuredDraft {
   return { ...draft, lengthM: line.lengthM, distancesM: placed.ok ? placed.distancesM : null };
 }
 
-/** Explains the first thing that stops this route from being published. */
-function checkReady({ path, stops, departures }: RouteDraft): void {
-  const refuse = (message: string) => new AppError(422, 'route_not_ready', message);
-  const line = measureLine(path);
-  if (path.length < 2 || line.lengthM < 1) throw refuse('Draw the route line first.');
-  if (stops.length < 2) throw refuse('Add at least 2 stops.');
-  const placed = placeStops(
-    line,
-    stops.map((stop) => stop.location),
-  );
-  if (!placed.ok) {
-    const name = stops[placed.index]?.name ?? '';
-    throw refuse(
-      placed.problem === 'too_far'
-        ? `"${name}" is ${Math.round(placed.offsetM)} m from the line. Stops must be within 75 m.`
-        : `"${name}" is not further along the line than the stop before it.`,
-    );
-  }
-  const times = stops.flatMap((stop) => stop.plannedOffsetS ?? []);
-  if (times.length > 0 && times.length < stops.length) {
-    throw refuse('Give every stop a planned time, or none of them.');
-  }
-  if (times.length > 0 && times[0] !== 0) throw refuse('The first stop must be at 0 minutes.');
-  if (times.some((time, index) => index > 0 && time <= (times[index - 1] ?? 0))) {
-    throw refuse('Each stop must be later than the one before it.');
-  }
-  if (departures.length > 0 && times.length === 0) {
-    throw refuse('Departures need a planned time for each stop.');
-  }
-}
-
 /** Runs a change on a version after locking the route, so that two editors cannot mix their work. */
 function changeVersion<T>(
   db: Database,
@@ -136,7 +105,8 @@ export const discardDraft = (db: Database, orgId: string, routeId: string) =>
 
 export const publishDraft = (db: Database, orgId: string, routeId: string) =>
   changeVersion(db, orgId, routeId, 'draft', async (tx, draft) => {
-    checkReady(draft);
+    const problem = findRouteProblem(draft);
+    if (problem) throw new AppError(422, 'route_not_ready', problem.message);
     const current = await findByStatus(tx, orgId, draft.lineId, 'published');
     if (current) await setRouteStatus(tx, orgId, current.id, 'retired');
     await setRouteStatus(tx, orgId, routeId, 'published');

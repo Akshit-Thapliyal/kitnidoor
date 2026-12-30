@@ -13,11 +13,12 @@
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,yellow \"npm:dev -w @kitnidoor/api\" \"npm:dev -w @kitnidoor/web\"",
     "check": "npm run typecheck && npm run lint && npm run format:check",
-    "typecheck": "npm run typecheck --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e",
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
+    "test:e2e": "playwright test",
     "build": "npm run build -w @kitnidoor/web",
     "start": "npm start -w @kitnidoor/api",
     "db:generate": "npm run db:generate -w @kitnidoor/api",
@@ -28,6 +29,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",
+    "@playwright/test": "^1.66.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.15",
     "@types/node": "^26.6.12",

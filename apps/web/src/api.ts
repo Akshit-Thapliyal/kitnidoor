@@ -1,5 +1,7 @@
 import {
   apiErrorSchema,
+  editorSummarySchema,
+  lineIdsSchema,
   linkInfoSchema,
   memberPageSchema,
   meSchema,
@@ -9,13 +11,18 @@ import {
   positionResultSchema,
   riderHomeSchema,
   routeDetailSchema,
+  routeVersionSchema,
+  vehicleSchema,
   type AcceptInvite,
   type Login,
   type NewOrg,
+  type NewRouteInput,
   type NewPosition,
   type OrgUpdate,
   type Role,
+  type RouteDraft,
   type Signup,
+  type VehicleUpdate,
 } from '@kitnidoor/shared';
 import { z } from 'zod';
 
@@ -33,7 +40,7 @@ export class ApiRequestError extends Error {
   }
 }
 
-type Method = 'GET' | 'POST' | 'PATCH' | 'DELETE';
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 /** Checks every answer against the shared schema, so a changed API fails here and not in a screen. */
 async function request<T>(
@@ -81,11 +88,45 @@ export const fetchWorkspace = (slug: string) => request(orgMembershipSchema, 'GE
 export const updateWorkspace = (slug: string, update: OrgUpdate) =>
   request(orgSummarySchema, 'PATCH', org(slug), update);
 export const addSampleRoute = (slug: string) =>
-  request(z.object({ id: z.uuid() }), 'POST', `${org(slug)}/routes/sample`);
+  request(z.object({ lineId: z.uuid() }), 'POST', `${org(slug)}/routes/sample`);
+
+const created = z.object({ id: z.uuid() });
+const version = (slug: string, routeId: string) =>
+  `${org(slug)}/routes/${encodeURIComponent(routeId)}`;
+export const fetchRoutes = (slug: string) =>
+  request(z.object({ routes: z.array(editorSummarySchema) }), 'GET', `${org(slug)}/routes`);
+export const createRoute = (slug: string, input: NewRouteInput) =>
+  request(created, 'POST', `${org(slug)}/routes`, input);
+export const fetchVersion = (slug: string, routeId: string) =>
+  request(routeVersionSchema, 'GET', version(slug, routeId));
+export const saveRoute = (slug: string, routeId: string, draft: RouteDraft) =>
+  request(nothing, 'PUT', version(slug, routeId), draft);
+export const deleteDraft = (slug: string, routeId: string) =>
+  request(nothing, 'DELETE', version(slug, routeId));
+export const publishRoute = (slug: string, routeId: string) =>
+  request(nothing, 'POST', `${version(slug, routeId)}/publish`);
+export const retireRoute = (slug: string, routeId: string) =>
+  request(nothing, 'POST', `${version(slug, routeId)}/retire`);
+export const startNewVersion = (slug: string, routeId: string) =>
+  request(created, 'POST', `${version(slug, routeId)}/new-version`);
+
+export const fetchVehicles = (slug: string) =>
+  request(z.object({ vehicles: z.array(vehicleSchema) }), 'GET', `${org(slug)}/vehicles`);
+export const addVehicle = (slug: string, label: string) =>
+  request(vehicleSchema, 'POST', `${org(slug)}/vehicles`, { label });
+export const changeVehicle = (slug: string, vehicleId: string, update: VehicleUpdate) =>
+  request(vehicleSchema, 'PATCH', `${org(slug)}/vehicles/${vehicleId}`, update);
+
+const access = (slug: string, userId: string) => `${org(slug)}/members/${userId}/route-access`;
+export const fetchParentRoutes = (slug: string, userId: string) =>
+  request(z.object({ lineIds: lineIdsSchema }), 'GET', access(slug, userId));
+export const setParentRoutes = (slug: string, userId: string, lineIds: string[]) =>
+  request(nothing, 'PUT', access(slug, userId), { lineIds });
+
 export const fetchMembers = (slug: string, page: number) =>
   request(memberPageSchema, 'GET', `${org(slug)}/members?page=${page}`);
-export const inviteMember = (slug: string, role: Role) =>
-  request(newLinkSchema, 'POST', `${org(slug)}/invites`, { role });
+export const inviteMember = (slug: string, role: Role, lineIds: string[]) =>
+  request(newLinkSchema, 'POST', `${org(slug)}/invites`, { role, lineIds });
 export const changeRole = (slug: string, userId: string, role: Role) =>
   request(nothing, 'PATCH', `${org(slug)}/members/${userId}`, { role });
 export const removeMember = (slug: string, userId: string) =>
@@ -100,6 +141,6 @@ export const sendPosition = (slug: string, routeId: string, position: NewPositio
   request(
     positionResultSchema,
     'POST',
-    `${org(slug)}/routes/${encodeURIComponent(routeId)}/positions`,
+    `${org(slug)}/lines/${encodeURIComponent(routeId)}/positions`,
     position,
   );

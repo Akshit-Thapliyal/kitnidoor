@@ -1,133 +1,85 @@
-import 'maplibre-gl/dist/maplibre-gl.css';
 import type { Coordinates, RouteDetail } from '@kitnidoor/shared';
-import * as maplibregl from 'maplibre-gl';
-import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url';
-import { useEffect, useRef, useState } from 'react';
-import { MAP_STYLE_URL } from '../config.ts';
+import { Marker, type MapMouseEvent } from 'maplibre-gl';
+import { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/index.tsx';
-
-// The map prepares its tiles in a background worker. Vite gives that file its final address.
-maplibregl.setWorkerUrl(workerUrl);
+import { glide, prefersReducedMotion, showPath, showStops } from '../map/baseMap.ts';
+import { useMap } from '../map/useMap.ts';
 
 interface Props {
   route: Pick<RouteDetail, 'id' | 'path' | 'stops' | 'color'>;
   bus: Coordinates | null;
   isLive: boolean;
+  selectedStopId: string | null;
+  onSelectStop: (stopId: string) => void;
 }
 
-export default function RouteMap({ route, bus, isLive }: Props) {
+export default function RouteMap({ route, bus, isLive, selectedStopId, onSelectStop }: Props) {
   const { t } = useI18n();
-  const container = useRef<HTMLDivElement>(null);
-  const mapRef = useRef<maplibregl.Map | null>(null);
-  const busMarker = useRef<maplibregl.Marker | null>(null);
-  const [failed, setFailed] = useState(false);
+  const { container, map, failed } = useMap(route.path, true, route.id);
+  const busMarker = useRef<Marker | null>(null);
 
-  // Polling gives a new route object every few seconds, but the line only changes with the id.
-  const routeRef = useRef(route);
-  routeRef.current = route;
+  // Polling gives new arrays every few seconds. Only a real change should redraw the map.
+  const pathKey = JSON.stringify(route.path);
+  const stopsKey = JSON.stringify(route.stops.map(({ id, location }) => ({ id, location })));
 
   useEffect(() => {
-    if (!container.current) return;
-    const { path, stops, color } = routeRef.current;
-    const bounds = new maplibregl.LngLatBounds();
-    path.forEach((coordinates) => bounds.extend(coordinates));
+    if (map) showPath(map, JSON.parse(pathKey) as Coordinates[], route.color);
+  }, [map, pathKey, route.color]);
 
-    let map: maplibregl.Map;
-    try {
-      map = new maplibregl.Map({
-        container: container.current,
-        style: MAP_STYLE_URL,
-        bounds,
-        fitBoundsOptions: { padding: 48 },
-        cooperativeGestures: true,
+  useEffect(() => {
+    if (!map) return;
+    const stops = JSON.parse(stopsKey) as { id: string; location: Coordinates }[];
+    showStops(map, stops, selectedStopId);
+    const selected = stops.find((stop) => stop.id === selectedStopId);
+    if (selected) {
+      map.easeTo({
+        center: selected.location,
+        zoom: Math.max(map.getZoom(), 14),
+        duration: prefersReducedMotion() ? 0 : 700,
       });
-    } catch {
-      // Old phones without WebGL cannot draw the map.
-      setFailed(true);
-      return;
     }
-    mapRef.current = map;
-    map.addControl(new maplibregl.NavigationControl({ showCompass: false }));
+  }, [map, stopsKey, selectedStopId]);
 
-    let loaded = false;
-    map.on('error', () => {
-      if (!loaded) setFailed(true);
-    });
-    map.on('load', () => {
-      loaded = true;
-      setFailed(false);
-      map.addSource('route', {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'LineString', coordinates: path },
-        },
-      });
-      const layout = { 'line-cap': 'round', 'line-join': 'round' } as const;
-      map.addLayer({
-        id: 'route-outline',
-        type: 'line',
-        source: 'route',
-        layout,
-        paint: { 'line-color': '#fafaf7', 'line-width': 9 },
-      });
-      map.addLayer({
-        id: 'route',
-        type: 'line',
-        source: 'route',
-        layout,
-        paint: { 'line-color': color, 'line-width': 5 },
-      });
-      map.addSource('stops', {
-        type: 'geojson',
-        data: {
-          type: 'FeatureCollection',
-          features: stops.map((stop) => ({
-            type: 'Feature',
-            properties: { name: stop.name },
-            geometry: { type: 'Point', coordinates: stop.location },
-          })),
-        },
-      });
-      map.addLayer({
-        id: 'stops',
-        type: 'circle',
-        source: 'stops',
-        paint: {
-          'circle-radius': 6,
-          'circle-color': '#fafaf7',
-          'circle-stroke-color': '#16181a',
-          'circle-stroke-width': 3,
-        },
-      });
-    });
-
-    return () => {
-      map.remove();
-      mapRef.current = null;
-      busMarker.current = null;
+  useEffect(() => {
+    if (!map) return;
+    const select = ({ point }: MapMouseEvent) => {
+      // A finger covers more than one pixel, so look around the place that was touched.
+      const area: [[number, number], [number, number]] = [
+        [point.x - 14, point.y - 14],
+        [point.x + 14, point.y + 14],
+      ];
+      const id: unknown = map.queryRenderedFeatures(area, { layers: ['stops'] })[0]?.properties.id;
+      if (typeof id === 'string') onSelectStop(id);
     };
-  }, [route.id]);
+    map.on('click', select);
+    return () => {
+      map.off('click', select);
+    };
+  }, [map, onSelectStop]);
 
   const lng = bus?.[0];
   const lat = bus?.[1];
   useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-    if (lng === undefined || lat === undefined) {
+    if (!map || lng === undefined || lat === undefined) {
       busMarker.current?.remove();
       busMarker.current = null;
       return;
     }
-    if (!busMarker.current) {
+    let stopGliding: (() => void) | undefined;
+    if (busMarker.current) {
+      stopGliding = glide(busMarker.current, [lng, lat]);
+    } else {
       const element = document.createElement('div');
-      element.className = 'bus-marker';
-      busMarker.current = new maplibregl.Marker({ element }).setLngLat([lng, lat]).addTo(map);
+      busMarker.current = new Marker({ element }).setLngLat([lng, lat]).addTo(map);
     }
-    busMarker.current.setLngLat([lng, lat]);
-    busMarker.current.getElement().classList.toggle('bus-marker-stale', !isLive);
-  }, [lng, lat, isLive, route.id]);
+    return stopGliding;
+  }, [map, lng, lat]);
+
+  useEffect(() => {
+    const element = busMarker.current?.getElement();
+    element?.classList.add('bus-marker');
+    element?.classList.toggle('bus-marker-stale', !isLive);
+  }, [map, lng, lat, isLive]);
 
   return (
     <div className="map-frame">

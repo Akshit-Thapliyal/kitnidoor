@@ -9,7 +9,7 @@ export function RouteList({ slug, routes }: { slug: string; routes: RouteSummary
     <ul className="route-list">
       {routes.map((route) => (
         <li key={route.id}>
-          <Link to={`/r/${slug}/routes/${route.id}`}>
+          <Link to={`/r/${slug}/routes/${route.id}`} viewTransition>
             <RouteBadge code={route.code} color={route.color} />
             <span className="route-name">{route.name}</span>
             <span className="muted">

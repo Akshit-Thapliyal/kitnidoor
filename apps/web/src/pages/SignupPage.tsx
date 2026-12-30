@@ -6,7 +6,7 @@ import { AccountFields, Field } from '../components/Field.tsx';
 import { ActionError, Loading } from '../components/QueryState.tsx';
 import { formText, readAccount } from '../formText.ts';
 import { useI18n } from '../i18n/index.tsx';
-import { useMe, useSetMe } from '../session.ts';
+import { newWorkspacePage, useMe, useSetMe } from '../session.ts';
 
 /** Creates an account with its first workspace, or another workspace for someone signed in. */
 export function SignupPage() {
@@ -27,8 +27,9 @@ export function SignupPage() {
       return fetchMe();
     },
     onSuccess: (updated) => {
+      const next = newWorkspacePage(me.data, updated);
       setMe(updated);
-      void navigate('/');
+      void navigate(next, { viewTransition: true });
     },
   });
 

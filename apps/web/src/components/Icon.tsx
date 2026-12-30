@@ -1,0 +1,22 @@
+const PATHS = {
+  bus: 'M5 4h14v12H5zM5 11h14M8 16v3M16 16v3M8.5 13.5h.01M15.5 13.5h.01',
+  walk: 'M12.5 3.5a1.5 1.5 0 1 0 .01 0M8.5 21l2.5-5.5-2-3 1-5 3 .5 1.5 3 3 1M11 15.5l3 1.5 1 4M10 7.5L7 9.5v3',
+  view: 'M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z',
+  share: 'M12 15V4M8 7.5L12 4l4 3.5M5 12v8h14v-8',
+  up: 'M12 19V6M6 11l6-6 6 6',
+  down: 'M12 5v13M6 13l6 6 6-6',
+  close: 'M6 6l12 12M18 6L6 18',
+  check: 'M5 12.5l4.5 4.5L19 7',
+  undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
+  back: 'M19 12H5M11 6l-6 6 6 6',
+} as const;
+
+/** Decorative. The button or link around it must have its own words. */
+export function Icon({ name }: { name: keyof typeof PATHS }) {
+  return (
+    <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+      <path d={PATHS[name]} />
+    </svg>
+  );
+}

@@ -92,6 +92,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 **Interview:** How do you find how far along a line a point is? Why make published routes immutable?
 
+**Status (2026-12-31):** built and tested, including a keyboard-only browser test. Added beyond the list: "Follow the roads", autosave and undo. Waits for the owner: the 20-place comparison with Google Maps, and publishing a real route from their city.
+
 ## Stage 4: Live trips and Android app
 
 **Goal:** a complete trip from driver to rider in real time (F3, F4), using ETA method B, with the driver's phone locked.

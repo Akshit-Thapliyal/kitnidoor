@@ -2,7 +2,7 @@
 
 Live bus arrival times for Indian schools, companies and campuses, with Delhi first. The centrepiece is learned ETAs with measured accuracy, and how many trips a new route needs before they are reliable. Read `SPEC.md` for what to build and `PLAN.md` for the order.
 
-**Current stage: 3.** Stages 1 and 2 are built. Deployment and phone tests wait for the owner. Update this line when a stage starts or ends.
+**Current stage: 4.** Stages 1 to 3 are built and live at https://kitnidoor.onrender.com. Phone tests wait for the owner. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -39,7 +39,7 @@ npm install
 npm run dev            # API and web together
 npm run check          # types, lint and format
 npm test               # unit and API tests (uses TEST_DATABASE_URL)
-npm run test:e2e       # browser tests (from Stage 3)
+npm run test:e2e       # browser tests (Playwright)
 npm run db:migrate
 npm run db:seed        # refuses to run against production
 npm run build

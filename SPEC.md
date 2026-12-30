@@ -186,12 +186,12 @@ All tenant tables have `org_id`. Times are stored in UTC; each organisation has 
 | organizations | name, slug (unique), kind (school / other), timezone (default Asia/Kolkata), visibility, is_demo |
 | users | email (unique), name, password_hash |
 | memberships | org_id, user_id, role |
-| route_access | org_id, user_id, route_id, route_stop_id (which routes a parent may see) |
+| route_access | org_id, user_id, line_id (which routes a parent may see) |
 | sessions | token_hash, user_id, expires_at |
 | driver_devices | org_id, user_id, token_hash, label, last_seen_at, revoked_at |
 | one_time_links | token_hash, purpose (invite / reset), org_id, role, expires_at, used_at |
 | vehicles | org_id, label, archived_at |
-| routes | org_id, name, code, color, path (LineString), length_m, status, replaces_route_id |
+| routes | org_id, name, code, color, path (LineString), length_m, status, line_id (the same for every version) |
 | stops | org_id, name, location (Point) |
 | route_stops | route_id, stop_id, seq, distance_m, planned_offset_s |
 | departures | route_id, weekdays, local_time |
@@ -269,7 +269,7 @@ JSON under `/api`. Errors: `{ "error": { "code", "message", "fields?" } }`. List
 | Driver devices | `POST .../devices/code`; `POST /devices/link`; `GET, DELETE .../devices` |
 | Settings | `GET, PATCH /orgs/:slug` |
 | Vehicles | `GET, POST .../vehicles`; `PATCH .../vehicles/:id` |
-| Routes | `GET, POST .../routes`; `GET, PUT, DELETE .../routes/:id` (PUT and DELETE: drafts only); `POST .../routes/:id/publish`, `/new-version` |
+| Routes | `GET, POST .../routes`; `GET, PUT, DELETE .../routes/:id` (PUT and DELETE: drafts only); `POST .../routes/:id/publish`, `/new-version`, `/retire` |
 | Trips | `GET, POST .../trips`; `GET .../trips/:id`; `POST .../trips/:id/end` |
 | Points | `POST .../trips/:id/pings` (1-100 points; only that trip's driver) |
 | Incidents | `GET .../incidents` |

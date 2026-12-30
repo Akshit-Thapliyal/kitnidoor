@@ -17,6 +17,8 @@ import { SessionStore } from './security/sessions.ts';
 import { registerOriginCheck } from './security/origin.ts';
 
 const MAP_HOST = 'https://tiles.openfreemap.org';
+// Draws a line along the roads, when a dispatcher asks for it.
+const ROUTING_HOST = 'https://routing.openstreetmap.de';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 
 export async function buildApp(db: Database, config: Config): Promise<FastifyInstance> {
@@ -33,7 +35,7 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        connectSrc: ["'self'", MAP_HOST],
+        connectSrc: ["'self'", MAP_HOST, ROUTING_HOST],
         imgSrc: ["'self'", 'data:', 'blob:', MAP_HOST],
         // MapLibre draws the map in a background worker made from a blob, and sets inline styles.
         workerSrc: ["'self'", 'blob:'],

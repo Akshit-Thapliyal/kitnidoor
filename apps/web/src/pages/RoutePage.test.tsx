@@ -26,9 +26,12 @@ const route = (ageS: number | null): RouteDetail => ({
       name: 'First stop',
       seq: 0,
       distanceM: 0,
+      plannedOffsetS: null,
       location: [77.2, 28.6],
     },
   ],
+  timeZone: 'Asia/Kolkata',
+  nextDepartureAt: null,
   latestPosition:
     ageS === null
       ? null

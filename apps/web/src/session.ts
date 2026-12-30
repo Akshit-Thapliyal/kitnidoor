@@ -21,3 +21,16 @@ export function useSetMe() {
 
 export const canManage = ({ role }: OrgMembership) => role === 'owner' || role === 'dispatcher';
 export const canDrive = (org: OrgMembership) => canManage(org) || org.role === 'driver';
+
+/** Where this person does their work in a workspace. */
+export const startPage = (org: OrgMembership) => {
+  if (canManage(org)) return `/w/${org.slug}`;
+  return org.role === 'driver' ? `/w/${org.slug}/drive` : `/r/${org.slug}`;
+};
+
+/** The page of the workspace that was just created or joined. */
+export function newWorkspacePage(before: Me | undefined, after: Me): string {
+  const known = new Set(before?.orgs.map((org) => org.slug));
+  const added = after.orgs.find((org) => !known.has(org.slug));
+  return added ? startPage(added) : '/';
+}
