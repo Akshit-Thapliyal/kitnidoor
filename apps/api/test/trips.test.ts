@@ -92,6 +92,25 @@ describe('starting and ending', () => {
     expect((await send([testPoint()])).json()).toMatchObject({ error: { code: 'trip_ended' } });
   });
 
+  // Android labels every POST, also one without a body. Browsers do not.
+  it.each(['application/x-www-form-urlencoded', 'application/json'])(
+    'can be ended by a request that has the type %s and no body',
+    async (type) => {
+      const response = await context.app.inject({
+        method: 'POST',
+        url: org(`/trips/${tripId}/end`),
+        headers: {
+          cookie: driver.cookie,
+          host: 'app.test',
+          origin: 'http://app.test',
+          'content-type': type,
+          'content-length': '0',
+        },
+      });
+      expect(response.statusCode).toBe(204);
+    },
+  );
+
   it('offers only departures around now', async () => {
     await driver.post(org(`/trips/${tripId}/end`));
     const everyHour = Array.from({ length: 24 }, (_, hour) => ({

@@ -33,6 +33,11 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     trustProxy: config.NODE_ENV === 'production' ? ['loopback', 'linklocal', 'uniquelocal'] : false,
   });
   registerErrorHandler(app);
+  // Android puts a content type on every POST, even without a body. There is nothing to read then.
+  app.addHook('onRequest', (request, _reply, done) => {
+    if (request.headers['content-length'] === '0') delete request.headers['content-type'];
+    done();
+  });
   // First, because it closes only the refused sockets that it has already seen.
   await app.register(websocket, { options: { maxPayload: 1024 } });
 
