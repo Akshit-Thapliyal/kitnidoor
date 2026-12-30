@@ -184,6 +184,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 ## Stage 8: Hardening and polish
 
+**State:** built, except a screen reader pass by a person and restoring the database, which wait for the owner.
+
 **Goal:** evidence that it is solid.
 
 **Tasks**

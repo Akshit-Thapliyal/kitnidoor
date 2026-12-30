@@ -48,7 +48,16 @@ flowchart LR
 | `packages/shared` | Schemas used by both sides, so they cannot disagree |
 | `tools` | Evaluation, simulator, recorder |
 
-How each part works and why: [docs/learn](docs/learn).
+How each part works and why: [docs/learn](docs/learn). The [five biggest decisions](docs/decisions.md).
+
+## Checked
+
+| What | Result |
+|---|---|
+| [Load](docs/load-test.md) | 200 buses and 1,000 viewers on a laptop: 95% of updates on screen within 0.3 s, none lost |
+| [Security](docs/security.md) | Checked on the live site. Two faults found and fixed, and what is not done |
+| Accessibility | Automatic checks of every kind of page in both themes, and a keyboard-only test. No screen reader pass yet |
+| Tests | 286 unit and API tests, 12 browser tests, and an Android emulator with a locked screen |
 
 ## Run it
 
