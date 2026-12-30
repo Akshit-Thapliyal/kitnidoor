@@ -39,6 +39,7 @@ const trip = (changes: Partial<LiveTrip> = {}, ageS = 5): LiveTrip => ({
   distanceM: 1000,
   isOffRoute: false,
   arrivals: [{ stopId: LAST, etaS: 400, earliestS: 310, latestS: 500 }],
+  basis: { method: 'distance', tripCount: 0 },
   passed: [{ stopId: FIRST, at: '2027-01-01T03:00:00.000Z' }],
   ...changes,
 });
@@ -84,6 +85,15 @@ it('shows minutes as the largest fact, with a range, and remembers the stop', as
   expect(card.textContent).toContain('Between 5 and 9 min');
   expect(card.textContent).toContain('Estimated from distance');
   expect(localStorage.getItem(`kitnidoor.stop.${ROUTE_ID}`)).toBe(LAST);
+});
+
+it.each<[LiveTrip['basis'], string, boolean]>([
+  [{ method: 'roads', tripCount: 2 }, 'Estimated from usual bus speeds on these roads', true],
+  [{ method: 'history', tripCount: 23 }, 'Learned from 23 trips on this route', false],
+])('says where the time comes from: %o', async (basis, text, hasCredit) => {
+  show({ trips: [trip({ basis })] }, route, `?stop=${LAST}`);
+  expect(await screen.findByText(text)).toBeTruthy();
+  expect(Boolean(screen.queryByRole('link', { name: /reclaim.city/ }))).toBe(hasCredit);
 });
 
 it('lists the next two buses, and says when all have passed', async () => {

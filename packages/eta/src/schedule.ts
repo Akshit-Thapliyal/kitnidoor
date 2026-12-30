@@ -32,6 +32,12 @@ function wallClockMs(at: number, timeZone: string): number {
   return Date.UTC(year, month - 1, day, hour, minute, second);
 }
 
+/** The local hour, 0 to 23, and weekday, 1 for Monday to 7 for Sunday. */
+export function localClock(at: Date, timeZone: string): { hour: number; weekday: number } {
+  const wall = new Date(wallClockMs(at.getTime(), timeZone));
+  return { hour: wall.getUTCHours(), weekday: wall.getUTCDay() || 7 };
+}
+
 /** Turns a local wall clock time into a real moment. */
 function toMoment(wallMs: number, timeZone: string): number {
   const guess = wallMs - (wallClockMs(wallMs, timeZone) - wallMs);

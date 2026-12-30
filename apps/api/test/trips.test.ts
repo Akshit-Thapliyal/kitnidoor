@@ -125,10 +125,11 @@ describe('sending points', () => {
     expect(trip?.distanceM).toBeCloseTo(1200, 0);
     expect(trip?.vehicle).toBe(label);
     expect(trip?.position?.headingDeg).toBeCloseTo(90, 0);
-    // The timetable gives 1956 m in 360 s, so the last 756 m take about 139 s.
+    // The timetable gives 1956 m in 360 s, so the last 756 m would take 139 s. This bus drove
+    // nearly twice as fast, which counts up to the limit of 0.6: about 83 s.
     expect(trip?.arrivals).toHaveLength(1);
-    expect(trip?.arrivals[0]?.etaS).toBeGreaterThan(130);
-    expect(trip?.arrivals[0]?.etaS).toBeLessThan(145);
+    expect(trip?.arrivals[0]?.etaS).toBeGreaterThan(78);
+    expect(trip?.arrivals[0]?.etaS).toBeLessThan(88);
     expect(trip?.passed).toHaveLength(2);
 
     const detail = tripDetailSchema.parse(
@@ -273,10 +274,11 @@ describe('live updates', () => {
   it('never tells riders who is driving, but tells the dispatcher', async () => {
     await send([testPoint(300)]);
     const rider = await watch((await addMember(context, workspace, 'parent', [lineId])).browser);
-    await rider.until(() => rider.messages.length).toBe(1);
+    // The point above may still cause a second message with the same complete state.
+    await rider.until(() => rider.messages.length).toBeGreaterThan(0);
     expect(JSON.stringify(rider.messages)).not.toMatch(/driver/i);
     const dispatcher = await watch(workspace.owner, org('/live'));
-    await dispatcher.until(() => dispatcher.messages.length).toBe(1);
+    await dispatcher.until(() => dispatcher.messages.length).toBeGreaterThan(0);
     const state = liveOrgSchema.parse(dispatcher.messages[0]);
     expect(state.trips.find((entry) => entry.id === tripId)?.trip.driver).toBe('Test driver');
   });

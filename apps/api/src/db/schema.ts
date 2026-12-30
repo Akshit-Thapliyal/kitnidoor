@@ -15,7 +15,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
-import type { TripProgress } from '@kitnidoor/eta';
+import type { RoadSpeeds, TripProgress } from '@kitnidoor/eta';
 import { ROLES } from '@kitnidoor/shared';
 import { lineString, point } from './geo.ts';
 
@@ -228,6 +228,17 @@ export const routeAccess = pgTable(
     }).onDelete('cascade'),
   ],
 );
+
+/** Usual road speeds under a route, from open data. Used until the route has trips of its own. */
+export const borrowedSpeeds = pgTable('borrowed_speeds', {
+  routeId: uuid('route_id')
+    .primaryKey()
+    .references(() => routes.id, { onDelete: 'cascade' }),
+  /** Null if no covered city is near, so that the service is not asked again every minute. */
+  city: text('city'),
+  speeds: jsonb('speeds').$type<RoadSpeeds>().notNull(),
+  fetchedAt: timestamptz('fetched_at').notNull(),
+});
 
 export const trips = pgTable(
   'trips',

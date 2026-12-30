@@ -46,6 +46,7 @@ import {
 } from '../repositories/trips.ts';
 import { findVehicle, listVehicles } from '../repositories/vehicles.ts';
 import type { LiveHub } from './hub.ts';
+import { forgetModels } from './predictions.ts';
 
 const MAX_CLOCK_LEAD_MS = 60_000;
 /** A driver may start this long before or after the time on the timetable. */
@@ -205,7 +206,9 @@ export async function endTrip(
     if (!locked.endedAt) await endTripRow(tx, tripId, isDriver ? 'driver' : 'dispatcher', now);
     return findTrip(tx, orgId, tripId);
   });
-  if (trip) hub.publish(orgId, trip.lineId);
+  if (!trip) return;
+  forgetModels(trip.lineId);
+  hub.publish(orgId, trip.lineId);
 }
 
 export async function recordPoints(

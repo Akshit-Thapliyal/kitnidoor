@@ -46,14 +46,16 @@ export function predictByDistance(
     const leftM = distanceM - busDistanceM;
     if (leftM < 0) return [];
     const etaS = Math.max(0, leftM / speed - measuredAgoS);
-    const errorS = Math.max(MIN_ERROR_S, etaS * UNMEASURED_ERROR);
-    return [
-      {
-        stopIndex,
-        etaS: Math.round(etaS),
-        earliestS: Math.round(Math.max(0, etaS - errorS)),
-        latestS: Math.round(etaS + errorS),
-      },
-    ];
+    return [{ stopIndex, ...withRange(etaS) }];
   });
+}
+
+/** Adds how early and how late the bus may be. */
+export function withRange(etaS: number): Omit<Prediction, 'stopIndex'> {
+  const errorS = Math.max(MIN_ERROR_S, etaS * UNMEASURED_ERROR);
+  return {
+    etaS: Math.round(etaS),
+    earliestS: Math.round(Math.max(0, etaS - errorS)),
+    latestS: Math.round(etaS + errorS),
+  };
 }

@@ -1,11 +1,5 @@
-import { headingAtDeg, nextDeparture, predictByDistance } from '@kitnidoor/eta';
-import {
-  freshnessOf,
-  type LiveLine,
-  type LiveOrg,
-  type LiveTrip,
-  type RouteDetail,
-} from '@kitnidoor/shared';
+import { headingAtDeg, nextDeparture } from '@kitnidoor/eta';
+import { freshnessOf, type LiveLine, type LiveOrg, type RouteDetail } from '@kitnidoor/shared';
 import type { Database } from '../db/client.ts';
 import { notFound } from '../errors.ts';
 import { findByStatus, listDepartures, listRouteStops } from '../repositories/routes.ts';
@@ -15,6 +9,7 @@ import {
   listStopEvents,
   type TripRow,
 } from '../repositories/trips.ts';
+import { MAX_GAP_S, predict, toStopTimes } from './predictions.ts';
 import { measureRoute, type MeasuredRoute } from './trips.ts';
 
 export async function getRouteDetail(
@@ -57,48 +52,44 @@ function describePosition({ progress }: TripRow, { line }: MeasuredRoute, now: D
   };
 }
 
-function predictArrivals(
-  { progress }: TripRow,
-  { stops }: MeasuredRoute,
-  now: Date,
-): LiveTrip['arrivals'] {
-  const { lastFix, distanceM, distanceAtMs, offRouteSinceMs } = progress;
-  if (!lastFix || distanceM === null || distanceAtMs === null) return [];
-  // Old data and unknown roads give numbers that look exact and are wrong. Say nothing instead.
-  if (freshnessOf((now.getTime() - lastFix.atMs) / 1000) === 'lost') return [];
-  if (offRouteSinceMs !== null) return [];
-  const measuredAgoS = Math.max(0, (now.getTime() - distanceAtMs) / 1000);
-  return predictByDistance(stops, distanceM, measuredAgoS).flatMap(({ stopIndex, ...times }) => {
-    const stop = stops[stopIndex];
-    return stop ? [{ stopId: stop.id, ...times }] : [];
-  });
-}
+/** Old data and unknown roads give numbers that look exact and are wrong. Say nothing instead. */
+const canPredict = ({ progress: { lastFix, offRouteSinceMs } }: TripRow, now: Date) =>
+  lastFix !== null &&
+  offRouteSinceMs === null &&
+  freshnessOf((now.getTime() - lastFix.atMs) / 1000) !== 'lost';
 
 /** What riders of one route see. It never says who is driving. */
 export async function getLiveLine(
   db: Database,
-  orgId: string,
+  org: { id: string; timeZone: string },
   lineId: string,
   now: Date,
 ): Promise<LiveLine> {
+  const orgId = org.id;
   const active = await listActiveTrips(db, orgId, lineId);
   const events = await listStopEvents(
     db,
     active.map((trip) => trip.id),
   );
   const trips = await Promise.all(
-    active.map(async (trip): Promise<LiveTrip> => {
+    active.map(async (trip) => {
       const route = await measureRoute(db, orgId, trip.routeId);
+      const own = events.filter(({ tripId }) => tripId === trip.id);
+      const measured = own.filter(({ gapS }) => gapS < MAX_GAP_S);
+      const times = toStopTimes(measured, route.stops.length);
+      const { predictions, basis } = await predict(db, org, { ...trip, times }, now);
       return {
         id: trip.id,
         vehicle: trip.vehicle,
         ...describePosition(trip, route, now),
-        arrivals: predictArrivals(trip, route, now),
-        passed: events.flatMap(({ tripId, seq, kind, at }) => {
+        arrivals: predictions.flatMap(({ stopIndex, ...arrival }) => {
+          const stop = canPredict(trip, now) && route.stops[stopIndex];
+          return stop ? [{ stopId: stop.id, ...arrival }] : [];
+        }),
+        basis,
+        passed: own.flatMap(({ seq, kind, at }) => {
           const stop = route.stops[seq];
-          return tripId === trip.id && kind === 'arrived' && stop
-            ? [{ stopId: stop.id, at: at.toISOString() }]
-            : [];
+          return kind === 'arrived' && stop ? [{ stopId: stop.id, at: at.toISOString() }] : [];
         }),
       };
     }),

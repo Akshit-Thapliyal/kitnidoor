@@ -99,6 +99,14 @@ export const batchResultSchema = z.object({
 });
 export type BatchResult = z.infer<typeof batchResultSchema>;
 
+/** Where an arrival time comes from, so that the page can say how far to trust it. */
+export const predictionBasisSchema = z.object({
+  method: z.enum(['distance', 'roads', 'history']),
+  /** Finished trips on this route that it has learned from. */
+  tripCount: z.number().int(),
+});
+export type PredictionBasis = z.infer<typeof predictionBasisSchema>;
+
 export const liveTripSchema = z.object({
   id: z.uuid(),
   vehicle: z.string(),
@@ -117,6 +125,7 @@ export const liveTripSchema = z.object({
   arrivals: z.array(
     z.object({ stopId: z.uuid(), etaS: z.number(), earliestS: z.number(), latestS: z.number() }),
   ),
+  basis: predictionBasisSchema,
   /** Stops this bus has already reached. */
   passed: z.array(z.object({ stopId: z.uuid(), at: z.iso.datetime() })),
 });
@@ -128,7 +137,7 @@ export type LiveLine = z.infer<typeof liveLineSchema>;
 
 export const liveOrgSchema = z.object({
   trips: z.array(
-    liveTripSchema.omit({ arrivals: true, passed: true }).extend({ trip: tripSchema }),
+    liveTripSchema.omit({ arrivals: true, basis: true, passed: true }).extend({ trip: tripSchema }),
   ),
 });
 export type LiveOrg = z.infer<typeof liveOrgSchema>;

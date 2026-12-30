@@ -28,6 +28,7 @@ export function ArrivalTime({ live, sinceS, stopId, plannedAt }: Props) {
   }
   const trip = live.trips.find(({ id }) => id === next.tripId);
   const ageS = trip ? busNow(trip, sinceS).ageS : null;
+  const basis = trip?.basis ?? { method: 'distance', tripCount: 0 };
   const minutes = minutesOf(next.etaS);
   const from = minutesOf(next.earliestS);
   const to = Math.max(1, Math.ceil(next.latestS / 60));
@@ -38,10 +39,17 @@ export function ArrivalTime({ live, sinceS, stopId, plannedAt }: Props) {
       </p>
       <p>{from < 1 ? t('eta.upTo', { to }) : t('eta.range', { from, to })}</p>
       <p className="muted">
-        {next.isLive || ageS === null
-          ? t('eta.method')
-          : t('eta.lastSeen', { ago: formatAgo(ageS, t) })}
+        {!next.isLive && ageS !== null
+          ? t('eta.lastSeen', { ago: formatAgo(ageS, t) })
+          : t(`eta.${basis.method}`, { n: basis.tripCount })}
       </p>
+      {basis.method === 'roads' && (
+        <p className="muted">
+          <a href="https://reclaim.city" target="_blank" rel="noreferrer">
+            {t('eta.roadsCredit')}
+          </a>
+        </p>
+      )}
       {after && <p>{t('eta.next', { n: minutesOf(after.etaS), bus: after.vehicle })}</p>}
     </>
   );

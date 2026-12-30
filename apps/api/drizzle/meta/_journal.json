@@ -43,6 +43,13 @@
       "when": 1798660562512,
       "tag": "0005_trips_and_driver_phones",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798667050742,
+      "tag": "0006_borrowed_speeds",
+      "breakpoints": true
     }
   ]
 }

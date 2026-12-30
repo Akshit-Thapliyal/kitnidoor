@@ -226,6 +226,7 @@ export async function listStopEvents(db: Database, tripIds: string[]) {
       seq: stopEvents.seq,
       kind: stopEvents.kind,
       at: stopEvents.at,
+      gapS: stopEvents.gapS,
     })
     .from(stopEvents)
     .where(inArray(stopEvents.tripId, tripIds))

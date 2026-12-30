@@ -12,7 +12,7 @@ import { getLiveLine, getRouteDetail } from '../services/live.ts';
 
 declare module 'fastify' {
   interface FastifyRequest {
-    watched: { orgId: string; lineId: string } | null;
+    watched: { org: { id: string; timeZone: string }; lineId: string } | null;
   }
 }
 
@@ -69,16 +69,16 @@ export function riderRoutes(
     preValidation: async (request) => {
       // Checked here for both ways, so a refused socket is never opened.
       const { org, lineId } = await openRoute(request);
-      request.watched = { orgId: org.id, lineId };
+      request.watched = { org, lineId };
     },
     handler: (request) => {
-      const { orgId, lineId } = watchedBy(request);
-      return getLiveLine(db, orgId, lineId, new Date());
+      const { org, lineId } = watchedBy(request);
+      return getLiveLine(db, org, lineId, new Date());
     },
     wsHandler: (socket, request) => {
-      const { orgId, lineId } = watchedBy(request);
+      const { org, lineId } = watchedBy(request);
       hub.watch(socket, {
-        orgId,
+        orgId: org.id,
         lineId,
         address: request.ip,
         isAllowed: () =>
@@ -89,7 +89,7 @@ export function riderRoutes(
               throw error;
             },
           ),
-        read: () => getLiveLine(db, orgId, lineId, new Date()),
+        read: () => getLiveLine(db, org, lineId, new Date()),
       });
     },
   });
