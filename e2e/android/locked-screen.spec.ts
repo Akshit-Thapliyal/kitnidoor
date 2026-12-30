@@ -71,11 +71,23 @@ test('a locked phone keeps sharing, and sends what it recorded without signal', 
   adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP');
   gps.drive(10);
   let oldestS = 0;
+  const readWakefulness = () => adb('shell', 'dumpsys', 'power').match(/mWakefulness=\w+/)?.[0];
+  let awake = readWakefulness();
+  console.log(`After the lock key: ${awake}.`);
   for (let second = 0; second < LOCKED_S; second += 5) {
     await sleep(5000);
-    oldestS = Math.max(oldestS, (await readBus())?.position?.ageS ?? Infinity);
+    const ageS = (await readBus())?.position?.ageS ?? Infinity;
+    oldestS = Math.max(oldestS, ageS);
+    const wakefulness = readWakefulness();
+    if (wakefulness !== awake || ageS > 20) {
+      const uptime = adb('shell', 'cat', '/proc/uptime').split(' ')[0];
+      const app = adb('shell', 'pidof', APP, '||', 'echo', 'not running').trim();
+      console.log(
+        `${second + 5} s: ${wakefulness}, last point ${ageS} s ago, up ${uptime} s, app ${app}`,
+      );
+    }
+    awake = wakefulness;
   }
-  const awake = adb('shell', 'dumpsys', 'power').match(/mWakefulness=\w+/)?.[0];
   const locked = await readBus();
   console.log(`Locked for ${LOCKED_S} s (${awake}). Largest gap: ${oldestS.toFixed(1)} s.`);
   expect(awake).not.toBe('mWakefulness=Awake');
