@@ -9,7 +9,8 @@ A running record, so work can resume after an interruption.
 | Stage | State |
 |---|---|
 | 1 | Built and checked locally, in development and production builds. Not deployed, not tried on a phone |
-| 2 | In progress |
+| 2 | Built and checked locally, with isolation tests over every workspace endpoint |
+| 3 | In progress |
 
 ## Decisions
 - Local and test database is PGlite with PostGIS (nothing to install). CI also runs against a real PostGIS server.

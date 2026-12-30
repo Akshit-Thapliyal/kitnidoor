@@ -2,7 +2,7 @@
 
 Live bus arrival times for Indian schools, companies and campuses. The name is Hindi for "how far?".
 
-**Status: in development.** Working today: a bus shares its location from a phone browser and riders see it on a map, in English and Hindi. Accounts, arrival times and the Android driver app come next. See [PLAN.md](PLAN.md).
+**Status: in development.** Working today: private and public workspaces with roles and invite links, and a bus that shares its location from a phone browser with riders on a map, in English and Hindi. Your own routes, arrival times and the Android driver app come next. See [PLAN.md](PLAN.md).
 
 ## Run it
 
@@ -14,13 +14,14 @@ npm run db:seed
 npm run dev
 ```
 
-Open http://localhost:5173. To share a location, copy `.env.example` to `.env`, set `DRIVER_TOKEN` to a random text of at least 16 characters, restart, and enter it on the Drive page.
+Open http://localhost:5173. The seed adds a sample workspace. Its login is in `apps/api/src/db/seed.ts` and works only on your computer.
 
 | Command | What it does |
 |---|---|
 | `npm run check` | Types, lint and formatting |
 | `npm test` | All tests. Set `TEST_DATABASE_URL` to use a real PostGIS server |
 | `npm run build` then `npm start` | The production build on http://localhost:3000 |
+| `npm run owner:reset -- --email you@example.com` | A password reset link for a locked-out owner |
 | `npm run record -- --routes 641 --check` | Reads Delhi's public bus feed and stores nothing |
 
 ## How it works

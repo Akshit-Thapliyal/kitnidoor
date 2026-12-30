@@ -2,7 +2,7 @@
 
 Live bus arrival times for Indian schools, companies and campuses, with Delhi first. The centrepiece is learned ETAs with measured accuracy, and how many trips a new route needs before they are reliable. Read `SPEC.md` for what to build and `PLAN.md` for the order.
 
-**Current stage: 2.** Stage 1 is built; its deployment and phone test wait for the owner. Update this line when a stage starts or ends.
+**Current stage: 3.** Stages 1 and 2 are built. Deployment and phone tests wait for the owner. Update this line when a stage starts or ends.
 
 ## Your role
 

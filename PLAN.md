@@ -54,6 +54,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 **Goal:** real accounts and strict isolation between organisations (F1).
 
+**Status:** built and tested locally.
+
 **Tasks**
 - Users, organisations, memberships, sessions, one-time links.
 - Sign-up, login, logout, invite, member management, reset links, owner recovery script.
