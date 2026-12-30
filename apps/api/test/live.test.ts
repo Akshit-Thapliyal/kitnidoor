@@ -2,14 +2,19 @@ import { randomUUID } from 'node:crypto';
 import { routeDetailSchema, type NewPosition } from '@kitnidoor/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { insertRoute } from '../src/repositories/routes.ts';
-import { DRIVER_TOKEN, startTestApp, type TestContext } from './helpers.ts';
+import { findOrganization } from '../src/repositories/organizations.ts';
+import { Browser, newWorkspace, type Workspace } from './client.ts';
+import { startTestApp, type TestContext } from './helpers.ts';
 
 let context: TestContext;
+let workspace: Workspace;
 let routeId: string;
 
 beforeAll(async () => {
   context = await startTestApp();
-  routeId = await insertRoute(context.db, {
+  workspace = await newWorkspace(context);
+  const org = await findOrganization(context.db, workspace.slug);
+  routeId = await insertRoute(context.db, org?.id ?? '', {
     name: 'Test route',
     code: 'T1',
     color: '#123456',
@@ -35,16 +40,15 @@ const position = (changes: Partial<NewPosition> = {}): NewPosition => ({
   ...changes,
 });
 
-const send = (payload: unknown, options: { token?: string; route?: string } = {}) =>
-  context.app.inject({
-    method: 'POST',
-    url: `/api/routes/${options.route ?? routeId}/positions`,
-    headers: { authorization: `Bearer ${options.token ?? DRIVER_TOKEN}` },
-    payload: payload as object,
-  });
+const send = (payload: object, options: { from?: Browser; route?: string } = {}) =>
+  (options.from ?? workspace.owner).post(
+    `/api/orgs/${workspace.slug}/routes/${options.route ?? routeId}/positions`,
+    payload,
+  );
+const routeAddress = (id: string) => `/api/rider/${workspace.slug}/routes/${id}`;
 
 const readRoute = async () => {
-  const response = await context.app.inject(`/api/routes/${routeId}`);
+  const response = await workspace.owner.get(routeAddress(routeId));
   expect(response.statusCode).toBe(200);
   return routeDetailSchema.parse(response.json());
 };
@@ -62,17 +66,14 @@ describe('reading a route', () => {
   });
 
   it('returns 404 for an unknown route and 400 for a malformed id', async () => {
-    expect((await context.app.inject(`/api/routes/${randomUUID()}`)).statusCode).toBe(404);
-    expect((await context.app.inject('/api/routes/not-an-id')).statusCode).toBe(400);
+    expect((await workspace.owner.get(routeAddress(randomUUID()))).statusCode).toBe(404);
+    expect((await workspace.owner.get(routeAddress('not-an-id'))).statusCode).toBe(400);
   });
 });
 
 describe('sending a position', () => {
-  it('rejects a missing or wrong token without storing anything', async () => {
-    for (const token of ['', 'wrong-token-of-any-length']) {
-      const response = await send(position(), { token });
-      expect(response.statusCode).toBe(401);
-    }
+  it('rejects a visitor without storing anything', async () => {
+    expect((await send(position(), { from: new Browser(context) })).statusCode).toBe(401);
     expect((await readRoute()).latestPosition).toBeNull();
   });
 
@@ -140,8 +141,8 @@ describe('the server itself', () => {
   it('answers broken JSON and unknown addresses in the standard error format', async () => {
     const broken = await context.app.inject({
       method: 'POST',
-      url: `/api/routes/${routeId}/positions`,
-      headers: { 'content-type': 'application/json', authorization: `Bearer ${DRIVER_TOKEN}` },
+      url: '/api/auth/login',
+      headers: { 'content-type': 'application/json' },
       payload: '{ nope',
     });
     expect(broken.statusCode).toBe(400);

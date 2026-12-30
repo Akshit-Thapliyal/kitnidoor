@@ -1,4 +1,5 @@
 import type { ApiError } from '@kitnidoor/shared';
+import { DrizzleQueryError } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 
@@ -20,6 +21,17 @@ const body = (code: string, message: string, fields?: Record<string, string>): A
   error: { code, message, ...(fields && { fields }) },
 });
 
+/**
+ * Database errors carry the query's values, such as emails and locations. Only the safe parts of
+ * the underlying error reach the log.
+ */
+function loggable(error: unknown) {
+  const cause = error instanceof DrizzleQueryError ? error.cause : error;
+  if (!(cause instanceof Error)) return { message: 'Unknown error' };
+  const { name, message, stack } = cause;
+  return { type: name, message, stack, code: (cause as { code?: string }).code };
+}
+
 export function registerErrorHandler(app: FastifyInstance): void {
   app.setErrorHandler((error, request, reply) => {
     if (error instanceof AppError) {
@@ -39,7 +51,7 @@ export function registerErrorHandler(app: FastifyInstance): void {
     if (status !== undefined && status >= 400 && status < 500) {
       return reply.status(status).send(body('bad_request', 'The request could not be read.'));
     }
-    request.log.error({ err: error }, 'Unexpected error');
+    request.log.error({ err: loggable(error) }, 'Unexpected error');
     return reply.status(500).send(body('internal', 'Something went wrong. Please try again.'));
   });
 }

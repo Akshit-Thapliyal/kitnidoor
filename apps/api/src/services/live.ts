@@ -13,14 +13,15 @@ const MAX_CLOCK_LEAD_MS = 60_000;
 
 export async function getRouteDetail(
   db: Database,
+  orgId: string,
   routeId: string,
   now: Date,
 ): Promise<RouteDetail> {
-  const route = await findRoute(db, routeId);
+  const route = await findRoute(db, orgId, routeId);
   if (!route) throw notFound('This route');
   const [stops, latest] = await Promise.all([
-    listRouteStops(db, routeId),
-    findLatestPosition(db, routeId),
+    listRouteStops(db, orgId, routeId),
+    findLatestPosition(db, orgId, routeId),
   ]);
   return {
     ...route,
@@ -37,6 +38,7 @@ export async function getRouteDetail(
 
 export async function recordPosition(
   db: Database,
+  orgId: string,
   routeId: string,
   position: NewPosition,
   now: Date,
@@ -49,7 +51,7 @@ export async function recordPosition(
       'The clock on this phone is ahead. Set it to automatic.',
     );
   }
-  if (!(await findRoute(db, routeId))) throw notFound('This route');
+  if (!(await findRoute(db, orgId, routeId))) throw notFound('This route');
   if (position.accuracyM > MAX_ACCURACY_M) return { accepted: false, reason: 'low_accuracy' };
   const isNew = await insertPosition(db, routeId, position);
   return isNew ? { accepted: true } : { accepted: false, reason: 'duplicate' };

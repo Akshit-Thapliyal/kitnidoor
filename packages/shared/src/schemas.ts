@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { orgSummarySchema } from './accounts.ts';
 
 /** [longitude, latitude], the same order as GeoJSON. */
 export const coordinatesSchema = z.tuple([
@@ -65,3 +66,9 @@ export const apiErrorSchema = z.object({
   }),
 });
 export type ApiError = z.infer<typeof apiErrorSchema>;
+
+export const riderHomeSchema = z.object({
+  org: orgSummarySchema,
+  routes: z.array(routeSummarySchema),
+});
+export type RiderHome = z.infer<typeof riderHomeSchema>;

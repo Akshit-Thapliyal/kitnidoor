@@ -3,14 +3,12 @@ import { loadConfig } from '../src/config.ts';
 
 describe('loadConfig', () => {
   it('names a bad setting without printing its value', () => {
-    const load = () => loadConfig({ DRIVER_TOKEN: 'short-secret' });
-    expect(load).toThrow(/DRIVER_TOKEN/);
-    expect(load).not.toThrow(/short-secret/);
+    const load = () => loadConfig({ PORT: 'misplaced-secret' });
+    expect(load).toThrow(/PORT/);
+    expect(load).not.toThrow(/misplaced-secret/);
   });
 
   it('refuses to run production on the built-in database', () => {
-    expect(() =>
-      loadConfig({ NODE_ENV: 'production', DRIVER_TOKEN: 'a-long-enough-token' }),
-    ).toThrow(/DATABASE_URL/);
+    expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow(/DATABASE_URL/);
   });
 });

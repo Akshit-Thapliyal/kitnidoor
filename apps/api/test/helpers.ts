@@ -5,8 +5,6 @@ import { buildApp } from '../src/app.ts';
 import { loadConfig } from '../src/config.ts';
 import { connect, type Database } from '../src/db/client.ts';
 
-export const DRIVER_TOKEN = 'test-driver-token-1234';
-
 export interface TestContext {
   app: FastifyInstance;
   db: Database;
@@ -28,7 +26,7 @@ async function testDatabaseUrl(): Promise<string> {
 }
 
 export async function startTestApp(): Promise<TestContext> {
-  const config = loadConfig({ NODE_ENV: 'test', DRIVER_TOKEN, LOG_LEVEL: 'silent' });
+  const config = loadConfig({ NODE_ENV: 'test', LOG_LEVEL: 'silent' });
   const connection = await connect(await testDatabaseUrl());
   await connection.migrate();
   const app = await buildApp(connection.db, config);

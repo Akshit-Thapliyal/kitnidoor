@@ -5,7 +5,6 @@ const configSchema = z
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     PORT: z.coerce.number().int().positive().default(3000),
     DATABASE_URL: z.string().default('pglite:data/dev-db'),
-    DRIVER_TOKEN: z.string().min(16, 'must be at least 16 characters'),
     LOG_LEVEL: z.enum(['silent', 'error', 'warn', 'info', 'debug']).default('info'),
   })
   .refine((c) => c.NODE_ENV !== 'production' || !c.DATABASE_URL.startsWith('pglite:'), {

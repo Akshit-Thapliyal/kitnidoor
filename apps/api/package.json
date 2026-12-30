@@ -9,11 +9,13 @@
     "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../../.env src/db/migrate.ts",
-    "db:seed": "node --env-file-if-exists=../../.env src/db/seed.ts"
+    "db:seed": "node --env-file-if-exists=../../.env src/db/seed.ts",
+    "owner:reset": "node --env-file-if-exists=../../.env src/db/owner-reset.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@electric-sql/pglite-postgis": "^0.3.4",
+    "@fastify/cookie": "^11.1.6",
     "@fastify/helmet": "^13.2.1",
     "@fastify/rate-limit": "^11.3.1",
     "@fastify/static": "^11.0.0",

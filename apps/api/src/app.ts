@@ -1,5 +1,6 @@
 import { existsSync } from 'node:fs';
 import path from 'node:path';
+import cookie from '@fastify/cookie';
 import helmet from '@fastify/helmet';
 import rateLimit from '@fastify/rate-limit';
 import fastifyStatic from '@fastify/static';
@@ -8,7 +9,12 @@ import type { Config } from './config.ts';
 import type { Database } from './db/client.ts';
 import { registerErrorHandler } from './errors.ts';
 import { healthRoutes } from './routes/health.ts';
-import { liveRoutes } from './routes/live.ts';
+import { authRoutes } from './routes/auth.ts';
+import { linkRoutes } from './routes/links.ts';
+import { orgRoutes } from './routes/orgs.ts';
+import { riderRoutes } from './routes/rider.ts';
+import { SessionStore } from './security/sessions.ts';
+import { registerOriginCheck } from './security/origin.ts';
 
 const MAP_HOST = 'https://tiles.openfreemap.org';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
@@ -42,7 +48,13 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   await app.register(rateLimit, { max: 300, timeWindow: '1 minute' });
 
   healthRoutes(app, db);
-  liveRoutes(app, db, config.DRIVER_TOKEN);
+  await app.register(cookie);
+  registerOriginCheck(app);
+  const sessions = new SessionStore(db, config.NODE_ENV === 'production');
+  authRoutes(app, db, sessions);
+  linkRoutes(app, db, sessions);
+  riderRoutes(app, db, sessions);
+  await orgRoutes(app, db, sessions);
 
   const hasWebBuild = existsSync(path.join(webDist, 'index.html'));
   if (hasWebBuild) await app.register(fastifyStatic, { root: webDist });
