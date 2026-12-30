@@ -178,6 +178,7 @@ it('says when to leave for the walk that was chosen, and remembers it', async ()
 const learned = { method: 'history', tripCount: 30 } as const;
 
 it('promises a chance on a route it has learned', async () => {
+  localStorage.setItem('kitnidoor.walkMin', '2');
   show({ trips: [trip({ basis: learned })] }, route, `?stop=${LAST}`);
   expect(await screen.findByText(/About 9 in 10/)).toBeTruthy();
 });
@@ -193,4 +194,24 @@ it('explains when the browser cannot show alerts', async () => {
   show({ trips: [trip()] }, route, `?stop=${LAST}`);
   expect(await screen.findByText('This browser cannot show alerts.')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Tell me when to leave' })).toBeNull();
+});
+
+it('advises the next bus when the first cannot be reached', async () => {
+  localStorage.setItem('kitnidoor.walkMin', '10');
+  const later = trip({
+    id: '9d1f3f4e-7c0b-4a55-9b0e-3a4d3f1b7a02',
+    basis: learned,
+    arrivals: [{ stopId: LAST, etaS: 1300, earliestS: 1000, leaveS: 900, latestS: 1600 }],
+  });
+  show({ trips: [trip({ basis: learned }), later] }, route, `?stop=${LAST}`);
+  expect(await leave(/^Leave by \d/)).toBeTruthy();
+  expect(screen.getByText('For the bus after this one. The next one is too close.')).toBeTruthy();
+  expect(screen.getByText(/About 9 in 10/)).toBeTruthy();
+});
+
+it('makes no promise when it is already late to leave', async () => {
+  localStorage.setItem('kitnidoor.walkMin', '10');
+  show({ trips: [trip({ basis: learned })] }, route, `?stop=${LAST}`);
+  expect(await leave(/^You may miss this bus$/)).toBeTruthy();
+  expect(screen.queryByText(/About 9 in 10/)).toBeNull();
 });

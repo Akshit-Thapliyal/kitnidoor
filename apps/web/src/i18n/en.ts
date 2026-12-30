@@ -208,6 +208,7 @@ export const en = {
   'leave.by': 'Leave by {time}',
   'leave.now': 'Leave now',
   'leave.late': 'You may miss this bus',
+  'leave.skipped': 'For the bus after this one. The next one is too close.',
   'leave.chance': 'About 9 in 10 buses are caught this way.',
   'leave.new': 'An estimate, because this route is still new.',
   'alert.on': 'Tell me when to leave',

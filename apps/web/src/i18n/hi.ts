@@ -206,6 +206,7 @@ export const hi: Record<MessageKey, string> = {
   'leave.by': '{time} तक निकलें',
   'leave.now': 'अभी निकलें',
   'leave.late': 'यह बस छूट सकती है',
+  'leave.skipped': 'यह इसके बाद वाली बस के लिए है। अगली बस बहुत पास आ चुकी है।',
   'leave.chance': 'इस तरह 10 में से लगभग 9 बसें मिल जाती हैं।',
   'leave.new': 'यह अनुमान है, क्योंकि यह रूट अभी नया है।',
   'alert.on': 'निकलने का समय बताएँ',

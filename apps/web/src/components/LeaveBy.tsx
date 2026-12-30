@@ -61,9 +61,11 @@ export function LeaveBy({ live, sinceS, stopId, timeZone, address }: Props) {
     if (isOn) turnOn.mutate(minutes);
   };
 
-  const next = live && arrivalsAt(live, stopId, sinceS)[0];
-  const isLearned = live?.trips.find(({ id }) => id === next?.tripId)?.basis.method === 'history';
+  // An old position gives no promise that is worth walking for.
+  const buses = live ? arrivalsAt(live, stopId, sinceS).filter(({ isLive }) => isLive) : [];
   const walkS = walkMin * 60;
+  const next = buses.find(({ etaS }) => etaS >= walkS) ?? buses[0];
+  const isLearned = live?.trips.find(({ id }) => id === next?.tripId)?.basis.method === 'history';
   const inS = next ? next.leaveS - walkS : 0;
   const advice = () => {
     if (!next || inS >= NOW_S) {
@@ -84,11 +86,16 @@ export function LeaveBy({ live, sinceS, stopId, timeZone, address }: Props) {
           ))}
         </select>
       </label>
-      {/* An old position gives no promise that is worth walking for. */}
-      {next?.isLive && walkMin > 0 && (
+      {next && walkMin > 0 && (
         <>
           <p className="leave-time">{advice()}</p>
-          <p className="muted">{t(isLearned ? 'leave.chance' : 'leave.new')}</p>
+          {next !== buses[0] && <p>{t('leave.skipped')}</p>}
+          {/* The measured chance is only true for someone who leaves in time. */}
+          {isLearned ? (
+            inS >= 0 && <p className="muted">{t('leave.chance')}</p>
+          ) : (
+            <p className="muted">{t('leave.new')}</p>
+          )}
         </>
       )}
       {canAlert && support === 'yes' && (
