@@ -1,0 +1,327 @@
+/* Transit signage: near-black, sign white, and yellow only for the main action and live state. */
+:root {
+  --ink: #16181a;
+  --paper: #fafaf7;
+  --panel: #ffffff;
+  --rule: #c9cac4;
+  --muted: #565b60;
+  --signal: #ffc72c;
+  --error: #a3180f;
+  --sign: #16181a;
+  --on-sign: #fafaf7;
+  color-scheme: light dark;
+  font-family: Mukta, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.5;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #f3f3ee;
+    --paper: #101213;
+    --panel: #1b1e20;
+    --rule: #43484c;
+    --muted: #a9aeb2;
+    --error: #ff9a8f;
+    --sign: #26292c;
+  }
+}
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(1.6rem, 5vw, 2.25rem);
+  line-height: 1.2;
+  font-weight: 800;
+}
+h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+}
+a {
+  color: inherit;
+}
+:focus-visible {
+  outline: 3px solid #1a6fd4;
+  outline-offset: 2px;
+}
+main:focus {
+  outline: none;
+}
+.muted {
+  color: var(--muted);
+}
+
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  min-height: 48px;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--panel);
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+.primary {
+  background: var(--signal);
+  border-color: var(--signal);
+  color: #16181a;
+}
+.big {
+  min-height: 64px;
+  width: 100%;
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+
+.skip-link {
+  position: absolute;
+  left: -999px;
+}
+.skip-link:focus {
+  left: 0.5rem;
+  top: 0.5rem;
+  z-index: 10;
+  background: var(--panel);
+  padding: 0.5rem 1rem;
+}
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 1.25rem;
+  padding: 0.5rem 1rem;
+  background: var(--sign);
+  color: var(--on-sign);
+}
+.site-header a,
+.site-header .language {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: none;
+}
+.site-header nav {
+  display: flex;
+  gap: 1.25rem;
+}
+.site-header nav a.active {
+  box-shadow: inset 0 -3px var(--on-sign);
+}
+.site-header :focus-visible {
+  outline-color: var(--on-sign);
+}
+.brand {
+  font-weight: 800;
+  font-size: 1.35rem;
+}
+.language {
+  margin-left: auto;
+  padding: 0 0.25rem;
+  border: 0;
+  background: none;
+  text-decoration: underline;
+}
+
+.page {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 1.5rem 1rem;
+  display: grid;
+  gap: 1.25rem;
+}
+.notice {
+  padding: 1rem;
+  border-left: 6px solid var(--rule);
+  background: var(--panel);
+}
+.notice-error {
+  border-color: var(--error);
+}
+.notice-error button {
+  margin-top: 0.75rem;
+}
+.field-error {
+  color: var(--error);
+}
+
+.route-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+}
+.route-list li {
+  border-bottom: 1px solid var(--rule);
+}
+.route-list a {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 0.25rem;
+  text-decoration: none;
+}
+.route-list a:hover .route-name {
+  text-decoration: underline;
+}
+.route-name {
+  flex: 1;
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+.route-badge {
+  flex: none;
+  min-width: 2.75rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 4px;
+  color: #fff;
+  font-weight: 800;
+  text-align: center;
+}
+
+.route-page {
+  display: grid;
+}
+.route-panel {
+  padding: 1.25rem 1rem;
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+.route-title {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 1.5rem;
+}
+.route-title .route-badge {
+  font-size: 1.25rem;
+}
+.map-frame {
+  position: relative;
+  height: 60vh;
+  background: var(--rule);
+}
+.map {
+  height: 100%;
+}
+.map-notice {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+}
+@media (min-width: 56rem) {
+  .route-page {
+    grid-template-columns: 24rem 1fr;
+    height: calc(100vh - 60px);
+  }
+  .route-panel {
+    overflow-y: auto;
+  }
+  .map-frame {
+    height: 100%;
+  }
+}
+
+.status {
+  padding: 0.85rem 1rem;
+  border-left: 8px solid var(--rule);
+  background: var(--panel);
+}
+.status h2 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.status-live {
+  border-color: var(--signal);
+}
+.status-stale {
+  border-left-style: dashed;
+  border-color: var(--muted);
+}
+
+/* The route strip: the same line of stops on every screen. */
+.strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.strip li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.55rem 0 0.55rem 2rem;
+}
+.strip li::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--ink);
+}
+.strip li:first-child::before {
+  top: 50%;
+}
+.strip li:last-child::before {
+  bottom: 50%;
+}
+.strip li::after {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: calc(50% - 8px);
+  width: 16px;
+  height: 16px;
+  border: 4px solid var(--ink);
+  border-radius: 50%;
+  background: var(--paper);
+}
+
+.bus-marker {
+  width: 28px;
+  height: 28px;
+  border: 4px solid #16181a;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 3px #fafaf7;
+}
+.bus-marker-stale {
+  background: #a9aeb2;
+  border-style: dashed;
+}
+
+form,
+.drive {
+  display: grid;
+  gap: 1rem;
+}
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-weight: 600;
+}
+label input,
+label select {
+  width: 100%;
+  font-weight: 400;
+}
