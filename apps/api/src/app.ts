@@ -15,6 +15,7 @@ import { linkRoutes } from './routes/links.ts';
 import { orgRoutes } from './routes/orgs.ts';
 import { demoRoutes } from './routes/demo.ts';
 import { riderRoutes } from './routes/rider.ts';
+import { TRUSTED_PROXIES } from './security/proxies.ts';
 import { SessionStore } from './security/sessions.ts';
 import { registerOriginCheck } from './security/origin.ts';
 import { keepTidy } from './services/housekeeping.ts';
@@ -29,6 +30,8 @@ const MAP_HOST = 'https://tiles.openfreemap.org';
  * worth attacking, such as logging in, has its own low limit.
  */
 const MAX_REQUESTS_PER_MINUTE = 3000;
+/** Everything else can lead to a school, so search engines are asked to leave it out. */
+const PUBLIC_PAGES = new Set(['/', '/accuracy', '/demo', '/r/demo', '/robots.txt']);
 const ROUTING_HOST = 'https://routing.openstreetmap.de';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 
@@ -36,11 +39,15 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   const app = Fastify({
     logger: { level: config.LOG_LEVEL },
     bodyLimit: 64 * 1024,
-    // Render's proxies reach us from private addresses, so only those may say who the visitor is.
-    // Trusting every proxy would let anyone fake an address and dodge the rate limit.
-    trustProxy: config.NODE_ENV === 'production' ? ['loopback', 'linklocal', 'uniquelocal'] : false,
+    trustProxy: config.NODE_ENV === 'production' ? TRUSTED_PROXIES : false,
   });
   registerErrorHandler(app);
+  app.addHook('onRequest', (request, reply, done) => {
+    const [page = ''] = request.url.split('?');
+    const isPublic = PUBLIC_PAGES.has(page) || page.startsWith('/assets/');
+    if (!isPublic) reply.header('x-robots-tag', 'noindex');
+    done();
+  });
   // Android puts a content type on every POST, even without a body. There is nothing to read then.
   app.addHook('onRequest', (request, _reply, done) => {
     if (request.headers['content-length'] === '0') delete request.headers['content-type'];
@@ -107,7 +114,8 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   }
   app.setNotFoundHandler((request, reply) => {
     // Page addresses such as /routes/123 are handled in the browser, so they all get index.html.
-    if (hasWebBuild && request.method === 'GET' && !request.url.startsWith('/api')) {
+    const isRead = request.method === 'GET' || request.method === 'HEAD';
+    if (hasWebBuild && isRead && !request.url.startsWith('/api')) {
       return reply.sendFile('index.html');
     }
     return reply
