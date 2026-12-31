@@ -1,54 +1,29 @@
-import { sunDirection, type MapName } from '@kitnidoor/map';
+import {
+  noteSpot,
+  sunDirection,
+  type MapMark,
+  type MapName,
+  type MapPath,
+  type Padding,
+} from '@kitnidoor/map';
 import { MapView, type TouchedPlace, type ViewPoint } from '@kitnidoor/map/view';
-import { useEffect, useRef, useState } from 'react';
+import type { Mode, Route, Step } from '@kitnidoor/routing';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
 import { APP_NAME } from '../config.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { MessageKey } from '../i18n/en.ts';
 import { fromHash, scaleFor, toHash } from './address.ts';
-import files from './map-version.json';
-import { formatHour, timeInIndia } from './places.ts';
-import { PlaceSearch } from './PlaceSearch.tsx';
+import { CENTER, OPENING, projection, urlOf, VIEWS } from './area.ts';
+import { DirectionsForm, DirectionsResults, type End, type Spot } from './Directions.tsx';
+import { AT_PLACE_M, DayPanel, LookSwitch, PlaceCard, type MapLook } from './panels.tsx';
+import { PlaceField } from './PlaceField.tsx';
+import { timeInIndia } from './places.ts';
+import { useRoutes } from './useRoutes.ts';
+import { formatDuration } from './wording.ts';
 import './city.css';
 
-const CENTER = { lng: 78.04, lat: 30.33 };
-/** Browsers keep map files for a year. New files get a new address. */
-const urlOf = (name: string) => `/map/${name}?v=${files.version}`;
-const VALLEY: ViewPoint = {
-  lng: 78.045,
-  lat: 30.352,
-  distanceM: 30_000,
-  bearingDeg: 14,
-  pitchDeg: 70,
-};
-const VIEWS: { key: MessageKey; view: ViewPoint }[] = [
-  { key: 'city.valley', view: VALLEY },
-  {
-    key: 'city.clockTower',
-    view: { lng: 78.0419, lat: 30.3246, distanceM: 1700, bearingDeg: 12, pitchDeg: 62 },
-  },
-  {
-    key: 'city.isbt',
-    view: { lng: 77.998, lat: 30.288, distanceM: 1900, bearingDeg: 38, pitchDeg: 60 },
-  },
-  {
-    key: 'city.mussoorie',
-    view: { lng: 78.072, lat: 30.4555, distanceM: 3000, bearingDeg: 24, pitchDeg: 72 },
-  },
-  {
-    key: 'city.rishikesh',
-    view: { lng: 78.3135, lat: 30.1235, distanceM: 3600, bearingDeg: 30, pitchDeg: 70 },
-  },
-];
-const OPENING: ViewPoint = {
-  lng: 78.043,
-  lat: 30.3265,
-  distanceM: 5200,
-  bearingDeg: 10,
-  pitchDeg: 71,
-};
-const FAR_AWAY: ViewPoint = { ...VALLEY, distanceM: 60_000, bearingDeg: -40, pitchDeg: 52 };
 /** Shapes of names are needed in both alphabets before the first name is written. */
 const FONTS = [
   ['600 14px Mukta', 'Rajpur'],
@@ -58,8 +33,6 @@ const FONTS = [
 ] as const;
 const FONT_WAIT_MS = 1500;
 
-/** Closer than this, the map needs the space of the title. */
-const TITLE_UNTIL_M = 3500;
 /** The sun this far below the horizon, as the height of its direction. */
 const DARK_BELOW = -0.06;
 const HINT_KEY = 'kitnidoor.map-hint';
@@ -67,37 +40,64 @@ const HINT_KEY = 'kitnidoor.map-hint';
 const DAY_MS = 48_000;
 /** More resets of the graphics card than this in a row, and starting again does not help. */
 const MOST_RESETS = 3;
+const TILTED_DEG = 62;
+/** So many points of a route are enough to draw its hills. */
+const PROFILE_POINTS = 90;
+const PATH_COLOURS = {
+  light: { chosen: '#00746f', other: '#7f9ea3' },
+  dark: { chosen: '#45e0d0', other: '#5b8088' },
+} as const;
 
 type Progress = 'loading' | 'ready' | 'failed';
+interface Trip {
+  from: Spot | null;
+  to: Spot | null;
+}
 
 export function CityPage() {
   const { t, language, setLanguage } = useI18n();
+  const page = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const needle = useRef<HTMLSpanElement>(null);
+  const scaleBar = useRef<HTMLSpanElement>(null);
   const map = useRef<MapView | null>(null);
+  const [opened] = useState(() => fromHash(window.location.hash));
   const [progress, setProgress] = useState<Progress>('loading');
   const [attempt, setAttempt] = useState(0);
   const [names, setNames] = useState<MapName[]>([]);
   const [place, setPlace] = useState<TouchedPlace | null>(null);
-  const [isFlat, setIsFlat] = useState(false);
-  const [isNear, setIsNear] = useState(false);
+  const [isFlat, setIsFlat] = useState(true);
+  const [isTurned, setIsTurned] = useState(false);
   const [isSatellite, setIsSatellite] = useState(false);
   const [isLively, setIsLively] = useState(true);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [hasDay, setHasDay] = useState(false);
   const [hasHint, setHasHint] = useState(() => !wasHintSeen());
   const [notice, setNotice] = useState<MessageKey | null>(null);
-  const scaleBar = useRef<HTMLSpanElement>(null);
+  const [isPlanning, setIsPlanning] = useState(opened.from !== null || opened.to !== null);
+  const [trip, setTrip] = useState<Trip>({ from: null, to: null });
+  const [by, setBy] = useState<Mode>(opened.by ?? 'car');
+  const [chosen, setChosen] = useState(0);
+  const [isTall, setIsTall] = useState(false);
   /** The view to come back to after the graphics card was reset. */
-  const resume = useRef<ViewPoint | null>(null);
+  const resume = useRef<ViewPoint | null>(opened.view);
   const resets = useRef(0);
   /** Null follows the clock. */
   const [chosenHour, setChosenHour] = useState<number | null>(null);
   const [clock, setClock] = useState(() => timeInIndia(new Date()));
   const hour = chosenHour ?? clock.hour;
   const { dayOfYear } = clock;
+  // The interface follows the sun as the map does.
+  const isDark = sunDirection(dayOfYear, hour, CENTER.lng, CENTER.lat)[2] < DARK_BELOW;
+  const isReady = progress === 'ready';
+
+  const inMetres = (spot: Spot | null) => spot && projection.toMetres(spot.lng, spot.lat);
+  const [start, goal] = useMemo(() => [inMetres(trip.from), inMetres(trip.to)], [trip]);
+  const ways = useRoutes(isPlanning ? start : null, isPlanning ? goal : null, by);
+  const routes = Array.isArray(ways.data) ? ways.data : null;
 
   useEffect(() => {
-    const timer = setInterval(() => setClock(timeInIndia(new Date())), 60_000);
+    const timer = setInterval(() => setClock(timeInIndia(new Date())), 30_000);
     return () => clearInterval(timer);
   }, []);
   useEffect(() => {
@@ -106,7 +106,6 @@ export function CityPage() {
       document.title = APP_NAME;
     };
   }, [t]);
-
   useEffect(() => {
     if (!isPlaying) return;
     const timer = setInterval(
@@ -121,19 +120,54 @@ export function CityPage() {
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const start = useRef({ time: { dayOfYear, hour }, language });
+  const first = useRef({ time: { dayOfYear, hour }, language });
   useEffect(() => {
-    start.current = { time: { dayOfYear, hour }, language };
+    first.current = { time: { dayOfYear, hour }, language };
     map.current?.setTime({ dayOfYear, hour });
     map.current?.setLanguage(language);
   }, [dayOfYear, hour, language]);
-
   const wishes = useRef({ isSatellite, isLively });
   useEffect(() => {
     wishes.current = { isSatellite, isLively };
     map.current?.setSatellite(isSatellite);
     map.current?.setLively(isLively);
   }, [isSatellite, isLively]);
+
+  /** Saves the view and the chosen way in the page address. */
+  const saved = useRef({ isPlanning, trip, by });
+  const save = useCallback(() => {
+    const view = map.current?.viewPoint;
+    if (!view) return;
+    const { isPlanning, trip, by } = saved.current;
+    const hash = toHash({
+      view,
+      from: isPlanning ? trip.from : null,
+      to: isPlanning ? trip.to : null,
+      by: isPlanning ? by : null,
+    });
+    // The router keeps its own state in the same history entry.
+    window.history.replaceState(window.history.state, '', hash);
+  }, []);
+  useEffect(() => {
+    saved.current = { isPlanning, trip, by };
+    save();
+  }, [isPlanning, trip, by, save]);
+
+  /** What a touch on the map does depends on what is open. */
+  const touched = useRef<(place: TouchedPlace | null) => void>(() => undefined);
+  const chosePath = useRef<(id: string) => void>(() => undefined);
+  useEffect(() => {
+    touched.current = (found) => {
+      if (!isPlanning) {
+        setPlace(found);
+        map.current?.setPin(found);
+        return;
+      }
+      const end = trip.from === null ? 'from' : trip.to === null ? 'to' : null;
+      if (found && end) setTrip({ ...trip, [end]: spotOf(found) });
+    };
+    chosePath.current = (id) => setChosen(Number(id));
+  }, [isPlanning, trip]);
 
   useEffect(() => {
     const box = area.current;
@@ -148,17 +182,15 @@ export function CityPage() {
       .catch(() => undefined)
       .then(() => {
         if (isGone || !box) return;
-        const isPhone = matchMedia('(pointer: coarse)').matches;
-        const known = resume.current ?? fromHash(window.location.hash);
+        const known = resume.current;
         try {
           map.current = new MapView(box, {
             center: CENTER,
             urlOf,
-            from: known ?? FAR_AWAY,
-            // Small screens show houses less far away, so they start closer.
-            to: known ?? { ...OPENING, distanceM: isPhone ? 2900 : OPENING.distanceM },
-            isOrbiting: !known,
-            ...start.current,
+            from: known ?? { ...OPENING, distanceM: OPENING.distanceM * 2.4 },
+            to: known ?? OPENING,
+            isOrbiting: false,
+            ...first.current,
             isCalm: calm.matches,
             onReady: (found) => {
               setNames(found);
@@ -178,26 +210,27 @@ export function CityPage() {
               resume.current = map.current?.viewPoint ?? resume.current;
               resets.current++;
               if (resets.current > MOST_RESETS) setProgress('failed');
-              else setAttempt((count) => count + 1);
+              else {
+                setProgress('loading');
+                setAttempt((count) => count + 1);
+              }
             },
             onTakeOver: () => {
               setHasHint(false);
               rememberHint();
             },
-            onCamera: ({ bearingDeg, pitchDeg, distanceM }, metresPerPx) => {
+            onCamera: ({ bearingDeg, pitchDeg }, metresPerPx) => {
               needle.current?.style.setProperty('rotate', `${-bearingDeg}deg`);
               setIsFlat(pitchDeg < 8);
-              setIsNear(distanceM < TITLE_UNTIL_M);
+              setIsTurned(Math.abs(((bearingDeg + 180) % 360) - 180) > 1);
               showScale(scaleBar.current, metresPerPx);
               saveTimer ??= setTimeout(() => {
                 saveTimer = undefined;
-                saveView(map.current?.viewPoint);
+                save();
               }, 800);
             },
-            onTouch: (touched) => {
-              setPlace(touched);
-              map.current?.setPin(touched);
-            },
+            onTouch: (found) => touched.current(found),
+            onPath: (id) => chosePath.current(id),
           });
         } catch (error) {
           console.error(error);
@@ -212,56 +245,135 @@ export function CityPage() {
       map.current?.destroy();
       map.current = null;
     };
-  }, [attempt]);
+  }, [attempt, save]);
+
+  // A shared address has places without names. The map knows what is there.
+  useEffect(() => {
+    if (!isReady || (!opened.from && !opened.to)) return;
+    const named = (at: { lng: number; lat: number } | null) => {
+      const found = at && map.current?.describe(at.lng, at.lat);
+      return found ? spotOf(found) : null;
+    };
+    setTrip((now) => ({ from: now.from ?? named(opened.from), to: now.to ?? named(opened.to) }));
+  }, [isReady, opened]);
 
   // Names on the map keep clear of the panels, which change their size with their content.
-  const page = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (progress !== 'ready' || !page.current) return;
-    const panels = [...page.current.querySelectorAll('[data-panel]')];
-    const measure = () =>
-      map.current?.setCovered(
-        panels
-          .filter((panel) => !(isNear && panel.classList.contains('city-heading')))
-          .map((panel) => panel.getBoundingClientRect()),
-      );
+    if (!isReady || !page.current) return;
+    const root = page.current;
+    const measure = () => {
+      const panels = [...root.querySelectorAll('[data-panel]')];
+      map.current?.setCovered(panels.map((panel) => panel.getBoundingClientRect()));
+      const sheet = root.querySelector('.city-sheet')?.getBoundingClientRect().height ?? 0;
+      root.style.setProperty('--sheet', `${Math.round(sheet)}px`);
+    };
     const observer = new ResizeObserver(measure);
-    for (const panel of [page.current, ...panels]) observer.observe(panel);
+    observer.observe(root);
+    for (const panel of root.querySelectorAll('[data-panel]')) observer.observe(panel);
     return () => observer.disconnect();
-  }, [progress, isNear]);
+  }, [isReady, attempt, isPlanning, place, hasDay]);
 
-  const pick = (name: MapName) => {
+  /** The part of the page that panels cover, for fitting a route into the rest. */
+  const paddingNow = (): Padding => {
+    const side = page.current?.querySelector('.city-side')?.getBoundingClientRect();
+    const sheet = page.current?.querySelector('.city-sheet')?.getBoundingClientRect();
+    if (isPhone()) {
+      return { left: 30, right: 74, top: 210, bottom: Math.max(110, (sheet?.height ?? 0) + 70) };
+    }
+    return { left: (side?.right ?? 0) + 50, right: 110, top: 70, bottom: 80 };
+  };
+
+  // Draws the choices, and flies to where all of them can be seen when they are new.
+  const colours = PATH_COLOURS[isDark ? 'dark' : 'light'];
+  useEffect(() => {
+    if (!isReady) return;
+    const paths = (routes ?? []).map((route, index): MapPath => ({
+      id: String(index),
+      line: route.line,
+      colour: index === chosen ? colours.chosen : colours.other,
+      style: by === 'foot' && index === chosen ? 'dots' : 'solid',
+      isQuiet: index !== chosen,
+      note: {
+        text: formatDuration(route.seconds, t),
+        at: noteSpot(
+          route.line,
+          (routes ?? []).filter((other) => other !== route).map(({ line }) => line),
+        ),
+      },
+    }));
+    const marks: MapMark[] = [];
+    if (isPlanning && start)
+      marks.push({ at: start, kind: 'start', colour: colours.chosen, label: '' });
+    if (isPlanning && goal) marks.push({ at: goal, kind: 'end', colour: '#e4572e', label: '' });
+    map.current?.setPaths(paths, marks);
+  }, [isReady, attempt, routes, chosen, colours, by, t, isPlanning, start, goal]);
+  useEffect(() => {
+    if (!isReady) return;
+    setChosen(0);
+    if (!routes || routes.length === 0) return;
+    // The panel has its new size after the next frame.
+    const frame = requestAnimationFrame(() =>
+      map.current?.fit(
+        routes.flatMap(({ line }) => line),
+        paddingNow(),
+      ),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [isReady, routes]);
+
+  const show = (name: MapName) => {
     const view = map.current;
     if (!view) return;
     const at = view.whereIs(name);
     const isLarge = name.kind === 'city' || name.kind === 'suburb' || name.kind === 'peak';
     view.setPin(at);
-    view.flyTo({ ...at, distanceM: isLarge ? 4200 : 900, pitchDeg: 62 });
+    view.flyTo({ ...at, distanceM: isLarge ? 4800 : 1300 });
     setHasHint(false);
     const described = view.describe(at.lng, at.lat);
     setPlace(described && { ...described, near: { name, distanceM: 0 } });
   };
-  const close = () => {
+  const closePlace = () => {
     setPlace(null);
     map.current?.setPin(null);
   };
-  const locate = () => {
+  /** Opens the directions, with a place as start or goal. */
+  const plan = (end?: End) => {
+    if (end && place) setTrip({ from: null, to: null, [end]: spotOf(place) });
+    closePlace();
+    setIsPlanning(true);
+    setHasHint(false);
+  };
+  const setEnd = (end: End, spot: Spot | null) => setTrip((now) => ({ ...now, [end]: spot }));
+
+  const locate = (onFound: (at: { lng: number; lat: number }) => void) => {
     if (!('geolocation' in navigator)) return setNotice('city.noLocation');
     navigator.geolocation.getCurrentPosition(
       ({ coords }) => {
         const at = { lng: coords.longitude, lat: coords.latitude };
         // The position stays in this page. It is not sent or stored.
         const isOnMap = map.current?.setSelf({ ...at, accuracyM: coords.accuracy });
-        if (!isOnMap) return setNotice('city.outside');
-        map.current?.flyTo({ ...at, distanceM: 1200, pitchDeg: 55 });
+        if (isOnMap) onFound(at);
+        else setNotice('city.outside');
       },
       () => setNotice('city.noLocation'),
       { enableHighAccuracy: true, timeout: 12_000, maximumAge: 30_000 },
     );
   };
-  const isReady = progress === 'ready';
-  // The interface follows the sun as the map does.
-  const isDark = sunDirection(dayOfYear, hour, CENTER.lng, CENTER.lat)[2] < DARK_BELOW;
+
+  const look: MapLook = isSatellite ? 'satellite' : isFlat ? 'map' : 'tilted';
+  const setLook = (wanted: MapLook) => {
+    setIsSatellite(wanted === 'satellite');
+    if (wanted === 'map') map.current?.flyTo({ pitchDeg: 0, bearingDeg: 0 });
+    if (wanted === 'tilted') map.current?.flyTo({ pitchDeg: TILTED_DEG });
+  };
+  const heightsOf = useCallback((route: Route) => {
+    const every = Math.max(1, Math.floor(route.line.length / PROFILE_POINTS));
+    return map.current?.heightsAlong(route.line.filter((_, index) => index % every === 0)) ?? [];
+  }, []);
+  const goToStep = ({ at }: Step) => {
+    const [lng, lat] = projection.toLngLat(...at);
+    map.current?.flyTo({ lng, lat, distanceM: 700 });
+  };
 
   return (
     <main
@@ -269,7 +381,10 @@ export function CityPage() {
       className="city"
       data-tone={isDark ? 'dark' : 'light'}
       data-progress={progress}
+      data-planning={isPlanning}
+      data-tall={isTall}
     >
+      <h1 className="visually-hidden">{t('city.title')}</h1>
       {/* The map is one control with its own keys, which its label explains. */}
       <div
         ref={area}
@@ -280,27 +395,113 @@ export function CityPage() {
         tabIndex={0}
       />
 
-      <header className="city-top" data-panel>
-        <Link to="/" className="city-brand" aria-label={t('city.home')}>
-          <img src="/icon.svg" alt="" width="34" height="34" />
-          <span>{APP_NAME}</span>
-        </Link>
-        {isReady && <PlaceSearch names={names} onPick={pick} />}
-        <button
-          type="button"
-          className="city-language"
-          lang={language === 'en' ? 'hi' : 'en'}
-          aria-label={t('nav.language')}
-          onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
-        >
-          {language === 'en' ? 'हिन्दी' : 'English'}
-        </button>
-      </header>
-
-      <div className="city-heading" data-panel data-hidden={isNear}>
-        <h1>{t('city.title')}</h1>
-        <p>{t('city.lead')}</p>
+      <div className="city-side">
+        <header className="city-top" data-panel>
+          {isPlanning ? (
+            <DirectionsForm
+              names={names}
+              from={trip.from}
+              to={trip.to}
+              by={by}
+              isAsked={opened.from === null && opened.to === null}
+              onPick={(end, name) => {
+                const at = map.current?.whereIs(name);
+                if (at) setEnd(end, { ...at, name: name.name, nameHi: name.nameHi });
+              }}
+              onClear={(end) => setEnd(end, null)}
+              onSelf={(end) =>
+                locate((at) => setEnd(end, { ...at, name: '', nameHi: '', isSelf: true }))
+              }
+              onSwap={() => setTrip({ from: trip.to, to: trip.from })}
+              onMode={setBy}
+              onClose={() => {
+                setIsPlanning(false);
+                setIsTall(false);
+              }}
+            />
+          ) : (
+            <div className="city-bar">
+              <Link to="/" className="city-brand" aria-label={t('city.home')}>
+                <img src="/icon.svg" alt="" width="34" height="34" />
+              </Link>
+              <PlaceField
+                label={t('city.search')}
+                placeholder={t('city.search')}
+                names={names}
+                value={place?.near && place.near.distanceM === 0 ? place.near.name.name : ''}
+                onPick={show}
+                onClear={closePlace}
+              />
+              <button
+                type="button"
+                className="city-go"
+                aria-label={t('way.title')}
+                disabled={!isReady}
+                onClick={() => plan()}
+              >
+                <Icon name="directions" />
+              </button>
+            </div>
+          )}
+        </header>
+        {isReady && (isPlanning || place) && (
+          <div className="city-sheet" data-panel>
+            {isPlanning ? (
+              <>
+                <button
+                  type="button"
+                  className="city-handle"
+                  aria-label={t(isTall ? 'city.shorter' : 'city.taller')}
+                  aria-expanded={isTall}
+                  onClick={() => setIsTall(!isTall)}
+                />
+                <DirectionsResults
+                  names={names}
+                  isComplete={start !== null && goal !== null}
+                  isLoading={ways.isPending}
+                  hasFailed={ways.isError}
+                  result={ways.data}
+                  chosen={chosen}
+                  hour={clock.hour}
+                  heightsOf={heightsOf}
+                  onChoose={setChosen}
+                  onStep={goToStep}
+                  onRetry={() => void ways.refetch()}
+                />
+              </>
+            ) : (
+              place && (
+                <PlaceCard
+                  place={place}
+                  onTo={() => plan('to')}
+                  onFrom={() => plan('from')}
+                  onClose={closePlace}
+                />
+              )
+            )}
+          </div>
+        )}
       </div>
+
+      {isReady && !isPlanning && !place && (
+        <nav className="city-views" data-panel aria-label={t('city.places')}>
+          {VIEWS.map(({ key, view }) => (
+            <button key={key} type="button" onClick={() => map.current?.flyTo(view)}>
+              {t(key)}
+            </button>
+          ))}
+        </nav>
+      )}
+      <button
+        type="button"
+        className="city-language"
+        data-panel
+        lang={language === 'en' ? 'hi' : 'en'}
+        aria-label={t('nav.language')}
+        onClick={() => setLanguage(language === 'en' ? 'hi' : 'en')}
+      >
+        {language === 'en' ? 'हि' : 'EN'}
+      </button>
 
       {progress === 'loading' && (
         <div className="city-wait" role="status">
@@ -314,7 +515,7 @@ export function CityPage() {
           <p>{t('city.failedHint')}</p>
           <button
             type="button"
-            className="city-retry"
+            className="city-main"
             onClick={() => {
               resets.current = 0;
               setProgress('loading');
@@ -329,7 +530,29 @@ export function CityPage() {
       {isReady && (
         <>
           <div className="city-tools" data-panel>
-            <button type="button" aria-label={t('city.locate')} onClick={locate}>
+            {isTurned && (
+              <button
+                type="button"
+                aria-label={t('city.north')}
+                onClick={() => map.current?.flyTo({ bearingDeg: 0 })}
+              >
+                <span ref={needle} className="city-needle" aria-hidden="true" />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={t('city.day')}
+              aria-expanded={hasDay}
+              aria-controls="city-day"
+              onClick={() => setHasDay(!hasDay)}
+            >
+              <Icon name="sun" />
+            </button>
+            <button
+              type="button"
+              aria-label={t('city.locate')}
+              onClick={() => locate((at) => map.current?.flyTo({ ...at, distanceM: 1200 }))}
+            >
               <Icon name="locate" />
             </button>
             <button
@@ -346,120 +569,46 @@ export function CityPage() {
             >
               <Icon name="minus" />
             </button>
-            <button
-              type="button"
-              aria-label={t(isFlat ? 'city.tilted' : 'city.flat')}
-              onClick={() => map.current?.flyTo({ pitchDeg: isFlat ? 66 : 0 })}
-            >
-              <span className="city-tilt" aria-hidden="true">
-                {isFlat ? '3D' : '2D'}
-              </span>
-            </button>
-            <button
-              type="button"
-              aria-label={t('city.turnLeft')}
-              onClick={() => map.current?.turnBy(45, 0)}
-            >
-              <Icon name="turnLeft" />
-            </button>
-            <button
-              type="button"
-              aria-label={t('city.north')}
-              onClick={() => map.current?.flyTo({ bearingDeg: 0 })}
-            >
-              <span ref={needle} className="city-needle" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label={t('city.turnRight')}
-              onClick={() => map.current?.turnBy(-45, 0)}
-            >
-              <Icon name="turnRight" />
-            </button>
           </div>
-
-          <div className="city-layers" data-panel role="group" aria-label={t('city.layers')}>
-            <button type="button" aria-pressed={!isSatellite} onClick={() => setIsSatellite(false)}>
-              {t('city.drawn')}
-            </button>
-            <button type="button" aria-pressed={isSatellite} onClick={() => setIsSatellite(true)}>
-              {t('city.satellite')}
-            </button>
-            <button
-              type="button"
-              className="city-lively"
-              aria-pressed={isLively}
-              onClick={() => setIsLively(!isLively)}
-            >
-              {t('city.lively')}
-            </button>
-          </div>
-
-          <section className="city-dock" data-panel>
-            {hasHint && !place && (
-              <p className="city-hint">
-                <span className="city-hint-mouse">{t('city.hintMouse')}</span>
-                <span className="city-hint-touch">{t('city.hintTouch')}</span>
-              </p>
-            )}
-            {notice && (
-              <p className="city-hint" role="status">
-                {t(notice)}
-              </p>
-            )}
-            {place && <PlaceCard place={place} onClose={close} />}
-            <nav className="city-views" aria-label={t('city.places')}>
-              {VIEWS.map(({ key, view }) => (
-                <button key={key} type="button" onClick={() => map.current?.flyTo(view)}>
-                  {t(key)}
-                </button>
-              ))}
-            </nav>
-            <div className="city-time">
-              <button
-                type="button"
-                className="city-play"
-                aria-label={t(isPlaying ? 'city.pause' : 'city.play')}
-                onClick={() => {
+          {hasDay && (
+            <div className="city-day-place" data-panel>
+              <DayPanel
+                hour={hour}
+                isNow={chosenHour === null}
+                isPlaying={isPlaying}
+                isLively={isLively}
+                onHour={(wanted) => {
+                  setIsPlaying(false);
+                  setChosenHour(wanted);
+                }}
+                onPlay={() => {
                   if (chosenHour === null) setChosenHour(clock.hour);
                   setIsPlaying(!isPlaying);
                 }}
-              >
-                <Icon name={isPlaying ? 'pause' : 'play'} />
-              </button>
-              <label htmlFor="city-hour">{t('city.time')}</label>
-              <output htmlFor="city-hour">{formatHour(hour, language)}</output>
-              <input
-                id="city-hour"
-                type="range"
-                min="0"
-                max="24"
-                step="0.25"
-                value={hour}
-                aria-valuetext={formatHour(hour, language)}
-                onChange={(event) => {
-                  setIsPlaying(false);
-                  setChosenHour(Number(event.target.value));
-                }}
+                onLively={() => setIsLively(!isLively)}
               />
-              <button
-                type="button"
-                disabled={chosenHour === null}
-                onClick={() => {
-                  setIsPlaying(false);
-                  setChosenHour(null);
-                }}
-              >
-                {t('city.now')}
-              </button>
             </div>
-          </section>
+          )}
+          <div className="city-layers" data-panel>
+            <LookSwitch look={look} onLook={setLook} />
+          </div>
+          {(notice ?? (hasHint && !place && !isPlanning)) && (
+            <p className="city-hint" role="status">
+              {notice ? (
+                t(notice)
+              ) : (
+                <>
+                  <span className="city-hint-mouse">{t('city.hintMouse')}</span>
+                  <span className="city-hint-touch">{t('city.hintTouch')}</span>
+                </>
+              )}
+            </p>
+          )}
         </>
       )}
 
       <footer className="city-credit">
         <a href="https://www.openstreetmap.org/copyright">{t('city.osm')}</a>
-        <span ref={scaleBar} className="city-scale" aria-hidden="true" />
         <details>
           <summary>{t('city.about')}</summary>
           <div>
@@ -477,33 +626,21 @@ export function CityPage() {
             </p>
           </div>
         </details>
+        <span ref={scaleBar} className="city-scale" aria-hidden="true" />
       </footer>
     </main>
   );
 }
 
-function PlaceCard({ place, onClose }: { place: TouchedPlace; onClose: () => void }) {
-  const { t, language } = useI18n();
-  const { near, heightM, lat, lng } = place;
-  const name = language === 'hi' && near?.name.nameHi ? near.name.nameHi : near?.name.name;
-  const isAtIt = near !== null && near.distanceM < 40;
-  return (
-    <article className="city-place" aria-live="polite">
-      <div>
-        <h2>{isAtIt ? name : `${lat.toFixed(4)}° N, ${lng.toFixed(4)}° E`}</h2>
-        <p>
-          {near && isAtIt && t(`kind.${near.name.kind}`)}
-          {near &&
-            !isAtIt &&
-            t('city.nearby', { m: Math.round(near.distanceM / 10) * 10, name: name ?? '' })}
-        </p>
-        <p className="city-height">{t('city.height', { m: Math.round(heightM) })}</p>
-      </div>
-      <button type="button" aria-label={t('city.close')} onClick={onClose}>
-        <Icon name="close" />
-      </button>
-    </article>
-  );
+const isPhone = () => matchMedia('(max-width: 720px)').matches;
+
+/** A touched place as a start or goal: its name, or what it is close to. */
+function spotOf({ lng, lat, near }: TouchedPlace): Spot {
+  const at = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+  if (!near || near.distanceM > 1500) return { lng, lat, name: at, nameHi: at };
+  const { name, nameHi } = near.name;
+  if (near.distanceM < AT_PLACE_M) return { lng, lat, name, nameHi };
+  return { lng, lat, name: `Near ${name}`, nameHi: `${nameHi || name} के पास` };
 }
 
 function wasHintSeen(): boolean {
@@ -520,10 +657,6 @@ function rememberHint(): void {
   } catch {
     // See above.
   }
-}
-/** Keeps the state of the router, which lives in the same history entry. */
-function saveView(view: ViewPoint | null | undefined): void {
-  if (view) window.history.replaceState(window.history.state, '', toHash(view));
 }
 function showScale(bar: HTMLElement | null, metresPerPx: number): void {
   if (!bar) return;

@@ -1,21 +1,60 @@
 import type { ViewPoint } from '@kitnidoor/map/view';
+import { MODES, type Mode } from '@kitnidoor/routing';
+
+export interface Place {
+  lng: number;
+  lat: number;
+}
+/** What the page shows. It is the end of the page address, so it can be reloaded and shared. */
+export interface Address {
+  view: ViewPoint | null;
+  from: Place | null;
+  to: Place | null;
+  by: Mode | null;
+}
+
+const NOTHING: Address = { view: null, from: null, to: null, by: null };
+const isInside = ({ lat, lng }: Place) =>
+  Math.abs(lat - 30.33) < 0.3 && Math.abs(lng - 78.04) < 0.35;
 
 /**
- * The view as the end of the page address, such as `#30.3246,78.0419,1700m,12,62`. A reload, the back
- * button or a shared link then shows the same view again. It never leaves the browser by itself.
+ * The view as the end of the page address, such as `#30.3246,78.0419,1700m,12,62`, and after it
+ * the chosen way. Browsers never send this part to a server.
  */
-export const toHash = ({ lat, lng, distanceM, bearingDeg, pitchDeg }: ViewPoint): string =>
-  `#${lat.toFixed(5)},${lng.toFixed(5)},${Math.round(distanceM)}m,${Math.round(bearingDeg)},${Math.round(pitchDeg)}`;
+export function toHash({ view, from, to, by }: Address): string {
+  const place = ({ lat, lng }: Place) => `${lat.toFixed(5)},${lng.toFixed(5)}`;
+  const parts = [
+    view &&
+      `${place(view)},${Math.round(view.distanceM)}m,${Math.round(view.bearingDeg)},${Math.round(view.pitchDeg)}`,
+    from && `from=${place(from)}`,
+    to && `to=${place(to)}`,
+    by && `by=${by}`,
+  ];
+  return `#${parts.filter(Boolean).join('&')}`;
+}
 
-export function fromHash(hash: string): ViewPoint | null {
-  const found = /^#(-?[\d.]+),(-?[\d.]+),(\d+)m,(-?\d+),(\d+)$/.exec(hash);
-  const numbers = found?.slice(1).map(Number) ?? [];
-  const [lat, lng, distanceM, bearingDeg, pitchDeg] = numbers;
-  if (lat === undefined || lng === undefined || distanceM === undefined) return null;
-  if (bearingDeg === undefined || pitchDeg === undefined || numbers.some(Number.isNaN)) return null;
+export function fromHash(hash: string): Address {
+  const [first = '', ...rest] = hash.replace(/^#/, '').split('&');
+  const view = viewFrom(first);
+  const more = new URLSearchParams((view ? rest : [first, ...rest]).join('&'));
+  const place = (key: string): Place | null => {
+    const found = /^(-?\d+\.?\d*),(-?\d+\.?\d*)$/.exec(more.get(key) ?? '');
+    if (!found) return null;
+    const at = { lat: Number(found[1]), lng: Number(found[2]) };
+    return isInside(at) ? at : null;
+  };
+  const by = MODES.find((mode) => mode === more.get('by')) ?? null;
+  return { ...NOTHING, view, from: place('from'), to: place('to'), by };
+}
+
+function viewFrom(text: string): ViewPoint | null {
+  const found = /^(-?\d+\.?\d*),(-?\d+\.?\d*),(\d+)m,(-?\d+),(\d+)$/.exec(text);
+  if (!found) return null;
+  const [lat = 0, lng = 0, distanceM = 0, bearingDeg = 0, pitchDeg = 0] = found
+    .slice(1)
+    .map(Number);
   // An address from another part of the world would only show the edge of this map.
-  if (Math.abs(lat - 30.33) > 0.3 || Math.abs(lng - 78.04) > 0.35) return null;
-  return { lat, lng, distanceM, bearingDeg, pitchDeg };
+  return isInside({ lat, lng }) ? { lat, lng, distanceM, bearingDeg, pitchDeg } : null;
 }
 
 /** A round length for the scale bar, at most `mostPx` wide. */

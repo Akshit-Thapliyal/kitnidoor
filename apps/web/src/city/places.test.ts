@@ -22,6 +22,10 @@ describe('finding a place', () => {
   it('puts the closest name first and lists a road once', () => {
     expect(found('rajpur')).toEqual(['Rajpur', 'Rajpur Road', 'Old Rajpur Road']);
   });
+  it('puts places before roads, also while the name is still being typed', () => {
+    const names = [place('road', 'Rajpur Road'), place('village', 'Rajpur')];
+    expect(findPlaces(names, 'rajp').map(({ name }) => name)).toEqual(['Rajpur', 'Rajpur Road']);
+  });
   it('ignores capitals, dots and spaces, and reads Hindi', () => {
     expect(found('  DR mehta')).toEqual(['Dr. Mehta Hospital']);
     expect(found('राज')).toEqual(['Rajpur']);

@@ -4,6 +4,9 @@ import { expect, test, type Page } from '@playwright/test';
 const map = (page: Page) => page.getByRole('application');
 const place = (page: Page) => page.getByRole('article');
 
+/** From the Clock Tower to the Forest Research Institute, by car. */
+const WAY = '#30.32460,78.04190,9000m,0,0&from=30.32460,78.04190&to=30.34370,77.99950&by=car';
+
 /** The map says so when everything for the present view was loaded and drawn. */
 const isComplete = (page: Page) =>
   expect(page.locator('[data-complete]')).toBeVisible({ timeout: 45_000 });
@@ -50,6 +53,7 @@ test('draws the valley without asking any other site, by day and at night', asyn
     if (protocol.startsWith('http') && hostname !== 'localhost') others.push(request.url());
   });
   const problems = await open(page);
+  await page.getByRole('button', { name: 'Sun and motion' }).click();
   const time = page.getByRole('slider', { name: 'Time of day' });
   await time.fill('11');
   await page.waitForTimeout(700);
@@ -104,15 +108,61 @@ test('says so when the map cannot load, and tries again', async ({ page }) => {
 });
 
 test('has no accessibility faults, and speaks Hindi', async ({ page }) => {
-  await open(page);
+  await open(page, WAY);
+  await expect(page.getByRole('button', { name: /Fastest/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Sun and motion' }).click();
   for (const hour of ['12', '23']) {
     await page.getByRole('slider').fill(hour);
     await page.waitForTimeout(700);
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
   }
+  await page.getByRole('button', { name: 'Close directions' }).click();
   await page.getByRole('button', { name: 'हिन्दी में देखें' }).click();
   await expect(page.getByRole('heading', { name: 'देहरादून' })).toBeVisible();
+});
+
+test('finds ways between two places with the keyboard, and shares them', async ({ page }) => {
+  const problems = await open(page);
+  await page.getByRole('button', { name: 'Directions' }).focus();
+  await page.keyboard.press('Enter');
+  await page.getByRole('combobox', { name: 'From' }).fill('clock tow');
+  await page.keyboard.press('Enter');
+  // The other end is asked for next, without a click.
+  await expect(page.getByRole('combobox', { name: 'To' })).toBeFocused();
+  await page.keyboard.type('forest research inst');
+  await page.keyboard.press('Enter');
+
+  const choices = page.getByRole('list', { name: 'Choices' }).getByRole('button');
+  await expect(choices.first()).toContainText(/\d+ min.*Fastest/);
+  await expect(choices.first()).toHaveAttribute('aria-pressed', 'true');
+  expect(await choices.count()).toBeGreaterThan(1);
+  await choices.nth(1).click();
+  await expect(choices.nth(1)).toHaveAttribute('aria-pressed', 'true');
+
+  await page.getByRole('radio', { name: 'Walk' }).check({ force: true });
+  await expect(choices.first()).toContainText(/1 h \d+ min/);
+  await page.getByRole('button', { name: /\d+ steps/ }).click();
+  await expect(page.getByText('You are there')).toBeVisible();
+
+  // The address brings somebody else to the same way.
+  await expect(page).toHaveURL(/from=.*to=.*by=foot/);
+  await page.reload();
+  await expect(choices.first()).toContainText(/1 h \d+ min/, { timeout: 30_000 });
+  await expect(page.getByRole('combobox', { name: 'To' })).toHaveValue(/Forest Research/);
+  expect(problems).toEqual([]);
+});
+
+test('says so when the roads cannot load or none is near, and tries again', async ({ page }) => {
+  await page.route('**/map/roads.kdr*', (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(`/dehradun${WAY}`);
+  await expect(page.getByRole('alert')).toContainText('The roads could not be loaded.', {
+    timeout: 30_000,
+  });
+  await page.unroute('**/map/roads.kdr*');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByRole('button', { name: /Fastest/ })).toBeVisible();
 });
 
 /** Everything below was reported by a user of the first version. */

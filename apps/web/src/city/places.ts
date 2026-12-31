@@ -10,8 +10,8 @@ const plain = (text: string) =>
     .trim();
 /** Between equal matches, the place that more people look for comes first. */
 const ORDER: NameKind[] = [
-  ...(['city', 'suburb', 'station', 'busStation', 'road', 'sight', 'college', 'hospital'] as const),
-  ...(['village', 'peak', 'river', 'park', 'temple', 'school', 'hotel', 'food'] as const),
+  ...(['city', 'suburb', 'station', 'busStation', 'village', 'road', 'sight', 'college'] as const),
+  ...(['hospital', 'peak', 'river', 'park', 'temple', 'school', 'hotel', 'food'] as const),
   ...(['shop', 'office', 'fuel', 'bank', 'busStop'] as const),
 ];
 
