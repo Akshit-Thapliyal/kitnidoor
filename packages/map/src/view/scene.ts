@@ -319,7 +319,7 @@ export class Scene {
         shape,
         count: numbers.length / NUMBERS_PER_PATH_PIECE,
         lengthM,
-        startedAt: before.get(path.line) ?? now,
+        startedAt: path.isLive ? now - 60_000 : (before.get(path.line) ?? now),
       };
     });
   }

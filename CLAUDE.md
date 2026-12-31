@@ -2,7 +2,7 @@
 
 Live bus arrival times for Dehradun. The centrepiece: KitniDoor finds the city's bus network by itself, from raw GPS of phones on buses, and then predicts arrivals. Map, routing, matching and discovery are our own code. No API keys, no map or routing services. Read `SPEC.md` (section 0 first) and `PLAN.md`.
 
-**Current stage: 10 (directions) built on branch `map-engine`, not merged.** Next: 11 (map matching). The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
+**Current stage: 11 (map matching) built on branch `map-engine`, not merged.** Next: 12 (network discovery). The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
 
 ## Your role
 

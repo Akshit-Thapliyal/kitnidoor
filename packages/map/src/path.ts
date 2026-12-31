@@ -10,6 +10,8 @@ export interface MapPath {
   style: 'solid' | 'dots';
   /** The other choices: thinner, below the chosen one. */
   isQuiet: boolean;
+  /** Grows while the reader watches, so it is not drawn from its start each time. */
+  isLive?: boolean;
   /** Written on the path, such as "18 min", and where. */
   note?: { text: string; at: Point };
 }

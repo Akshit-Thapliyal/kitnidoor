@@ -27,8 +27,8 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 |---|---|---|
 | 9. Map engine | Dehradun in 3D on our own map, at `/dehradun` | Built twice, on branch `map-engine`. The owner found the first one static, small and hard to move |
 | 10. Directions | From, to, route choices and times by car, scooter or on foot. Opens in flat 2D, with one Map / 3D / Satellite switch | Built on branch `map-engine` |
-| 11. Map matching | A messy GPS trace snaps to the roads it drove, and gives real road speeds | Next |
-| 12. Network discovery | Bus and Vikram routes and stops appear by themselves as rides are added | |
+| 11. Map matching | A messy GPS trace snaps to the roads it drove, and gives real road speeds. People can record and share rides | Built on branch `map-engine`, measured on simulated rides |
+| 12. Network discovery | Bus and Vikram routes and stops appear by themselves as rides are added | Next |
 | 13. Trip planner | Fastest arrival by walking, bus and Vikram, with changes | |
 | 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, Delhi and MapLibre removed | |
 
