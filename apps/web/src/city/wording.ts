@@ -1,5 +1,6 @@
 import type { MapName, NameKind, Point } from '@kitnidoor/map';
 import type { Step } from '@kitnidoor/routing';
+import type { CityLine, Named } from './lines.ts';
 import type { Language, Translate } from '../i18n/index.tsx';
 
 export const inLanguage = (
@@ -59,4 +60,15 @@ export function wordsFor(
     action,
     hint: landmark ? t('turn.near', { name: inLanguage(language, landmark) }) : '',
   };
+}
+
+export const stopName = (stop: Named, index: number, language: Language, t: Translate): string =>
+  inLanguage(language, stop) || t('line.stop', { n: index + 1 });
+
+/** "ISBT to Rajpur" */
+export function endsOf({ stops }: CityLine, language: Language, t: Translate): string {
+  return t('line.ends', {
+    from: stopName(stops[0]!, 0, language, t),
+    to: stopName(stops.at(-1)!, stops.length - 1, language, t),
+  });
 }

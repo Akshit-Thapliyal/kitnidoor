@@ -122,12 +122,13 @@ export function useRecorder() {
     recording,
     clean,
     problem,
-    begin: (kind: RideKind, line: string, isSimulated = false) => {
+    begin: (kind: RideKind, line: string, waitS: number | null, isSimulated = false) => {
       setProblem(null);
       setClean(null);
       change({
         kind,
         line,
+        waitS,
         startedAt: new Date().toISOString(),
         fixes: [],
         isOver: false,

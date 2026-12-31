@@ -8,6 +8,7 @@ const PATHS = {
   share: 'M12 15V4M8 7.5L12 4l4 3.5M5 12v8h14v-8',
   up: 'M12 19V6M6 11l6-6 6 6',
   down: 'M12 5v13M6 13l6 6 6-6',
+  next: 'M9 6l6 6-6 6',
   close: 'M6 6l12 12M18 6L6 18',
   check: 'M5 12.5l4.5 4.5L19 7',
   undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 0 1 0 12',

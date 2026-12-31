@@ -96,6 +96,7 @@
   background: var(--signal);
   color: var(--on-signal);
   font-weight: 600;
+  text-decoration: none;
 }
 .city .city-main:hover {
   background: var(--signal-hover);
@@ -267,12 +268,13 @@
 }
 .city-modes label {
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  border-radius: 22px;
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  min-height: 52px;
+  border-radius: 20px;
+  font-size: 0.88rem;
+  line-height: 1.2;
   font-weight: 600;
   cursor: pointer;
   transition:
@@ -610,7 +612,7 @@
   gap: 4px;
   font-weight: 600;
 }
-.city-line input {
+.city-line :is(input, select) {
   width: 100%;
   height: 48px;
   padding: 0 14px;
@@ -699,6 +701,229 @@
   display: block;
   font-weight: 400;
   color: var(--on-glass-soft);
+}
+
+/* --- Buses and Vikrams --- */
+.city-lines > header {
+  position: sticky;
+  z-index: 1;
+  top: -8px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -8px -8px 0;
+  padding: 8px 8px 6px 18px;
+}
+.city-lines > header:has(> .city-round:first-child) {
+  padding-left: 8px;
+}
+.city-lines h2,
+.city-note h2 {
+  flex: 1;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.city-sign {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  min-height: 30px;
+  padding: 0 9px 0 6px;
+  border-radius: 10px;
+  background: var(--kind);
+  color: light-dark(#fff, #04161d);
+  font-weight: 800;
+}
+.city-sign .icon {
+  width: 20px;
+  height: 20px;
+}
+.city-example {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  padding: 8px 6px 8px 12px;
+  border-radius: 20px;
+  background: light-dark(#ffeec2, #46360c);
+  font-size: 0.92rem;
+  line-height: 1.25;
+}
+.city .city-example button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 22px;
+  font-weight: 600;
+}
+.city .city-example button:hover {
+  background: var(--press);
+}
+.city-line-list,
+.city-stops,
+.city-trip {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.city-line-list button {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  padding: 8px 12px;
+  border-radius: 18px;
+  text-align: left;
+  line-height: 1.3;
+}
+.city-line-list .city-sign {
+  justify-self: start;
+}
+.city-line-list button:hover,
+.city-stops button:hover,
+.city-trip button:hover {
+  background: var(--press);
+}
+.city-line-list :is(b, small) {
+  display: block;
+}
+.city-line-list b {
+  font-weight: 600;
+}
+.city-line-list small,
+.city-stops small {
+  color: var(--on-glass-soft);
+  font-size: 0.92rem;
+}
+.city-lines .city-facts {
+  padding: 6px 10px 4px;
+}
+.city-lines .city-fine {
+  padding: 4px 10px 8px;
+}
+.city-lines .city-actions {
+  padding: 0 6px 8px;
+}
+.city .city-lines .city-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.city-stops li,
+.city-trip li {
+  position: relative;
+}
+.city-stops li::before,
+.city-trip li::before {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  background: var(--kind);
+}
+.city-stops li:first-child::before {
+  top: 50%;
+  border-radius: 3px 3px 0 0;
+}
+.city-stops li:last-child::before {
+  bottom: 50%;
+  border-radius: 0 0 3px 3px;
+}
+.city-stops button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 4px 12px 4px 42px;
+  border-radius: 16px;
+  text-align: left;
+  line-height: 1.25;
+}
+.city-stops button::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 13px;
+  width: 14px;
+  height: 14px;
+  border: 3px solid var(--kind);
+  border-radius: 50%;
+  background: light-dark(#fff, #062028);
+}
+.city-stops li:is(:first-child, :last-child) span {
+  font-weight: 800;
+}
+
+/* --- A trip by bus --- */
+.city-chain {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 0;
+}
+.city-chain > .icon {
+  width: 16px;
+  height: 16px;
+  opacity: 0.6;
+}
+.city-walk {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.city-walk .icon {
+  width: 20px;
+  height: 20px;
+}
+.city-trip {
+  padding: 4px 0 8px;
+}
+.city-trip button {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 12px 10px 44px;
+  border-radius: 16px;
+  text-align: left;
+  line-height: 1.3;
+}
+.city-trip b {
+  font-weight: 600;
+}
+.city-trip em {
+  font-style: normal;
+  color: var(--on-glass-soft);
+}
+.city-trip .city-trip-walk::before {
+  width: 0;
+  left: 18px;
+  background: none;
+  border-left: 5px dotted light-dark(#00746f, #45e0d0);
+}
+.city-trip .city-trip-end {
+  padding: 6px 12px 6px 44px;
+}
+.city-trip .city-trip-end::before {
+  left: 13px;
+  top: 12px;
+  bottom: auto;
+  width: 14px;
+  height: 14px;
+  border-radius: 50% 50% 50% 0;
+  rotate: -45deg;
+  background: #e4572e;
 }
 
 /* --- Quick views and language --- */
@@ -1092,7 +1317,7 @@
     stroke-dashoffset: 0;
   }
 }
-.city .city-views .city-record {
+.city .city-views :is(.city-record, .city-lines-open) {
   display: flex;
   align-items: center;
   gap: 9px;

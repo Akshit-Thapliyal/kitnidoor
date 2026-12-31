@@ -1,5 +1,9 @@
 import type { ViewPoint } from '@kitnidoor/map/view';
-import { MODES, type Mode } from '@kitnidoor/routing';
+import type { Mode } from '@kitnidoor/routing';
+
+/** How somebody travels: along the roads, or by bus and Vikram. */
+export type By = Mode | 'transit';
+export const WAYS_TO_GO: By[] = ['car', 'scooter', 'transit', 'foot'];
 
 export interface Place {
   lng: number;
@@ -10,10 +14,12 @@ export interface Address {
   view: ViewPoint | null;
   from: Place | null;
   to: Place | null;
-  by: Mode | null;
+  by: By | null;
+  /** True while the list of buses and Vikrams is open. */
+  hasLines: boolean;
 }
 
-const NOTHING: Address = { view: null, from: null, to: null, by: null };
+const NOTHING: Address = { view: null, from: null, to: null, by: null, hasLines: false };
 const isInside = ({ lat, lng }: Place) =>
   Math.abs(lat - 30.33) < 0.3 && Math.abs(lng - 78.04) < 0.35;
 
@@ -21,7 +27,7 @@ const isInside = ({ lat, lng }: Place) =>
  * The view as the end of the page address, such as `#30.3246,78.0419,1700m,12,62`, and after it
  * the chosen way. Browsers never send this part to a server.
  */
-export function toHash({ view, from, to, by }: Address): string {
+export function toHash({ view, from, to, by, hasLines }: Address): string {
   const place = ({ lat, lng }: Place) => `${lat.toFixed(5)},${lng.toFixed(5)}`;
   const parts = [
     view &&
@@ -29,6 +35,7 @@ export function toHash({ view, from, to, by }: Address): string {
     from && `from=${place(from)}`,
     to && `to=${place(to)}`,
     by && `by=${by}`,
+    hasLines && 'lines',
   ];
   return `#${parts.filter(Boolean).join('&')}`;
 }
@@ -43,8 +50,15 @@ export function fromHash(hash: string): Address {
     const at = { lat: Number(found[1]), lng: Number(found[2]) };
     return isInside(at) ? at : null;
   };
-  const by = MODES.find((mode) => mode === more.get('by')) ?? null;
-  return { ...NOTHING, view, from: place('from'), to: place('to'), by };
+  const by = WAYS_TO_GO.find((mode) => mode === more.get('by')) ?? null;
+  return {
+    ...NOTHING,
+    view,
+    from: place('from'),
+    to: place('to'),
+    by,
+    hasLines: more.has('lines'),
+  };
 }
 
 function viewFrom(text: string): ViewPoint | null {

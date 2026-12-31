@@ -1,9 +1,10 @@
 import type { MapName } from '@kitnidoor/map';
-import { MODES, type Mode, type NoRoute, type Route, type Step } from '@kitnidoor/routing';
+import type { NoRoute, Route, Step } from '@kitnidoor/routing';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon.tsx';
 import type { MessageKey } from '../i18n/en.ts';
 import { useI18n } from '../i18n/index.tsx';
+import { WAYS_TO_GO, type By } from './address.ts';
 import { PlaceField } from './PlaceField.tsx';
 import { formatHour } from './places.ts';
 import {
@@ -25,20 +26,20 @@ export interface Spot {
   isSelf?: boolean;
 }
 export type End = 'from' | 'to';
-const MODE_ICONS = { car: 'car', scooter: 'scooter', foot: 'walk' } as const;
+const MODE_ICONS = { car: 'car', scooter: 'scooter', foot: 'walk', transit: 'bus' } as const;
 
 interface FormProps {
   names: readonly MapName[];
   from: Spot | null;
   to: Spot | null;
-  by: Mode;
+  by: By;
   /** True if the reader opened the form, and not an address that somebody shared. */
   isAsked: boolean;
   onPick: (end: End, name: MapName) => void;
   onClear: (end: End) => void;
   onSelf: (end: End) => void;
   onSwap: () => void;
-  onMode: (by: Mode) => void;
+  onMode: (by: By) => void;
   onClose: () => void;
 }
 
@@ -57,7 +58,7 @@ export function DirectionsForm(props: FormProps) {
   return (
     <section className="city-form" aria-label={t('way.title')}>
       <div className="city-modes" role="radiogroup" aria-label={t('way.by')}>
-        {MODES.map((mode) => (
+        {WAYS_TO_GO.map((mode) => (
           <label key={mode}>
             <input
               type="radio"

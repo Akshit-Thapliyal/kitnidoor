@@ -7,17 +7,20 @@ const to = { lat: 30.4555, lng: 78.0745 };
 
 describe('the page address', () => {
   it('brings back the view and the way', () => {
-    expect(toHash({ view, from: null, to: null, by: null })).toBe('#30.32460,78.04190,1700m,12,62');
+    expect(toHash({ view, from: null, to: null, by: null, hasLines: false })).toBe(
+      '#30.32460,78.04190,1700m,12,62',
+    );
     for (const address of [
-      { view, from, to, by: 'scooter' as const },
-      { view: null, from: null, to, by: null },
-      { view, from: null, to: null, by: null },
+      { view, from, to, by: 'scooter' as const, hasLines: false },
+      { view: null, from: null, to, by: 'transit' as const, hasLines: false },
+      { view, from: null, to: null, by: null, hasLines: true },
+      { view: null, from: null, to: null, by: null, hasLines: true },
     ]) {
       expect(fromHash(toHash(address))).toEqual(address);
     }
   });
   it('ignores what makes no sense', () => {
-    const nothing = { view: null, from: null, to: null, by: null };
+    const nothing = { view: null, from: null, to: null, by: null, hasLines: false };
     for (const hash of [
       '',
       '#',

@@ -1,35 +1,35 @@
-import { noteSpot, type MapMark, type MapName, type MapPath } from '@kitnidoor/map';
+import type { MapName, Point } from '@kitnidoor/map';
 import type { TouchedPlace } from '@kitnidoor/map/view';
-import type { Mode, Route, Step } from '@kitnidoor/routing';
+import type { Route, Step } from '@kitnidoor/routing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
 import { APP_NAME } from '../config.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { MessageKey } from '../i18n/en.ts';
-import { fromHash, scaleFor, toHash } from './address.ts';
+import { fromHash, scaleFor, toHash, type By } from './address.ts';
 import { projection, VIEWS } from './area.ts';
 import { DirectionsForm, DirectionsResults, type End, type Spot } from './Directions.tsx';
+import type { CityLine } from './lines.ts';
+import { LinesPanel } from './LinesPanel.tsx';
 import { AT_PLACE_M, DayPanel, LookSwitch, PlaceCard, type MapLook } from './panels.tsx';
 import { PlaceField } from './PlaceField.tsx';
 import { MapCredit } from './MapCredit.tsx';
 import { MapWait } from './MapWait.tsx';
-import { paddingOf, useCovered, useMap } from './useMap.ts';
+import { TripResults } from './TripResults.tsx';
+import { useLines } from './useLines.ts';
+import { useCovered, useMap } from './useMap.ts';
+import { useDrawing } from './useDrawing.ts';
 import { useSun } from './useSun.ts';
-import { useRoutes } from './useRoutes.ts';
-import { formatDuration } from './wording.ts';
+import { useRoutes, useTrips } from './useRoutes.ts';
 import './city.css';
 
 const HINT_KEY = 'kitnidoor.map-hint';
 const TILTED_DEG = 62;
 /** So many points of a route are enough to draw its hills. */
 const PROFILE_POINTS = 90;
-const PATH_COLOURS = {
-  light: { chosen: '#00746f', other: '#7f9ea3' },
-  dark: { chosen: '#45e0d0', other: '#5b8088' },
-} as const;
 
-interface Trip {
+interface Ends {
   from: Spot | null;
   to: Spot | null;
 }
@@ -50,15 +50,17 @@ export function CityPage() {
   const [hasHint, setHasHint] = useState(() => !wasHintSeen());
   const [notice, setNotice] = useState<MessageKey | null>(null);
   const [isPlanning, setIsPlanning] = useState(opened.from !== null || opened.to !== null);
-  const [trip, setTrip] = useState<Trip>({ from: null, to: null });
-  const [by, setBy] = useState<Mode>(opened.by ?? 'car');
+  const [ends, setEnds] = useState<Ends>({ from: null, to: null });
+  const [by, setBy] = useState<By>(opened.by ?? 'car');
   const [chosen, setChosen] = useState(0);
+  const [hasLines, setHasLines] = useState(opened.hasLines);
+  const [lineId, setLineId] = useState<string | null>(null);
   const [isTall, setIsTall] = useState(false);
   const sun = useSun();
   const { isDark } = sun;
 
   const inMetres = (spot: Spot | null) => spot && projection.toMetres(spot.lng, spot.lat);
-  const [start, goal] = useMemo(() => [inMetres(trip.from), inMetres(trip.to)], [trip]);
+  const [start, goal] = useMemo(() => [inMetres(ends.from), inMetres(ends.to)], [ends]);
   const ways = useRoutes(isPlanning ? start : null, isPlanning ? goal : null, by);
   const routes = Array.isArray(ways.data) ? ways.data : null;
 
@@ -76,13 +78,14 @@ export function CityPage() {
 
   /** What a touch on the map does depends on what is open. */
   const touch = (found: TouchedPlace | null) => {
+    if (hasLines && !isPlanning) return;
     if (!isPlanning) {
       setPlace(found);
       map.current?.setPin(found);
       return;
     }
-    const end = trip.from === null ? 'from' : trip.to === null ? 'to' : null;
-    if (found && end) setTrip({ ...trip, [end]: spotOf(found) });
+    const end = ends.from === null ? 'from' : ends.to === null ? 'to' : null;
+    if (found && end) setEnds({ ...ends, [end]: spotOf(found) });
   };
   const saveSoon = useRef<ReturnType<typeof setTimeout>>(undefined);
   const { map, progress, isReady, attempt, names, retry } = useMap(area, {
@@ -92,7 +95,10 @@ export function CityPage() {
     isSatellite,
     isLively,
     onTouch: touch,
-    onPath: (id) => setChosen(Number(id)),
+    onPath: (id) => {
+      if (hasLines && !isPlanning) setLineId(id);
+      else if (by !== 'transit') setChosen(Number(id));
+    },
     onTakeOver: () => {
       setHasHint(false);
       rememberHint();
@@ -109,27 +115,39 @@ export function CityPage() {
     },
   });
   useEffect(() => () => clearTimeout(saveSoon.current), []);
-  useCovered(page, map, isReady, [attempt, isPlanning, place !== null, hasDay].join());
+  useCovered(page, map, isReady, [attempt, isPlanning, place !== null, hasDay, hasLines].join());
+
+  const isTransit = isPlanning && by === 'transit';
+  const lines = useLines(isReady && (isTransit || hasLines), names);
+  const line = lines.lines.find(({ id }) => id === lineId) ?? null;
+  const trips = useTrips(
+    isTransit ? start : null,
+    isTransit ? goal : null,
+    lines.lines,
+    sun.clockHour,
+  );
+  const trip = isTransit ? (trips.data?.[chosen] ?? null) : null;
 
   /** Saves the view and the chosen way in the page address. */
-  const saved = useRef({ isPlanning, trip, by });
+  const saved = useRef({ isPlanning, ends, by, hasLines });
   const save = useCallback(() => {
     const view = map.current?.viewPoint;
     if (!view) return;
-    const { isPlanning, trip, by } = saved.current;
+    const { isPlanning, ends, by, hasLines } = saved.current;
     const hash = toHash({
       view,
-      from: isPlanning ? trip.from : null,
-      to: isPlanning ? trip.to : null,
+      from: isPlanning ? ends.from : null,
+      to: isPlanning ? ends.to : null,
       by: isPlanning ? by : null,
+      hasLines: hasLines && !isPlanning,
     });
     // The router keeps its own state in the same history entry.
     window.history.replaceState(window.history.state, '', hash);
   }, [map]);
   useEffect(() => {
-    saved.current = { isPlanning, trip, by };
+    saved.current = { isPlanning, ends, by, hasLines };
     save();
-  }, [isPlanning, trip, by, save]);
+  }, [isPlanning, ends, by, hasLines, save]);
 
   // A shared address has places without names. The map knows what is there.
   useEffect(() => {
@@ -138,46 +156,24 @@ export function CityPage() {
       const found = at && map.current?.describe(at.lng, at.lat);
       return found ? spotOf(found) : null;
     };
-    setTrip((now) => ({ from: now.from ?? named(opened.from), to: now.to ?? named(opened.to) }));
+    setEnds((now) => ({ from: now.from ?? named(opened.from), to: now.to ?? named(opened.to) }));
   }, [map, isReady, opened]);
 
-  // Draws the choices, and flies to where all of them can be seen when they are new.
-  const colours = PATH_COLOURS[isDark ? 'dark' : 'light'];
-  useEffect(() => {
-    if (!isReady) return;
-    const paths = (routes ?? []).map((route, index): MapPath => ({
-      id: String(index),
-      line: route.line,
-      colour: index === chosen ? colours.chosen : colours.other,
-      style: by === 'foot' && index === chosen ? 'dots' : 'solid',
-      isQuiet: index !== chosen,
-      note: {
-        text: formatDuration(route.seconds, t),
-        at: noteSpot(
-          route.line,
-          (routes ?? []).filter((other) => other !== route).map(({ line }) => line),
-        ),
-      },
-    }));
-    const marks: MapMark[] = [];
-    if (isPlanning && start)
-      marks.push({ at: start, kind: 'start', colour: colours.chosen, label: '' });
-    if (isPlanning && goal) marks.push({ at: goal, kind: 'end', colour: '#e4572e', label: '' });
-    map.current?.setPaths(paths, marks);
-  }, [map, isReady, attempt, routes, chosen, colours, by, t, isPlanning, start, goal]);
-  useEffect(() => {
-    if (!isReady) return;
-    setChosen(0);
-    if (!routes || routes.length === 0) return;
-    // The panel has its new size after the next frame.
-    const frame = requestAnimationFrame(() =>
-      map.current?.fit(
-        routes.flatMap(({ line }) => line),
-        paddingOf(page.current),
-      ),
-    );
-    return () => cancelAnimationFrame(frame);
-  }, [map, isReady, routes]);
+  useDrawing(map, page, {
+    isReady,
+    attempt,
+    showing: isTransit ? 'trip' : isPlanning ? 'ways' : hasLines ? 'lines' : null,
+    tone: isDark ? 'dark' : 'light',
+    start: isPlanning ? start : null,
+    goal: isPlanning ? goal : null,
+    routes,
+    chosen,
+    isWalk: by === 'foot',
+    trip,
+    lines: lines.lines,
+    line,
+  });
+  useEffect(() => setChosen(0), [routes, start, goal, by]);
 
   const show = (name: MapName) => {
     const view = map.current;
@@ -196,12 +192,13 @@ export function CityPage() {
   };
   /** Opens the directions, with a place as start or goal. */
   const plan = (end?: End) => {
-    if (end && place) setTrip({ from: null, to: null, [end]: spotOf(place) });
+    if (end && place) setEnds({ from: null, to: null, [end]: spotOf(place) });
     closePlace();
+    setHasLines(false);
     setIsPlanning(true);
     setHasHint(false);
   };
-  const setEnd = (end: End, spot: Spot | null) => setTrip((now) => ({ ...now, [end]: spot }));
+  const setEnd = (end: End, spot: Spot | null) => setEnds((now) => ({ ...now, [end]: spot }));
 
   const locate = (onFound: (at: { lng: number; lat: number }) => void) => {
     if (!('geolocation' in navigator)) return setNotice('city.noLocation');
@@ -231,9 +228,15 @@ export function CityPage() {
     },
     [map],
   );
-  const goToStep = ({ at }: Step) => {
+  const goTo = (at: Point, distanceM = 900) => {
     const [lng, lat] = projection.toLngLat(...at);
-    map.current?.flyTo({ lng, lat, distanceM: 700 });
+    map.current?.flyTo({ lng, lat, distanceM });
+  };
+  const chooseLine = (next: CityLine | null) => setLineId(next?.id ?? null);
+  const closeLines = () => {
+    setHasLines(false);
+    setLineId(null);
+    setIsTall(false);
   };
 
   return (
@@ -261,8 +264,8 @@ export function CityPage() {
           {isPlanning ? (
             <DirectionsForm
               names={names}
-              from={trip.from}
-              to={trip.to}
+              from={ends.from}
+              to={ends.to}
               by={by}
               isAsked={opened.from === null && opened.to === null}
               onPick={(end, name) => {
@@ -273,7 +276,7 @@ export function CityPage() {
               onSelf={(end) =>
                 locate((at) => setEnd(end, { ...at, name: '', nameHi: '', isSelf: true }))
               }
-              onSwap={() => setTrip({ from: trip.to, to: trip.from })}
+              onSwap={() => setEnds({ from: ends.to, to: ends.from })}
               onMode={setBy}
               onClose={() => {
                 setIsPlanning(false);
@@ -305,17 +308,31 @@ export function CityPage() {
             </div>
           )}
         </header>
-        {isReady && (isPlanning || place) && (
+        {isReady && (isPlanning || place || hasLines) && (
           <div className="city-sheet" data-panel>
+            {(isPlanning || hasLines) && (
+              <button
+                type="button"
+                className="city-handle"
+                aria-label={t(isTall ? 'city.shorter' : 'city.taller')}
+                aria-expanded={isTall}
+                onClick={() => setIsTall(!isTall)}
+              />
+            )}
             {isPlanning ? (
-              <>
-                <button
-                  type="button"
-                  className="city-handle"
-                  aria-label={t(isTall ? 'city.shorter' : 'city.taller')}
-                  aria-expanded={isTall}
-                  onClick={() => setIsTall(!isTall)}
+              isTransit ? (
+                <TripResults
+                  state={lines}
+                  isComplete={start !== null && goal !== null}
+                  trips={trips.data}
+                  hasFailed={trips.isError}
+                  chosen={chosen}
+                  nowS={sun.clockHour * 3600}
+                  onChoose={setChosen}
+                  onSpot={(at) => goTo(at)}
+                  onRetry={() => void trips.refetch()}
                 />
+              ) : (
                 <DirectionsResults
                   names={names}
                   isComplete={start !== null && goal !== null}
@@ -326,10 +343,18 @@ export function CityPage() {
                   hour={sun.clockHour}
                   heightsOf={heightsOf}
                   onChoose={setChosen}
-                  onStep={goToStep}
+                  onStep={({ at }: Step) => goTo(at, 700)}
                   onRetry={() => void ways.refetch()}
                 />
-              </>
+              )
+            ) : hasLines ? (
+              <LinesPanel
+                state={lines}
+                chosen={line}
+                onChoose={chooseLine}
+                onStop={({ at }) => goTo(at)}
+                onClose={closeLines}
+              />
             ) : (
               place && (
                 <PlaceCard
@@ -344,8 +369,19 @@ export function CityPage() {
         )}
       </div>
 
-      {isReady && !isPlanning && !place && (
+      {isReady && !isPlanning && !place && !hasLines && (
         <nav className="city-views" data-panel aria-label={t('city.places')}>
+          <button
+            type="button"
+            className="city-lines-open"
+            onClick={() => {
+              setHasLines(true);
+              setHasHint(false);
+            }}
+          >
+            <Icon name="bus" />
+            {t('line.title')}
+          </button>
           <Link to="/dehradun/ride" className="city-record">
             <i aria-hidden="true" />
             {t('ride.title')}
@@ -429,7 +465,7 @@ export function CityPage() {
           <div className="city-layers" data-panel>
             <LookSwitch look={look} onLook={setLook} />
           </div>
-          {(notice ?? (hasHint && !place && !isPlanning)) && (
+          {(notice ?? (hasHint && !place && !isPlanning && !hasLines)) && (
             <p className="city-hint" role="status">
               {notice ? (
                 t(notice)

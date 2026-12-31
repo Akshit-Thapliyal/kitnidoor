@@ -7,6 +7,8 @@ export interface Recording {
   kind: RideKind;
   line: string;
   startedAt: string;
+  /** How long the rider waited, or null if they did not say. */
+  waitS: number | null;
   fixes: Fix[];
   isOver: boolean;
   /** Made up by the page, to show how it works. It can never be shared. */
@@ -16,6 +18,8 @@ const recordingSchema: z.ZodType<Recording> = z.object({
   kind: rideKindSchema,
   line: z.string(),
   startedAt: z.iso.datetime(),
+  // Recordings from before this question have no answer.
+  waitS: z.number().nullable().default(null),
   fixes: z.array(
     z.object({ at: z.tuple([z.number(), z.number()]), timeS: z.number(), accuracyM: z.number() }),
   ),

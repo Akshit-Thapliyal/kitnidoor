@@ -19,9 +19,12 @@ import {
   type NoRoute,
   type Route,
 } from '@kitnidoor/routing';
+import { Planner, type Leg, type PlanRoute } from '@kitnidoor/transit';
 
 export type Task =
   | { kind: 'ways'; from: Point; to: Point; by: Mode }
+  /** Trips by bus and Vikram. `routes` are the ones that are shown on the map. */
+  | { kind: 'trips'; from: Point; to: Point; nowS: number; routes: PlanRoute[] }
   | { kind: 'match'; fixes: Fix[] }
   /** A SIMULATED ride between two places, for trying the page without a bus. */
   | { kind: 'simulate'; from: Point; to: Point };
@@ -32,8 +35,17 @@ export interface CleanRide {
   places: { at: Point; timeS: number }[];
   lengthM: number;
 }
+export type TripLeg =
+  (Extract<Leg, { kind: 'walk' }> & { line: Point[] }) | Extract<Leg, { kind: 'ride' }>;
+export interface CityTrip {
+  legs: TripLeg[];
+  /** Seconds since midnight. */
+  departS: number;
+  arriveS: number;
+}
 export interface Results {
   ways: Route[] | NoRoute;
+  trips: CityTrip[];
   match: CleanRide;
   simulate: Fix[];
 }
@@ -72,6 +84,24 @@ function solve({ router, index, costs, matcher }: Engine, task: Task): Results[k
   const { net } = router;
   if (task.kind === 'ways') {
     return routesBetween(router, index, costs(task.by), task.from, task.to);
+  }
+  if (task.kind === 'trips') {
+    const found = new Planner(task.routes).trips(task.from, task.to, task.nowS);
+    // The planner guesses walks from straight lines. The chosen ones are looked up on the streets.
+    const trips = found.map(({ legs, departS, arriveS }): CityTrip => {
+      let lateS = 0;
+      const real = legs.map((leg): TripLeg => {
+        if (leg.kind === 'ride') return leg;
+        const ways = routesBetween(router, index, costs('foot'), leg.from, leg.to, 1);
+        const way = Array.isArray(ways) ? ways[0] : undefined;
+        if (!way) return { ...leg, line: [leg.from, leg.to] };
+        lateS += way.seconds - leg.seconds;
+        const line = [leg.from, ...way.line, leg.to];
+        return { ...leg, seconds: way.seconds, lengthM: way.lengthM, line };
+      });
+      return { legs: real, departS, arriveS: arriveS + lateS };
+    });
+    return trips.sort((a, b) => a.arriveS - b.arriveS);
   }
   if (task.kind === 'match') {
     const pieces = matcher.match(task.fixes);

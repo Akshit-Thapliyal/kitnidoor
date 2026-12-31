@@ -121,12 +121,12 @@ export function RidePage() {
   const share = useMutation({
     mutationFn: async () => {
       if (!recording || !clean) throw new Error('Nothing to share');
-      const { kind, line, startedAt } = recording;
+      const { kind, line, startedAt, waitS } = recording;
       const points = fewEnough(clean.places).map(({ at, timeS }): [number, number, number] => {
         const [lng, lat] = projection.toLngLat(...at);
         return [Number(lng.toFixed(5)), Number(lat.toFixed(5)), Math.round(timeS)];
       });
-      const saved = await shareRide({ kind, line, startedAt, points });
+      const saved = await shareRide({ kind, line, startedAt, waitS, points });
       return { ...saved, kind, line, startedAt };
     },
     onSuccess: ({ id, deleteCode, kind, line, startedAt, lengthM }) => {
@@ -147,11 +147,11 @@ export function RidePage() {
     },
     onSuccess: (id) => keep(shared.filter((ride) => ride.id !== id)),
   });
-  const start = (kind: RideKind, line: string, isSimulated: boolean) => {
+  const start: Start = (kind, line, waitS, isSimulated) => {
     share.reset();
     setIsThanked(false);
     setIsFollowing(true);
-    begin(kind, line, isSimulated);
+    begin(kind, line, waitS, isSimulated);
   };
 
   const seconds = last?.timeS ?? 0;
@@ -323,19 +323,20 @@ export function RidePage() {
   );
 }
 
-function StartForm({
-  onStart,
-}: {
-  onStart: (kind: RideKind, line: string, isSimulated: boolean) => void;
-}) {
+type Start = (kind: RideKind, line: string, waitS: number | null, isSimulated: boolean) => void;
+/** People remember a wait only roughly. */
+const WAITS_MIN = [1, 3, 5, 10, 15, 20, 30, 45];
+
+function StartForm({ onStart }: { onStart: Start }) {
   const { t } = useI18n();
   const [kind, setKind] = useState<RideKind>('bus');
   const [line, setLine] = useState('');
+  const [waitMin, setWaitMin] = useState('');
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
-        onStart(kind, line.trim(), false);
+        onStart(kind, line.trim(), waitMin === '' ? null : Number(waitMin) * 60, false);
       }}
     >
       <p>{t('ride.why')}</p>
@@ -365,11 +366,22 @@ function StartForm({
           onChange={(event) => setLine(event.target.value)}
         />
       </label>
+      <label className="city-line">
+        {t('ride.waited')}
+        <select value={waitMin} onChange={(event) => setWaitMin(event.target.value)}>
+          <option value="">{t('ride.waitUnknown')}</option>
+          {WAITS_MIN.map((minutes) => (
+            <option key={minutes} value={minutes}>
+              {t('ride.waitAbout', { m: minutes })}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="city-actions">
         <button type="submit" className="city-main">
           {t('ride.start')}
         </button>
-        <button type="button" onClick={() => onStart(kind, '', true)}>
+        <button type="button" onClick={() => onStart(kind, '', null, true)}>
           {t('ride.simulate')}
         </button>
       </div>

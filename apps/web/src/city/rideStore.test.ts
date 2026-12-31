@@ -11,6 +11,7 @@ const ride: Recording = {
   kind: 'vikram',
   line: '5',
   startedAt: '2027-01-01T04:00:00.000Z',
+  waitS: 300,
   fixes: [{ at: [10, 20], timeS: 5, accuracyM: 8 }],
   isOver: false,
   isSimulated: false,
