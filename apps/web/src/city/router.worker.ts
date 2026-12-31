@@ -1,33 +1,55 @@
 /**
- * Finds ways in the background, so that the map stays smooth. The road network is loaded once, when
- * somebody first asks. Where they go never leaves the browser.
+ * Finds ways and matches rides in the background, so that the map stays smooth. The road network
+ * is loaded once, when it is first needed. Where people go never leaves the browser.
  */
 import type { Point } from '@kitnidoor/map';
 import {
   costsFor,
+  lineOf,
+  Matcher,
   Network,
+  randomFrom,
   RoadIndex,
+  rideAlong,
   Router,
   routesBetween,
   type Costs,
+  type Fix,
   type Mode,
   type NoRoute,
   type Route,
 } from '@kitnidoor/routing';
 
+export type Task =
+  | { kind: 'ways'; from: Point; to: Point; by: Mode }
+  | { kind: 'match'; fixes: Fix[] }
+  /** A SIMULATED ride between two places, for trying the page without a bus. */
+  | { kind: 'simulate'; from: Point; to: Point };
+/** A ride on the roads. There are several lines if the phone was silent in between. */
+export interface CleanRide {
+  lines: Point[][];
+  /** Places on the roads with their times, ready to be shared. */
+  places: { at: Point; timeS: number }[];
+  lengthM: number;
+}
+export interface Results {
+  ways: Route[] | NoRoute;
+  match: CleanRide;
+  simulate: Fix[];
+}
 export interface Question {
   id: number;
   url: string;
-  from: Point;
-  to: Point;
-  by: Mode;
+  task: Task;
 }
-export type Answer = { id: number; result: Route[] | NoRoute } | { id: number; problem: string };
+export type Answer =
+  { id: number; result: Results[keyof Results] } | { id: number; problem: string };
 
 interface Engine {
   router: Router;
   index: RoadIndex;
-  costs: Map<Mode, Costs>;
+  costs: (mode: Mode) => Costs;
+  matcher: Matcher;
 }
 let engine: Promise<Engine> | null = null;
 
@@ -36,21 +58,45 @@ async function start(url: string): Promise<Engine> {
   if (!response.ok || !response.body) throw new Error(`The roads answered ${response.status}`);
   const unpacked = response.body.pipeThrough(new DecompressionStream('gzip'));
   const net = new Network(new Uint8Array(await new Response(unpacked).arrayBuffer()));
-  return { router: new Router(net), index: new RoadIndex(net), costs: new Map() };
+  const index = new RoadIndex(net);
+  const known = new Map<Mode, Costs>();
+  const costs = (mode: Mode) => {
+    const found = known.get(mode) ?? costsFor(net, mode);
+    known.set(mode, found);
+    return found;
+  };
+  return { router: new Router(net), index, costs, matcher: new Matcher(net, index, costs('car')) };
 }
 
-async function answer({ url, from, to, by }: Question): Promise<Route[] | NoRoute> {
-  engine ??= start(url);
-  const { router, index, costs } = await engine;
-  const known = costs.get(by) ?? costsFor(router.net, by);
-  costs.set(by, known);
-  return routesBetween(router, index, known, from, to);
+function solve({ router, index, costs, matcher }: Engine, task: Task): Results[keyof Results] {
+  const { net } = router;
+  if (task.kind === 'ways') {
+    return routesBetween(router, index, costs(task.by), task.from, task.to);
+  }
+  if (task.kind === 'match') {
+    const pieces = matcher.match(task.fixes);
+    return {
+      lines: pieces.map(({ path }) => lineOf(net, path)),
+      places: pieces.flatMap(({ placed }) => placed.map(({ at, timeS }) => ({ at, timeS }))),
+      lengthM: pieces.reduce((sum, { placed }) => sum + (placed.at(-1)?.drivenM ?? 0), 0),
+    };
+  }
+  const isOpen = () => true;
+  const path = router.find(
+    costs('car'),
+    index.around(task.from, isOpen),
+    index.around(task.to, isOpen),
+  );
+  if (!path) return [];
+  const phone = { everyS: 5, errorM: 14 };
+  return rideAlong(net, costs('car'), path, phone, randomFrom(Date.now())).fixes;
 }
 
 self.onmessage = async ({ data }: MessageEvent<Question>) => {
   let reply: Answer;
   try {
-    reply = { id: data.id, result: await answer(data) };
+    engine ??= start(data.url);
+    reply = { id: data.id, result: solve(await engine, data.task) };
   } catch (error) {
     // The next question loads the roads again.
     engine = null;

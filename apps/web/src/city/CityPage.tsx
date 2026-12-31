@@ -1,12 +1,5 @@
-import {
-  noteSpot,
-  sunDirection,
-  type MapMark,
-  type MapName,
-  type MapPath,
-  type Padding,
-} from '@kitnidoor/map';
-import { MapView, type TouchedPlace, type ViewPoint } from '@kitnidoor/map/view';
+import { noteSpot, type MapMark, type MapName, type MapPath } from '@kitnidoor/map';
+import type { TouchedPlace } from '@kitnidoor/map/view';
 import type { Mode, Route, Step } from '@kitnidoor/routing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router';
@@ -15,31 +8,19 @@ import { APP_NAME } from '../config.ts';
 import { useI18n } from '../i18n/index.tsx';
 import type { MessageKey } from '../i18n/en.ts';
 import { fromHash, scaleFor, toHash } from './address.ts';
-import { CENTER, OPENING, projection, urlOf, VIEWS } from './area.ts';
+import { projection, VIEWS } from './area.ts';
 import { DirectionsForm, DirectionsResults, type End, type Spot } from './Directions.tsx';
 import { AT_PLACE_M, DayPanel, LookSwitch, PlaceCard, type MapLook } from './panels.tsx';
 import { PlaceField } from './PlaceField.tsx';
-import { timeInIndia } from './places.ts';
+import { MapCredit } from './MapCredit.tsx';
+import { MapWait } from './MapWait.tsx';
+import { paddingOf, useCovered, useMap } from './useMap.ts';
+import { useSun } from './useSun.ts';
 import { useRoutes } from './useRoutes.ts';
 import { formatDuration } from './wording.ts';
 import './city.css';
 
-/** Shapes of names are needed in both alphabets before the first name is written. */
-const FONTS = [
-  ['600 14px Mukta', 'Rajpur'],
-  ['800 22px Mukta', 'Rajpur'],
-  ['600 14px Mukta', 'राजपुर'],
-  ['800 22px Mukta', 'राजपुर'],
-] as const;
-const FONT_WAIT_MS = 1500;
-
-/** The sun this far below the horizon, as the height of its direction. */
-const DARK_BELOW = -0.06;
 const HINT_KEY = 'kitnidoor.map-hint';
-/** A day passes in this time while the sun is playing. */
-const DAY_MS = 48_000;
-/** More resets of the graphics card than this in a row, and starting again does not help. */
-const MOST_RESETS = 3;
 const TILTED_DEG = 62;
 /** So many points of a route are enough to draw its hills. */
 const PROFILE_POINTS = 90;
@@ -48,7 +29,6 @@ const PATH_COLOURS = {
   dark: { chosen: '#45e0d0', other: '#5b8088' },
 } as const;
 
-type Progress = 'loading' | 'ready' | 'failed';
 interface Trip {
   from: Spot | null;
   to: Spot | null;
@@ -60,17 +40,12 @@ export function CityPage() {
   const area = useRef<HTMLDivElement>(null);
   const needle = useRef<HTMLSpanElement>(null);
   const scaleBar = useRef<HTMLSpanElement>(null);
-  const map = useRef<MapView | null>(null);
   const [opened] = useState(() => fromHash(window.location.hash));
-  const [progress, setProgress] = useState<Progress>('loading');
-  const [attempt, setAttempt] = useState(0);
-  const [names, setNames] = useState<MapName[]>([]);
   const [place, setPlace] = useState<TouchedPlace | null>(null);
   const [isFlat, setIsFlat] = useState(true);
   const [isTurned, setIsTurned] = useState(false);
   const [isSatellite, setIsSatellite] = useState(false);
   const [isLively, setIsLively] = useState(true);
-  const [isPlaying, setIsPlaying] = useState(false);
   const [hasDay, setHasDay] = useState(false);
   const [hasHint, setHasHint] = useState(() => !wasHintSeen());
   const [notice, setNotice] = useState<MessageKey | null>(null);
@@ -79,17 +54,8 @@ export function CityPage() {
   const [by, setBy] = useState<Mode>(opened.by ?? 'car');
   const [chosen, setChosen] = useState(0);
   const [isTall, setIsTall] = useState(false);
-  /** The view to come back to after the graphics card was reset. */
-  const resume = useRef<ViewPoint | null>(opened.view);
-  const resets = useRef(0);
-  /** Null follows the clock. */
-  const [chosenHour, setChosenHour] = useState<number | null>(null);
-  const [clock, setClock] = useState(() => timeInIndia(new Date()));
-  const hour = chosenHour ?? clock.hour;
-  const { dayOfYear } = clock;
-  // The interface follows the sun as the map does.
-  const isDark = sunDirection(dayOfYear, hour, CENTER.lng, CENTER.lat)[2] < DARK_BELOW;
-  const isReady = progress === 'ready';
+  const sun = useSun();
+  const { isDark } = sun;
 
   const inMetres = (spot: Spot | null) => spot && projection.toMetres(spot.lng, spot.lat);
   const [start, goal] = useMemo(() => [inMetres(trip.from), inMetres(trip.to)], [trip]);
@@ -97,41 +63,53 @@ export function CityPage() {
   const routes = Array.isArray(ways.data) ? ways.data : null;
 
   useEffect(() => {
-    const timer = setInterval(() => setClock(timeInIndia(new Date())), 30_000);
-    return () => clearInterval(timer);
-  }, []);
-  useEffect(() => {
     document.title = `${t('city.title')} · ${APP_NAME}`;
     return () => {
       document.title = APP_NAME;
     };
   }, [t]);
   useEffect(() => {
-    if (!isPlaying) return;
-    const timer = setInterval(
-      () => setChosenHour((now) => ((now ?? 12) + (24 * 50) / DAY_MS) % 24),
-      50,
-    );
-    return () => clearInterval(timer);
-  }, [isPlaying]);
-  useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(null), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
 
-  const first = useRef({ time: { dayOfYear, hour }, language });
-  useEffect(() => {
-    first.current = { time: { dayOfYear, hour }, language };
-    map.current?.setTime({ dayOfYear, hour });
-    map.current?.setLanguage(language);
-  }, [dayOfYear, hour, language]);
-  const wishes = useRef({ isSatellite, isLively });
-  useEffect(() => {
-    wishes.current = { isSatellite, isLively };
-    map.current?.setSatellite(isSatellite);
-    map.current?.setLively(isLively);
-  }, [isSatellite, isLively]);
+  /** What a touch on the map does depends on what is open. */
+  const touch = (found: TouchedPlace | null) => {
+    if (!isPlanning) {
+      setPlace(found);
+      map.current?.setPin(found);
+      return;
+    }
+    const end = trip.from === null ? 'from' : trip.to === null ? 'to' : null;
+    if (found && end) setTrip({ ...trip, [end]: spotOf(found) });
+  };
+  const saveSoon = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const { map, progress, isReady, attempt, names, retry } = useMap(area, {
+    opened: opened.view,
+    sun,
+    language,
+    isSatellite,
+    isLively,
+    onTouch: touch,
+    onPath: (id) => setChosen(Number(id)),
+    onTakeOver: () => {
+      setHasHint(false);
+      rememberHint();
+    },
+    onCamera: ({ bearingDeg, pitchDeg }, metresPerPx) => {
+      needle.current?.style.setProperty('rotate', `${-bearingDeg}deg`);
+      setIsFlat(pitchDeg < 8);
+      setIsTurned(Math.abs(((bearingDeg + 180) % 360) - 180) > 1);
+      showScale(scaleBar.current, metresPerPx);
+      saveSoon.current ??= setTimeout(() => {
+        saveSoon.current = undefined;
+        save();
+      }, 800);
+    },
+  });
+  useEffect(() => () => clearTimeout(saveSoon.current), []);
+  useCovered(page, map, isReady, [attempt, isPlanning, place !== null, hasDay].join());
 
   /** Saves the view and the chosen way in the page address. */
   const saved = useRef({ isPlanning, trip, by });
@@ -147,105 +125,11 @@ export function CityPage() {
     });
     // The router keeps its own state in the same history entry.
     window.history.replaceState(window.history.state, '', hash);
-  }, []);
+  }, [map]);
   useEffect(() => {
     saved.current = { isPlanning, trip, by };
     save();
   }, [isPlanning, trip, by, save]);
-
-  /** What a touch on the map does depends on what is open. */
-  const touched = useRef<(place: TouchedPlace | null) => void>(() => undefined);
-  const chosePath = useRef<(id: string) => void>(() => undefined);
-  useEffect(() => {
-    touched.current = (found) => {
-      if (!isPlanning) {
-        setPlace(found);
-        map.current?.setPin(found);
-        return;
-      }
-      const end = trip.from === null ? 'from' : trip.to === null ? 'to' : null;
-      if (found && end) setTrip({ ...trip, [end]: spotOf(found) });
-    };
-    chosePath.current = (id) => setChosen(Number(id));
-  }, [isPlanning, trip]);
-
-  useEffect(() => {
-    const box = area.current;
-    let isGone = false;
-    let saveTimer: ReturnType<typeof setTimeout> | undefined;
-    const calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const onCalm = () => map.current?.setCalm(calm.matches);
-    calm.addEventListener('change', onCalm);
-    const fonts = Promise.all(FONTS.map(([font, text]) => document.fonts.load(font, text)));
-    const patience = new Promise((resolve) => setTimeout(resolve, FONT_WAIT_MS));
-    void Promise.race([fonts, patience])
-      .catch(() => undefined)
-      .then(() => {
-        if (isGone || !box) return;
-        const known = resume.current;
-        try {
-          map.current = new MapView(box, {
-            center: CENTER,
-            urlOf,
-            from: known ?? { ...OPENING, distanceM: OPENING.distanceM * 2.4 },
-            to: known ?? OPENING,
-            isOrbiting: false,
-            ...first.current,
-            isCalm: calm.matches,
-            onReady: (found) => {
-              setNames(found);
-              setProgress('ready');
-              map.current?.setSatellite(wishes.current.isSatellite);
-              map.current?.setLively(wishes.current.isLively);
-            },
-            onComplete: () => {
-              resets.current = 0;
-              box.setAttribute('data-complete', 'true');
-            },
-            onProblem: (message) => {
-              console.error(message);
-              setProgress('failed');
-            },
-            onLost: () => {
-              resume.current = map.current?.viewPoint ?? resume.current;
-              resets.current++;
-              if (resets.current > MOST_RESETS) setProgress('failed');
-              else {
-                setProgress('loading');
-                setAttempt((count) => count + 1);
-              }
-            },
-            onTakeOver: () => {
-              setHasHint(false);
-              rememberHint();
-            },
-            onCamera: ({ bearingDeg, pitchDeg }, metresPerPx) => {
-              needle.current?.style.setProperty('rotate', `${-bearingDeg}deg`);
-              setIsFlat(pitchDeg < 8);
-              setIsTurned(Math.abs(((bearingDeg + 180) % 360) - 180) > 1);
-              showScale(scaleBar.current, metresPerPx);
-              saveTimer ??= setTimeout(() => {
-                saveTimer = undefined;
-                save();
-              }, 800);
-            },
-            onTouch: (found) => touched.current(found),
-            onPath: (id) => chosePath.current(id),
-          });
-        } catch (error) {
-          console.error(error);
-          setProgress('failed');
-        }
-      });
-    return () => {
-      isGone = true;
-      clearTimeout(saveTimer);
-      box?.removeAttribute('data-complete');
-      calm.removeEventListener('change', onCalm);
-      map.current?.destroy();
-      map.current = null;
-    };
-  }, [attempt, save]);
 
   // A shared address has places without names. The map knows what is there.
   useEffect(() => {
@@ -255,33 +139,7 @@ export function CityPage() {
       return found ? spotOf(found) : null;
     };
     setTrip((now) => ({ from: now.from ?? named(opened.from), to: now.to ?? named(opened.to) }));
-  }, [isReady, opened]);
-
-  // Names on the map keep clear of the panels, which change their size with their content.
-  useEffect(() => {
-    if (!isReady || !page.current) return;
-    const root = page.current;
-    const measure = () => {
-      const panels = [...root.querySelectorAll('[data-panel]')];
-      map.current?.setCovered(panels.map((panel) => panel.getBoundingClientRect()));
-      const sheet = root.querySelector('.city-sheet')?.getBoundingClientRect().height ?? 0;
-      root.style.setProperty('--sheet', `${Math.round(sheet)}px`);
-    };
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    for (const panel of root.querySelectorAll('[data-panel]')) observer.observe(panel);
-    return () => observer.disconnect();
-  }, [isReady, attempt, isPlanning, place, hasDay]);
-
-  /** The part of the page that panels cover, for fitting a route into the rest. */
-  const paddingNow = (): Padding => {
-    const side = page.current?.querySelector('.city-side')?.getBoundingClientRect();
-    const sheet = page.current?.querySelector('.city-sheet')?.getBoundingClientRect();
-    if (isPhone()) {
-      return { left: 30, right: 74, top: 210, bottom: Math.max(110, (sheet?.height ?? 0) + 70) };
-    }
-    return { left: (side?.right ?? 0) + 50, right: 110, top: 70, bottom: 80 };
-  };
+  }, [map, isReady, opened]);
 
   // Draws the choices, and flies to where all of them can be seen when they are new.
   const colours = PATH_COLOURS[isDark ? 'dark' : 'light'];
@@ -306,7 +164,7 @@ export function CityPage() {
       marks.push({ at: start, kind: 'start', colour: colours.chosen, label: '' });
     if (isPlanning && goal) marks.push({ at: goal, kind: 'end', colour: '#e4572e', label: '' });
     map.current?.setPaths(paths, marks);
-  }, [isReady, attempt, routes, chosen, colours, by, t, isPlanning, start, goal]);
+  }, [map, isReady, attempt, routes, chosen, colours, by, t, isPlanning, start, goal]);
   useEffect(() => {
     if (!isReady) return;
     setChosen(0);
@@ -315,11 +173,11 @@ export function CityPage() {
     const frame = requestAnimationFrame(() =>
       map.current?.fit(
         routes.flatMap(({ line }) => line),
-        paddingNow(),
+        paddingOf(page.current),
       ),
     );
     return () => cancelAnimationFrame(frame);
-  }, [isReady, routes]);
+  }, [map, isReady, routes]);
 
   const show = (name: MapName) => {
     const view = map.current;
@@ -366,10 +224,13 @@ export function CityPage() {
     if (wanted === 'map') map.current?.flyTo({ pitchDeg: 0, bearingDeg: 0 });
     if (wanted === 'tilted') map.current?.flyTo({ pitchDeg: TILTED_DEG });
   };
-  const heightsOf = useCallback((route: Route) => {
-    const every = Math.max(1, Math.floor(route.line.length / PROFILE_POINTS));
-    return map.current?.heightsAlong(route.line.filter((_, index) => index % every === 0)) ?? [];
-  }, []);
+  const heightsOf = useCallback(
+    (route: Route) => {
+      const every = Math.max(1, Math.floor(route.line.length / PROFILE_POINTS));
+      return map.current?.heightsAlong(route.line.filter((_, index) => index % every === 0)) ?? [];
+    },
+    [map],
+  );
   const goToStep = ({ at }: Step) => {
     const [lng, lat] = projection.toLngLat(...at);
     map.current?.flyTo({ lng, lat, distanceM: 700 });
@@ -462,7 +323,7 @@ export function CityPage() {
                   hasFailed={ways.isError}
                   result={ways.data}
                   chosen={chosen}
-                  hour={clock.hour}
+                  hour={sun.clockHour}
                   heightsOf={heightsOf}
                   onChoose={setChosen}
                   onStep={goToStep}
@@ -485,6 +346,10 @@ export function CityPage() {
 
       {isReady && !isPlanning && !place && (
         <nav className="city-views" data-panel aria-label={t('city.places')}>
+          <Link to="/dehradun/ride" className="city-record">
+            <i aria-hidden="true" />
+            {t('ride.title')}
+          </Link>
           {VIEWS.map(({ key, view }) => (
             <button key={key} type="button" onClick={() => map.current?.flyTo(view)}>
               {t(key)}
@@ -503,29 +368,7 @@ export function CityPage() {
         {language === 'en' ? 'हि' : 'EN'}
       </button>
 
-      {progress === 'loading' && (
-        <div className="city-wait" role="status">
-          <Contours />
-          <p>{t('city.drawing')}</p>
-        </div>
-      )}
-      {progress === 'failed' && (
-        <div className="city-wait" role="alert">
-          <strong>{t('city.failed')}</strong>
-          <p>{t('city.failedHint')}</p>
-          <button
-            type="button"
-            className="city-main"
-            onClick={() => {
-              resets.current = 0;
-              setProgress('loading');
-              setAttempt(attempt + 1);
-            }}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
-      )}
+      <MapWait progress={progress} onRetry={retry} />
 
       {isReady && (
         <>
@@ -573,18 +416,12 @@ export function CityPage() {
           {hasDay && (
             <div className="city-day-place" data-panel>
               <DayPanel
-                hour={hour}
-                isNow={chosenHour === null}
-                isPlaying={isPlaying}
+                hour={sun.hour}
+                isNow={sun.isNow}
+                isPlaying={sun.isPlaying}
                 isLively={isLively}
-                onHour={(wanted) => {
-                  setIsPlaying(false);
-                  setChosenHour(wanted);
-                }}
-                onPlay={() => {
-                  if (chosenHour === null) setChosenHour(clock.hour);
-                  setIsPlaying(!isPlaying);
-                }}
+                onHour={sun.setHour}
+                onPlay={sun.play}
                 onLively={() => setIsLively(!isLively)}
               />
             </div>
@@ -607,32 +444,12 @@ export function CityPage() {
         </>
       )}
 
-      <footer className="city-credit">
-        <a href="https://www.openstreetmap.org/copyright">{t('city.osm')}</a>
-        <details>
-          <summary>{t('city.about')}</summary>
-          <div>
-            <p>{t('city.aboutText')}</p>
-            <p>{t('city.livelyText')}</p>
-            <p lang="en">
-              Pictures: contains modified Copernicus Sentinel data 2026. Houses: Microsoft Building
-              Footprints and OpenStreetMap, both under the{' '}
-              <a href="https://opendatacommons.org/licenses/odbl/">Open Database License</a>.
-            </p>
-            <p lang="en">
-              Heights: produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus
-              Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and
-              ESA; all rights reserved.
-            </p>
-          </div>
-        </details>
+      <MapCredit>
         <span ref={scaleBar} className="city-scale" aria-hidden="true" />
-      </footer>
+      </MapCredit>
     </main>
   );
 }
-
-const isPhone = () => matchMedia('(max-width: 720px)').matches;
 
 /** A touched place as a start or goal: its name, or what it is close to. */
 function spotOf({ lng, lat, near }: TouchedPlace): Spot {
@@ -663,20 +480,4 @@ function showScale(bar: HTMLElement | null, metresPerPx: number): void {
   const { metres, px } = scaleFor(metresPerPx, 110);
   bar.style.width = `${px}px`;
   bar.textContent = metres < 1000 ? `${metres} m` : `${metres / 1000} km`;
-}
-
-/** Height lines that draw themselves while the real ones load. */
-function Contours() {
-  return (
-    <svg viewBox="0 0 200 120" aria-hidden="true" className="city-contours">
-      {[0, 1, 2, 3, 4].map((ring) => (
-        <path
-          key={ring}
-          pathLength={1}
-          style={{ animationDelay: `${ring * 160}ms` }}
-          d={`M${20 + ring * 14} ${84 - ring * 4}C${40 + ring * 10} ${20 + ring * 11} ${88 + ring * 3} ${40 + ring * 5} ${108} ${26 + ring * 8}S${178 - ring * 13} ${30 + ring * 8} ${180 - ring * 14} ${74 - ring * 2} ${110} ${108 - ring * 9} ${20 + ring * 14} ${84 - ring * 4}`}
-        />
-      ))}
-    </svg>
-  );
 }

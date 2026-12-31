@@ -1,4 +1,6 @@
 import {
+  savedRideSchema,
+  type NewRide,
   pushKeySchema,
   type NewAlert,
   apiErrorSchema,
@@ -196,3 +198,8 @@ export const fetchDevices = (slug: string) =>
   request(z.object({ devices: z.array(deviceSchema) }), 'GET', `${org(slug)}/devices`);
 export const revokeDevice = (slug: string, deviceId: string) =>
   request(nothing, 'DELETE', `${org(slug)}/devices/${deviceId}`);
+
+export const shareRide = (ride: NewRide) =>
+  request(savedRideSchema, 'POST', '/api/city/rides', ride);
+export const withdrawRide = (id: string, deleteCode: string) =>
+  request(nothing, 'DELETE', `/api/city/rides/${id}`, { deleteCode });

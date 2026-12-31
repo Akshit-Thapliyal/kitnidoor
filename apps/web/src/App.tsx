@@ -23,13 +23,21 @@ const CityPage = lazy(() =>
   import('./city/CityPage.tsx').then(({ CityPage }) => ({ default: CityPage })),
 );
 
+const RidePage = lazy(() =>
+  import('./city/RidePage.tsx').then(({ RidePage }) => ({ default: RidePage })),
+);
+
 export function App() {
   const { t, language, setLanguage } = useI18n();
+  const { pathname } = useLocation();
   // The city map fills the whole screen and brings its own controls.
-  if (useLocation().pathname === '/dehradun') {
+  if (pathname.startsWith('/dehradun')) {
     return (
       <Suspense fallback={<p className="notice">{t('common.loading')}</p>}>
-        <CityPage />
+        <Routes>
+          <Route path="/dehradun/ride" element={<RidePage />} />
+          <Route path="*" element={<CityPage />} />
+        </Routes>
       </Suspense>
     );
   }

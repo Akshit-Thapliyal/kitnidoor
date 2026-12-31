@@ -1,10 +1,11 @@
 import { projectionAt } from '@kitnidoor/map';
 import type { ViewPoint } from '@kitnidoor/map/view';
+import { CITY_CENTER } from '@kitnidoor/shared';
 import type { MessageKey } from '../i18n/en.ts';
 import files from './map-version.json';
 import roads from './roads-version.json';
 
-export const CENTER = { lng: 78.04, lat: 30.33 };
+export const CENTER = CITY_CENTER;
 export const projection = projectionAt(CENTER.lng, CENTER.lat);
 /** Browsers keep map files for a year. New files get a new address. */
 export const urlOf = (name: string) => `/map/${name}?v=${files.version}`;
