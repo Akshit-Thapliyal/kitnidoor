@@ -26,11 +26,13 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 | Stage | You can see | Status |
 |---|---|---|
 | 9. Map engine | Dehradun in 3D on our own map, at `/dehradun` | Built twice, on branch `map-engine`. The owner found the first one static, small and hard to move |
-| 10. Routing engine | Tap two places and see the way between them appear | Next |
-| 11. Map matching | A messy GPS trace snaps to the roads it drove | |
-| 12. Network discovery | Routes and stops appear by themselves as rides are added | |
-| 13. Arrivals | Times at discovered stops, with a live score | |
-| 14. One new app | Every page in the new look on the own map, Delhi and MapLibre removed, live | |
+| 10. Directions | From, to, route choices and times by car, scooter or on foot. Opens in flat 2D, with one Map / 3D / Satellite switch | Next |
+| 11. Map matching | A messy GPS trace snaps to the roads it drove, and gives real road speeds | |
+| 12. Network discovery | Bus and Vikram routes and stops appear by themselves as rides are added | |
+| 13. Trip planner | Fastest arrival by walking, bus and Vikram, with changes | |
+| 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, Delhi and MapLibre removed | |
+
+**Direction agreed on 2027-01-01:** the feel and main features of a map app, but with one thing done better than anybody: the fastest way across Dehradun by bus, Vikram and on foot. Left out on purpose: reviews, street photos, voice navigation, other cities. Live traffic is never invented. We learn usual slow hours from recorded rides, and show live delays only while people share rides.
 
 **Biggest risk: real rides.** Stages 11 to 13 can be built and tested on simulated trips, but the claim needs real ones. Target: 3 routes, about 20 rides each, recorded by the owner and friends who agree. Recording should start during stage 11.
 

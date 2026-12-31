@@ -15,10 +15,11 @@ This section wins wherever the rest disagrees. The rest describes the Delhi vers
 | Part | Must do |
 |---|---|
 | M1 Map engine | Draw the valley from Vikasnagar to Rishikesh in 3D, with the high Himalaya as its horizon, from our own files and no other site. Parts load where the reader looks: a first picture needs under 2 MB. No empty corner anywhere. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion. Starts again by itself after the graphics card was reset. Moving cars, clouds and water are decoration, and the page says so |
-| M2 Routing | Shortest way by time between two places on Dehradun's roads, with one-way streets, in under 50 ms. Compared with a plain Dijkstra search on random pairs: always the same cost |
+| M2 Directions | Quickest way by car, scooter or on foot between any two places in the valley, with one-way streets, turns and climbs, and up to two other ways. Under 50 ms per search. Compared with a plain Dijkstra search on random pairs: always the same cost. Runs in the browser, so where somebody goes never leaves their device. Times are marked as estimates until rides were recorded. The map opens flat, and one switch offers Map, 3D and Satellite |
 | M3 Map matching | Raw GPS to the roads driven. Measured on simulated noise, then on real rides |
-| M4 Discovery | Routes and stops from many rides without names. Measured against routes and stops written down by hand |
-| M5 Arrivals | The tested prediction code, learning from discovered routes, with a live score |
+| M4 Discovery | Routes and stops of buses and Vikrams from many rides without names. Measured against routes and stops written down by hand |
+| M5 Trip planner | "Leave now, arrive at 5:42": earliest arrival by walking, bus and Vikram with changes, on discovered routes, with times from the tested prediction code |
+| M6 Usual traffic | Slow hours for each road, learned from recorded rides. Roads without rides show nothing |
 
 **Data rule:** until real rides exist, trips are simulated and every page says so. Accuracy on simulated trips is never shown as accuracy in the city. Riders who record agree first, and only rides are stored, not who rode.
 
