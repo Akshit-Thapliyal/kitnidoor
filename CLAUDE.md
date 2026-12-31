@@ -2,7 +2,7 @@
 
 Live bus arrival times for Dehradun. The centrepiece: KitniDoor finds the city's bus network by itself, from raw GPS of phones on buses, and then predicts arrivals. Map, routing, matching and discovery are our own code. No API keys, no map or routing services. Read `SPEC.md` (section 0 first) and `PLAN.md`.
 
-**Current stage: 11 (map matching) built on branch `map-engine`, not merged.** Next: 12 (network discovery). The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
+**Current stage: 13 (trip planner) built on branch `map-engine`, not merged.** Next: 14 (usual traffic, one finished app). The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -24,8 +24,7 @@ Act as a senior engineer building this with a final-year B.Tech CSE student, who
 - Validate input and handle errors on every endpoint.
 - Every screen needs loading, empty and error states, and must work on mobile and by keyboard.
 - Never weaken or skip a test to make it pass.
-- Never use fake data or stubs without telling the owner.
-- Make small commits with clear messages.
+- Never use fake data or stubs without telling the owner. Make small commits with clear messages.
 - At the end of a stage: say what was built, how to run it, what was tested, what is not verified, and ask the stage's interview questions.
 
 ## Stack
@@ -42,10 +41,10 @@ npm test               # unit and API tests (uses TEST_DATABASE_URL)
 npm run test:e2e       # browser tests (Playwright)
 npm run db:migrate
 npm run db:seed        # refuses to run against production
-npm run load           # measure the server under load
-npm run drive          # drive an invented bus on the local sample route
+npm run load           # measure the server under load (`drive`: an invented bus)
 npm run demo:delhi     # make the simulated Delhi trips
 npm run map:build      # our map files (first `map:fetch`, then `map:pictures`)
+npm run city:example   # the invented example network (`city:measure`, `rides:measure` check it)
 npm run map:roads      # the road network (check it with `npm run routes:measure`)
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
@@ -58,7 +57,8 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - `packages/shared`: Zod schemas and types used by both sides
 - `packages/eta`: distances, stop placement, timetable and predictions. Pure functions only. No database, network or system clock; pass time in
 - `packages/map`: map file format, geometry and camera (pure), and `src/view` (WebGL drawing, browser only)
-- `packages/routing`: road network, costs and search. Pure. Runs in a web worker in the browser
+- `packages/routing`: road network, costs, search and map matching. Pure. Runs in a web worker
+- `packages/transit`: finds routes and stops in rides, and plans trips on them. Pure
 - `tools/map-builder`: raw open data -> map files
 - `tools/recorder`, `tools/simulator`, `tools/evaluate`: scripts for development and measuring
 

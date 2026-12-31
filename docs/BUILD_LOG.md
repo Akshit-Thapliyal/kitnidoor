@@ -19,8 +19,13 @@ A running record, so work can resume after an interruption.
 | 9 | Built on branch `map-engine`, not live. Rebuilt the same day after the owner's review: world of 246 km, satellite pictures, 429,000 houses, trees, moving cars, free camera. Measured on an Intel UHD laptop at desktop and phone screen size. Not tried on a real phone |
 | 10 | Built on branch `map-engine`, not live. Ways by car, scooter and on foot, up to three choices, steps with landmarks, hills on the way. Checked against plain Dijkstra on 158 random trips: same cost each time. Times assume clear roads. Not compared with real drives yet |
 | 11 | Built on branch `map-engine`, not live. On 40 simulated rides, 1 to 5 % of the metres are wrong with a normal phone. The nearest-road method gets 37 to 97 % wrong. Real rides are missing |
+| 12 | Built on branch `map-engine`, not live. On simulated rides, 20 per direction show 87 % of the network, 40 show 96 %. No real rides yet, so the page is empty and offers a marked example |
+| 13 | Built on branch `map-engine`, not live. The planner gives the same answer as trying every combination in 1,500 random cities |
 
 ## Decisions
+- 2027-01-01: a route needs three different rides. Rejected: two. That is easily one person.
+- 2027-01-01: trips use RAPTOR with usual waits, in the browser. Rejected: a server endpoint. It would learn where people go.
+- 2027-01-01: the invented example is never shown by itself. The reader asks for it, and it stays marked.
 - 2027-01-01: rides are matched on the phone, and only places on roads are sent. The server checks them again. Rejected: sending raw GPS. It would show where somebody stands beside the road, and nobody needs that.
 - 2027-01-01: a ride has no owner. Whoever shared it keeps a secret code on the phone to delete it. The price: a lost phone cannot delete.
 - 2027-01-01: ways are searched in the browser, not on the server. It costs the free server nothing, and where people go never leaves their phone. Rejected: contraction hierarchies, which answer faster but would have to be prepared again for each hour of traffic. Plain A* already takes 13 ms.
