@@ -1,0 +1,14 @@
+{
+  "name": "@kitnidoor/transit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@kitnidoor/map": "*",
+    "@kitnidoor/routing": "*"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  }
+}

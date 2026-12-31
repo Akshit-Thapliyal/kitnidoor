@@ -8,11 +8,13 @@
     "evaluate": "node src/run.ts",
     "typecheck": "tsc --noEmit",
     "search": "node src/measure-search.ts",
-    "matching": "node src/measure-matching.ts"
+    "matching": "node src/measure-matching.ts",
+    "discovery": "node src/measure-discovery.ts"
   },
   "dependencies": {
     "@kitnidoor/eta": "*",
     "@kitnidoor/map": "*",
-    "@kitnidoor/routing": "*"
+    "@kitnidoor/routing": "*",
+    "@kitnidoor/transit": "*"
   }
 }
