@@ -10,11 +10,11 @@ This section wins wherever the rest disagrees. The rest describes the Delhi vers
 
 **Everything that thinks is our own code:** map engine, routing, map matching, network discovery, prediction. No API key and no outside service while the app runs.
 
-**What is not ours, and we say so:** the map data (© OpenStreetMap contributors, ODbL), the heights (Copernicus GLO-30) and general tools (React, Fastify, PostgreSQL). Finding routes from GPS has been researched before (EasyTracker, 2011). We say "built and measured", never "first".
+**What is not ours, and we say so:** the map data (© OpenStreetMap contributors, ODbL), the heights (Copernicus GLO-30), the satellite pictures (Copernicus Sentinel-2), most house outlines (Microsoft Building Footprints, ODbL) and general tools (React, Fastify, PostgreSQL). Finding routes from GPS has been researched before (EasyTracker, 2011). We say "built and measured", never "first".
 
 | Part | Must do |
 |---|---|
-| M1 Map engine | Draw Dehradun in 3D from our own files under 2 MB, without another site. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion |
+| M1 Map engine | Draw the valley from Vikasnagar to Rishikesh in 3D, with the high Himalaya as its horizon, from our own files and no other site. Parts load where the reader looks: a first picture needs under 2 MB. No empty corner anywhere. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion. Starts again by itself after the graphics card was reset. Moving cars, clouds and water are decoration, and the page says so |
 | M2 Routing | Shortest way by time between two places on Dehradun's roads, with one-way streets, in under 50 ms. Compared with a plain Dijkstra search on random pairs: always the same cost |
 | M3 Map matching | Raw GPS to the roads driven. Measured on simulated noise, then on real rides |
 | M4 Discovery | Routes and stops from many rides without names. Measured against routes and stops written down by hand |

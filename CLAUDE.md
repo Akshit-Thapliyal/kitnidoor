@@ -47,7 +47,7 @@ npm run load           # measure the server under load
 npm run drive          # drive an invented bus on the local sample route
 npm run record         # save the public vehicle feed to data/
 npm run demo:delhi     # make the simulated Delhi trips
-npm run map:build      # our map files (first `map:fetch` for raw data in data/)
+npm run map:build      # our map files (first `map:fetch`, then `map:pictures`)
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
 
@@ -92,7 +92,7 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 
 ## Design
 
-- Map: our own engine, with OpenStreetMap data and Copernicus heights, both credited on the map. Say that hills are drawn 1.5 times too high. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
+- Map: our own engine, with data from OpenStreetMap, Microsoft (houses) and Copernicus (heights, pictures), all credited on the map. Say that hills are drawn 1.5 times too high, and that cars, clouds and water are decoration. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
 - New pages follow `apps/web/src/city`: the living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. See SPEC section 10.
 - Yellow is for the main action and live state only. Route colours only identify routes.
 - Use the variables at the top of `styles.css`, not new colours. Motion must stop with the reduced-motion setting.

@@ -104,6 +104,7 @@ Open http://localhost:5173. The seed adds a sample workspace. Its login is in `a
 ## Data credits
 
 - Map data © OpenStreetMap contributors, ODbL. Tiles by OpenFreeMap and OpenMapTiles.
+- The 3D map of Dehradun: © OpenStreetMap contributors and Microsoft Building Footprints, both ODbL. Pictures contain modified Copernicus Sentinel data 2026. Heights: Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Recorded trips in the evaluation: [reclaim.city](https://github.com/reclaimchennai/apsrtc), ODbL.
 - The demo's buses are simulated. Their speeds come from [reclaim.city](https://reclaim.city), CC BY 4.0, and their roads from OpenStreetMap, ODbL.
 - Usual road speeds: [reclaim.city](https://reclaim.city), CC BY 4.0.

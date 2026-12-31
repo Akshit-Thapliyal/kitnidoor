@@ -25,7 +25,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 
 | Stage | You can see | Status |
 |---|---|---|
-| 9. Map engine | Dehradun in 3D on our own map, at `/dehradun` | Built, on branch `map-engine` |
+| 9. Map engine | Dehradun in 3D on our own map, at `/dehradun` | Built twice, on branch `map-engine`. The owner found the first one static, small and hard to move |
 | 10. Routing engine | Tap two places and see the way between them appear | Next |
 | 11. Map matching | A messy GPS trace snaps to the roads it drove | |
 | 12. Network discovery | Routes and stops appear by themselves as rides are added | |
