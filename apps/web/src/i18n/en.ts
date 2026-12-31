@@ -190,7 +190,7 @@ export const en = {
   'accuracy.title': 'How accurate are the times?',
   'accuracy.lead': 'On average the bus came {n} seconds earlier or later than predicted.',
   'accuracy.data':
-    'Measured on {predictions} predictions for {trips} real city bus trips in Andhra Pradesh, on days the method had never seen.',
+    'Measured on {predictions} predictions for {trips} real city bus trips in India, on days the method had never seen.',
   'accuracy.compare': 'Average error, in seconds',
   'accuracy.compareHint': 'Shorter is better.',
   'accuracy.A': 'Straight line at 20 km/h',
@@ -221,7 +221,7 @@ export const en = {
   'accuracy.limit2': 'It was measured when buses left a stop, not between stops.',
   'accuracy.limit3':
     'Many buses had missing GPS times. Trips with fewer than half of their stops were left out.',
-  'accuracy.source': 'Data: reclaim.city, APSRTC archive (ODbL)',
+  'accuracy.source': 'Data and its source: reclaim.city (ODbL)',
   'accuracy.rules': 'The rules, written before the results',
   'leave.walk': 'Your walk to the stop',
   'leave.minutes': '{n} min',

@@ -187,7 +187,7 @@ export const hi: Record<MessageKey, string> = {
   'accuracy.title': 'बताया गया समय कितना सही होता है?',
   'accuracy.lead': 'औसतन बस बताए गए समय से {n} सेकंड पहले या बाद में आई।',
   'accuracy.data':
-    'आंध्र प्रदेश की {trips} असली सिटी बस यात्राओं पर {predictions} अनुमानों से मापा गया। ये दिन इस तरीके ने पहले कभी नहीं देखे थे।',
+    'भारत की {trips} असली सिटी बस यात्राओं पर {predictions} अनुमानों से मापा गया। ये दिन इस तरीके ने पहले कभी नहीं देखे थे।',
   'accuracy.compare': 'औसत ग़लती, सेकंड में',
   'accuracy.compareHint': 'जितना कम, उतना अच्छा।',
   'accuracy.A': 'सीधी रेखा, 20 किमी/घंटा',
@@ -217,7 +217,7 @@ export const hi: Record<MessageKey, string> = {
     'इसमें एक बस कंपनी, {routes} रूट और जाँच के तीन दिन हैं। आपके रूट पर नतीजा बेहतर या कमज़ोर हो सकता है।',
   'accuracy.limit2': 'इसे बस के स्टॉप से निकलते समय मापा गया, स्टॉप के बीच में नहीं।',
   'accuracy.limit3': 'कई बसों के GPS समय नहीं थे। जिन यात्राओं में आधे से कम स्टॉप दर्ज थे, उन्हें छोड़ दिया गया।',
-  'accuracy.source': 'डेटा: reclaim.city, APSRTC संग्रह (ODbL)',
+  'accuracy.source': 'डेटा और उसका स्रोत: reclaim.city (ODbL)',
   'accuracy.rules': 'नियम, जो नतीजों से पहले लिखे गए (अंग्रेज़ी)',
   'leave.walk': 'स्टॉप तक आपका पैदल रास्ता',
   'leave.minutes': '{n} मिनट',
