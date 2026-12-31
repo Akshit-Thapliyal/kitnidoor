@@ -1,0 +1,14 @@
+{
+  "name": "@kitnidoor/map-builder",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node src/fetch-osm.ts",
+    "build": "node src/build.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@kitnidoor/map": "*"
+  }
+}
