@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
-import { Link, NavLink, Route, Routes, useNavigate } from 'react-router';
+import { lazy, Suspense } from 'react';
+import { Link, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { logOut } from './api.ts';
 import { APP_NAME } from './config.ts';
 import { useI18n } from './i18n/index.tsx';
@@ -17,8 +18,21 @@ import { TripPage, TripsPage } from './pages/TripPages.tsx';
 import { WorkspacePage } from './pages/WorkspacePage.tsx';
 import { useMe, useSetMe } from './session.ts';
 
+/** Loaded only when it is opened: other pages do not need the map engine. */
+const CityPage = lazy(() =>
+  import('./city/CityPage.tsx').then(({ CityPage }) => ({ default: CityPage })),
+);
+
 export function App() {
   const { t, language, setLanguage } = useI18n();
+  // The city map fills the whole screen and brings its own controls.
+  if (useLocation().pathname === '/dehradun') {
+    return (
+      <Suspense fallback={<p className="notice">{t('common.loading')}</p>}>
+        <CityPage />
+      </Suspense>
+    );
+  }
   return (
     <>
       <a className="skip-link" href="#main">

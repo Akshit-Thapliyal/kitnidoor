@@ -31,7 +31,7 @@ const MAP_HOST = 'https://tiles.openfreemap.org';
  */
 const MAX_REQUESTS_PER_MINUTE = 3000;
 /** Everything else can lead to a school, so search engines are asked to leave it out. */
-const PUBLIC_PAGES = new Set(['/', '/accuracy', '/demo', '/r/demo', '/robots.txt']);
+const PUBLIC_PAGES = new Set(['/', '/accuracy', '/dehradun', '/demo', '/r/demo', '/robots.txt']);
 const ROUTING_HOST = 'https://routing.openstreetmap.de';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 

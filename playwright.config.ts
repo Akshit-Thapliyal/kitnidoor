@@ -13,6 +13,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     // CI downloads its own browser. Elsewhere, the installed Chrome saves that download.
     ...(!process.env.CI && { channel: 'chrome' }),
+    // Machines without a graphics card draw the 3D map with the processor. Chrome wants to be asked.
+    launchOptions: { args: process.env.CI ? ['--enable-unsafe-swiftshader'] : [] },
   },
   projects: [
     { name: 'phone', use: { ...devices['Pixel 7'] } },

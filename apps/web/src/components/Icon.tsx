@@ -16,6 +16,9 @@ const PATHS = {
   forward: 'M5 12h14M13 6l6 6-6 6',
   chart: 'M4 19h16M7 15l4-5 3 3 5-7',
   back: 'M19 12H5M11 6l-6 6 6 6',
+  plus: 'M12 5v14M5 12h14',
+  minus: 'M5 12h14',
+  search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
 } as const;
 
 /** Decorative. The button or link around it must have its own words. */
