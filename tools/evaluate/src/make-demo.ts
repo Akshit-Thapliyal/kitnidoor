@@ -108,6 +108,20 @@ const short = (point: Point): [number, number] => {
   return [Number(lng.toFixed(5)), Number(lat.toFixed(5))];
 };
 
+/** A stop this close to the straight way between its neighbours is moved to it. */
+const BESIDE_M = 700;
+/** Without this, a bus would leave its road for a stop around the corner and come back. */
+function besideRoad(places: readonly Point[], at: number): Point {
+  const [before, place, after] = [places[at - 1], places[at]!, places[at + 1]];
+  if (!before || !after) return place;
+  const [from, to] = [index.nearest(before, isForBuses), index.nearest(after, isForBuses)];
+  const way = from && to && router.find(costs, from, to);
+  if (!way) return place;
+  const awayM = ([x, y]: Point) => Math.hypot(x - place[0], y - place[1]);
+  const closest = lineOf(net, way).reduce((a, b) => (awayM(b) < awayM(a) ? b : a));
+  return awayM(closest) < BESIDE_M ? closest : place;
+}
+
 /** A bus does not turn back at a stop. This many seconds make every other way better. */
 const TURN_BACK_S = 900;
 
@@ -117,8 +131,9 @@ const TURN_BACK_S = 900;
  * make the whole line quickest are kept.
  */
 function findRoad(places: readonly Place[]) {
-  const options = places.map(([name, lng, lat]) => {
-    const near = index.around(projection.toMetres(lng, lat), isForBuses);
+  const wanted = places.map(([, lng, lat]) => projection.toMetres(lng, lat));
+  const options = places.map(([name], at) => {
+    const near = index.around(besideRoad(wanted, at), isForBuses);
     if (near.length === 0) throw new Error(`No road for buses at ${name}`);
     return near;
   });

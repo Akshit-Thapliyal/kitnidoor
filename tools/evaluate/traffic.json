@@ -10,7 +10,7 @@
       "learned": 12.7,
       "perfect": 7.4,
       "offFromTruth": 6.9,
-      "ms": 17
+      "ms": 18
     },
     {
       "ridesPerDirection": 10,
@@ -19,7 +19,7 @@
       "learned": 11,
       "perfect": 7.4,
       "offFromTruth": 7,
-      "ms": 28
+      "ms": 26
     },
     {
       "ridesPerDirection": 20,
@@ -28,7 +28,7 @@
       "learned": 9.1,
       "perfect": 7.3,
       "offFromTruth": 6.5,
-      "ms": 49
+      "ms": 46
     },
     {
       "ridesPerDirection": 40,
@@ -37,7 +37,7 @@
       "learned": 7.9,
       "perfect": 7.3,
       "offFromTruth": 6.5,
-      "ms": 60
+      "ms": 62
     }
   ]
 }

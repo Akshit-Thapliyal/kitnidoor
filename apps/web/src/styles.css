@@ -181,7 +181,7 @@ h3 {
   display: flex;
   margin-left: auto;
 }
-@media (max-width: 24rem) {
+@media (max-width: 26rem) {
   .site-header :is(a, button) {
     padding: 0 0.6rem;
   }
@@ -773,7 +773,7 @@ button:has(.icon),
   font-weight: 600;
 }
 .link-phone {
-  max-width: 34rem;
+  max-width: 32rem;
   margin: 0 auto;
   padding: 1rem;
 }
