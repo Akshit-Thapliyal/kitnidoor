@@ -296,7 +296,11 @@ export const positionPings = pgTable(
     distanceM: doublePrecision('distance_m'),
     rejectedReason: text('rejected_reason', { enum: ['low_accuracy', 'too_old', 'jump'] }),
   },
-  (table) => [index('position_pings_trip_time_idx').on(table.tripId, table.recordedAt)],
+  (table) => [
+    index('position_pings_trip_time_idx').on(table.tripId, table.recordedAt),
+    // Old locations are deleted every minute, over all trips.
+    index('position_pings_time_idx').on(table.recordedAt),
+  ],
 );
 
 export const stopEvents = pgTable(

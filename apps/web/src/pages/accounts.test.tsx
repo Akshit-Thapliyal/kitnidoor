@@ -197,3 +197,39 @@ it('sends a signed-out driver to log in, then back to the drive page', async () 
   press('Log in');
   expect(await screen.findByRole('heading', { name: 'Drive a bus' })).toBeTruthy();
 });
+
+it('goes on ending a trip after a reload, and does not read the location again', async () => {
+  const activeTrip = {
+    id: '9d1f3f4e-7c0b-4a55-9b0e-3a4d3f1b7a01',
+    lineId: '7b8f6c0e-6f0a-4c53-9d7a-0d7f3b6a1c11',
+    routeName: 'North loop',
+    routeCode: 'N1',
+    routeColor: '#123456',
+    vehicle: 'Bus 4',
+    driver: 'Asha',
+    plannedStartAt: null,
+    startedAt: '2027-01-01T03:00:00.000Z',
+    lastPointAt: null,
+    endedAt: null,
+    endReason: null,
+  };
+  localStorage.setItem('kitnidoor.driving', activeTrip.id);
+  localStorage.setItem('kitnidoor.ending', activeTrip.id);
+  const watchPosition = vi.fn();
+  vi.stubGlobal('isSecureContext', true);
+  vi.stubGlobal('navigator', { ...navigator, geolocation: { watchPosition, clearWatch: vi.fn() } });
+  let hasEnded = false;
+  openApp('/w/campus/drive', {
+    [ME]: { body: signedIn('driver') },
+    'GET /api/orgs/campus/driver': () => ({
+      body: { ...driverHome, activeTrip: hasEnded ? null : activeTrip },
+    }),
+    [`POST /api/orgs/campus/trips/${activeTrip.id}/end`]: () => {
+      hasEnded = true;
+      return { status: 204 };
+    },
+  });
+  expect(await screen.findByText(/Trip ended/)).toBeTruthy();
+  expect(watchPosition).not.toHaveBeenCalled();
+  expect(localStorage.getItem('kitnidoor.ending')).toBeNull();
+});

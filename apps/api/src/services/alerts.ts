@@ -100,7 +100,8 @@ export async function sendAlerts(
   db: Database,
   push: PushSender,
   trip: RunningTrip,
-  arrivals: LiveTrip['arrivals'],
+  /** Off its road, a bus still has stops ahead, but nobody knows when it will be there. */
+  { arrivals, ahead }: { arrivals: LiveTrip['arrivals']; ahead: ReadonlySet<string> },
   open: ReadonlySet<IncidentKind>,
   now: Date,
   onError: (error: unknown) => void,
@@ -115,15 +116,13 @@ export async function sendAlerts(
 
   const serve = async (alert: AlertRow) => {
     const arrival = arrivals.find(({ stopId }) => stopId === alert.stopId);
-    // It has passed this stop, or nobody knows when it comes.
-    if (!arrival) return;
+    if (!arrival && !ahead.has(alert.stopId)) return;
     const before = sent.filter(({ alertId }) => alertId === alert.id);
     // This person has left for another bus already.
     if (before.some(({ kind, tripId }) => kind === 'leave' && tripId !== trip.id)) return;
-    const { etaS, leaveS } = arrival;
-    const isDue = leaveS - alert.walkS <= CHECK_EVERY_S;
+    const isDue = arrival && arrival.leaveS - alert.walkS <= CHECK_EVERY_S;
     // Someone who needs much longer than the bus would run for nothing.
-    const isTooLate = etaS < alert.walkS / 2;
+    const isTooLate = arrival && arrival.etaS < alert.walkS / 2;
     const due: Notice[] = [...(isDue && !isTooLate ? (['leave'] as const) : []), ...problems];
     for (const kind of due) {
       if (before.some((message) => message.tripId === trip.id && message.kind === kind)) continue;
@@ -133,7 +132,9 @@ export async function sendAlerts(
       }
       // Claimed before sending: after a crash, a missing message is better than a repeated one.
       if (!(await claimMessage(db, alert.id, trip.id, kind, now))) continue;
-      if ((await push.send(alert, writeMessage(alert, trip, kind, etaS))) === 'gone') {
+      if (
+        (await push.send(alert, writeMessage(alert, trip, kind, arrival?.etaS ?? 0))) === 'gone'
+      ) {
         await deleteAlerts(db, alert.endpoint);
         return;
       }

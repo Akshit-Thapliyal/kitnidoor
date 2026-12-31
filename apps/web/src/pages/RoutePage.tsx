@@ -8,7 +8,7 @@ import { LeaveBy } from '../components/LeaveBy.tsx';
 import { DemoNotice } from '../components/DemoNotice.tsx';
 import { BusStatus } from '../components/BusStatus.tsx';
 import { Icon } from '../components/Icon.tsx';
-import { LoadError } from '../components/QueryState.tsx';
+import { AccessError } from '../components/AccessError.tsx';
 import { RouteBadge } from '../components/RouteBadge.tsx';
 import { RouteStrip } from '../components/RouteStrip.tsx';
 import { StopCard } from '../components/StopCard.tsx';
@@ -59,7 +59,7 @@ export function RoutePage() {
   if (!query.data || error instanceof ApiRequestError) {
     return error ? (
       <div className="page">
-        <LoadError error={error} onRetry={() => void query.refetch()} />
+        <AccessError error={error} onRetry={() => void query.refetch()} />
       </div>
     ) : (
       <RouteSkeleton />

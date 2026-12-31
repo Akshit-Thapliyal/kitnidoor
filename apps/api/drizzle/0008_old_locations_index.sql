@@ -1,0 +1,1 @@
+CREATE INDEX "position_pings_time_idx" ON "position_pings" USING btree ("recorded_at");

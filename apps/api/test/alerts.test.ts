@@ -262,6 +262,27 @@ describe('alerts', () => {
     expect(sent.map(({ message }) => message.body)).toEqual(['It is running late.']);
   });
 
+  it('mention a bus that has left its road, except to people whose stop it has passed', async () => {
+    const [first = ''] = await stopIds();
+    await context.db
+      .update(trips)
+      .set({ startedAt: inSeconds(-200) })
+      .where(eq(trips.id, tripId));
+    await send(testPoint(300, { recordedAt: inSeconds(-100).toISOString() }));
+    await subscribe();
+    await subscribe(new Browser(context), { stopId: first });
+    const away = (seconds: number) =>
+      testPoint(0, {
+        location: [77.206, 28.603],
+        recordedAt: inSeconds(-seconds).toISOString(),
+      });
+    await send(away(70), away(2));
+    await check();
+    await check();
+    expect(await openKinds()).toEqual(['off_route']);
+    expect(sent.map(({ message }) => message.body)).toEqual(['It has left its usual road.']);
+  });
+
   it('are deleted when the browser has taken its permission back, or by its owner', async () => {
     const endpoint = await subscribe();
     const stored = () =>

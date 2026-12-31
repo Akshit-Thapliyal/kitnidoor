@@ -140,7 +140,7 @@ it('closes the page to someone whose access was taken away', async () => {
   isAllowed = false;
   act(() => FakeSocket.all.at(-1)?.close());
   const alert = await screen.findByRole('alert');
-  expect(alert.textContent).toContain('This was not found, or you do not have access.');
+  expect(alert.textContent).toContain('This page may be private');
   expect(screen.queryByText('Last stop')).toBeNull();
 });
 
@@ -214,4 +214,16 @@ it('makes no promise when it is already late to leave', async () => {
   show({ trips: [trip({ basis: learned })] }, route, `?stop=${LAST}`);
   expect(await leave(/^You may miss this bus$/)).toBeTruthy();
   expect(screen.queryByText(/About 9 in 10/)).toBeNull();
+});
+
+it.each(['', `/routes/${ROUTE_ID}`])('offers a login for a private page (%s)', async (path) => {
+  const missing = apiError(404, 'not_found');
+  openApp(`/r/campus${path}`, {
+    'GET /api/auth/me': { body: visitor },
+    'GET /api/rider/campus': missing,
+    [`GET ${ADDRESS}`]: missing,
+    [`GET ${ADDRESS}/live`]: missing,
+  });
+  await userEvent.click(await screen.findByRole('link', { name: 'Log in to see it' }));
+  expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
 });

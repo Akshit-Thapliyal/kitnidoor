@@ -67,6 +67,10 @@ export const en = {
   'signup.title': 'Create a workspace',
   'signup.submit': 'Create workspace',
   'signup.haveAccount': 'I already have an account',
+  'private.title': 'This page may be private',
+  'private.hint':
+    'Log in if you were invited. If you still cannot see it, check the link you were given.',
+  'private.login': 'Log in to see it',
   'login.title': 'Log in',
   'login.submit': 'Log in',
   'login.forgot': 'Forgot your password? Ask the owner of your workspace for a reset link.',

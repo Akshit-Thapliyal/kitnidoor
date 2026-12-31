@@ -126,6 +126,13 @@ describe('leaving the route', () => {
     expect(back.events.map((event) => event.stopIndex)).toEqual([1, 1]);
   });
 
+  it('allows 100 m, because drawn lines and GPS are both inexact', () => {
+    const { progress } = drive([fix(0, at(1000)), fix(20, at(1100, 90))]);
+    expect(progress.offRouteSinceMs).toBeNull();
+    expect(progress.distanceM).toBeCloseTo(1100, 0);
+    expect(drive([fix(0, at(1000, 110))]).progress.offRouteSinceMs).toBe(0);
+  });
+
   it('starts again when the driver goes back to the beginning', () => {
     const fixes = [fix(0, at(2500)), ...[1, 2, 3, 4, 5, 6].map((n) => fix(n * 100, at(n * 20)))];
     const { distances } = drive(fixes);

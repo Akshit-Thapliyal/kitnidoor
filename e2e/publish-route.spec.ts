@@ -60,7 +60,7 @@ test('a new owner publishes a route with the keyboard, and a visitor sees it', a
   const context = await browser.newContext();
   const visitor = await context.newPage();
   await visitor.goto(link ?? '');
-  const workspaceIsPrivate = visitor.getByText('This was not found, or you do not have access.');
+  const workspaceIsPrivate = visitor.getByRole('heading', { name: 'This page may be private' });
   await expect(workspaceIsPrivate).toBeVisible();
 
   await page.getByRole('button', { name: 'Let anyone with the link see buses' }).click();

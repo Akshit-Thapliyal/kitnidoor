@@ -57,6 +57,13 @@
       "when": 1798669030232,
       "tag": "0007_incidents_and_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798692360751,
+      "tag": "0008_old_locations_index",
+      "breakpoints": true
     }
   ]
 }

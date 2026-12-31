@@ -9,6 +9,9 @@ import { PointSender } from './sender.ts';
 const POINT_EVERY_MS = 4_500;
 const SEND_EVERY_MS = 5_000;
 
+/** The trip that the driver has ended on this phone, until the server knows it too. */
+const ENDING_KEY = 'kitnidoor.ending';
+
 export type DrivingProblem = MessageKey | ApiRequestError;
 
 export interface Driving {
@@ -63,7 +66,7 @@ export function useDriving(
     isOffline: false,
     problem: null,
   });
-  const [isEnding, setIsEnding] = useState(false);
+  const [isEnding, setIsEnding] = useState(() => localStorage.getItem(ENDING_KEY) === tripId);
   const change = useCallback(
     (update: Partial<typeof state>) => setState((before) => ({ ...before, ...update })),
     [],
@@ -76,12 +79,19 @@ export function useDriving(
   const sendNow = useRef<() => void>(() => undefined);
   const onEndedRef = useRef(onEnded);
   useEffect(() => {
-    onEndedRef.current = onEnded;
+    onEndedRef.current = () => {
+      localStorage.removeItem(ENDING_KEY);
+      onEnded();
+    };
   });
   useScreenOn(!isEnding && !source.worksInBackground);
 
   useEffect(() => {
-    if (isEnding) return;
+    if (isEnding) {
+      // After a reload, Android may still be sharing from before.
+      source.clean?.();
+      return;
+    }
     let lastPointMs = 0;
     return source.watch(
       ({ location, accuracyM, atMs }) => {
@@ -147,5 +157,9 @@ export function useDriving(
     };
   }, [tools, slug, tripId, isEnding, change]);
 
-  return { ...state, isEnding, end: () => setIsEnding(true) };
+  const end = () => {
+    localStorage.setItem(ENDING_KEY, tripId);
+    setIsEnding(true);
+  };
+  return { ...state, isEnding, end };
 }

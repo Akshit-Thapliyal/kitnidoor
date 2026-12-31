@@ -56,7 +56,7 @@ How each part works and why: [docs/learn](docs/learn). The [five biggest decisio
 |---|---|
 | [Load](docs/load-test.md) | 200 buses and 1,000 viewers on a laptop: 95% of updates on screen within 0.3 s, none lost |
 | [Security](docs/security.md) | Checked on the live site. Two faults found and fixed, and what is not done |
-| Accessibility | Automatic checks of every kind of page in both themes, and a keyboard-only test. No screen reader pass yet |
+| Accessibility | Automatic checks of the main pages in both themes, and a keyboard-only test. No screen reader pass yet |
 | Tests | 286 unit and API tests, 12 browser tests, and an Android emulator with a locked screen |
 
 ## Run it
@@ -96,7 +96,7 @@ Open http://localhost:5173. The seed adds a sample workspace. Its login is in `a
 
 ## Known limits
 
-- **Not tried on a real phone yet.** The Android app runs in an emulator with a locked screen on every change. One of those runs failed for a reason not yet known. Battery savers of phone makers can only be tested on real phones.
+- **Not tried on a real phone yet.** The Android app runs in an emulator with a locked screen whenever the driving code changes. One of those runs failed for a reason not yet known. Battery savers of phone makers can only be tested on real phones.
 - The accuracy was measured on city buses of one operator, on three days. A school route may differ.
 - Free hosting: one server, and it sleeps after 15 minutes without visitors.
 - The limits for "stalled" and "off route" come from reasoning, not from data.

@@ -6,7 +6,10 @@ export interface Link {
 
 const KEY = 'kitnidoor.link';
 
-/** Kept in the app's private storage, which is left out of device backups (see the manifest). */
+/**
+ * Kept in the app's private storage, which is left out of device backups (see the manifest). Not in
+ * the system keystore, because the location plugin needs a readable copy anyway (docs/security.md).
+ */
 export function readLink(): Link | null {
   try {
     const { slug, token } = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Link>;

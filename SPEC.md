@@ -292,7 +292,7 @@ The WebSocket sends a full snapshot on subscribe, then updates. After a reconnec
 - Content Security Policy enabled. No secrets in the web bundle.
 - Driver location is recorded only during trips and deleted after 14 days. Precise locations and tokens never go in logs.
 - **Schools:** no child data is stored; access is per route; locations show only during trips. Private pages are not indexed by search engines. A real school pilot would first need a review against India's data protection law, which this project does not claim to have done.
-- The Android app stores its token in the system keystore and accepts HTTPS only.
+- The Android app accepts HTTPS only. Its token is in the app's private storage, which other apps cannot read and backups leave out, and not in the system keystore: the location plugin needs a readable copy to go on after Android stops the app. The token can only drive in one workspace, and an owner can cancel it.
 - The APK signing key is never committed, and a backup is kept offline. Each release lists a SHA-256 checksum.
 
 ## 10. Visual direction: transit signage

@@ -21,6 +21,10 @@ Done on 31 December 2026 against section 9 of [SPEC.md](../SPEC.md). "Live" mean
 - **Private pages were not hidden from search engines**, although the spec asks for it.
 - **A limit that was too low is also a fault:** the sixteenth visitor behind one school's address was refused.
 
+## Different from the first plan
+
+- **The Android token is not in the system keystore.** The location plugin keeps its own readable copy, because it must go on sending after Android has stopped the app. A second, encrypted copy would only look safer. What protects the token: other apps cannot read private storage, backups leave it out, it can only drive in one workspace, and an owner can cancel it at once. Someone with a rooted phone in their hand can read it.
+
 ## Not done
 
 - No outside person has tested it.

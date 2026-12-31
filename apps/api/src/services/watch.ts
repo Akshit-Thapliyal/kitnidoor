@@ -73,7 +73,11 @@ export async function checkTrips(
         if (opened.length + closed.length > 0) hub.publish(org.id, lineId);
         for (const kind of opened) open.add(kind);
         for (const kind of closed) open.delete(kind);
-        await sendAlerts(db, push, trip, arrivals, open, now, onError);
+        const reachedM = trip.progress.distanceM ?? 0;
+        const ahead = new Set(
+          route.stops.filter(({ distanceM }) => distanceM > reachedM).map(({ id }) => id),
+        );
+        await sendAlerts(db, push, trip, { arrivals, ahead }, open, now, onError);
       }
     } catch (error) {
       // One broken route or push service must not stop the checks of all other buses.

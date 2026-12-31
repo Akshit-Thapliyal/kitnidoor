@@ -11,7 +11,7 @@ const MAX_SPEED_MPS = 150 / 3.6;
 /** Points less exact than this are not used. */
 const MAX_FIX_ACCURACY_M = 100;
 /** Further from the line than this, the bus is not on its route. */
-export const MAX_ROUTE_OFFSET_M = 60;
+export const MAX_ROUTE_OFFSET_M = 100;
 /** GPS moves around while a bus stands still, so a small step back is not a real one. */
 const BACKWARD_SLACK_M = 50;
 /** A bus counts as at a stop from this far before it until this far after it. */
