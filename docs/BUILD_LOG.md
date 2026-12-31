@@ -17,8 +17,11 @@ A running record, so work can resume after an interruption.
 | 7 | Built: simulated buses on real Delhi roads. A first version replayed recorded trips from Visakhapatnam, and the owner wanted only Delhi. Not yet tried by 3 people who have never seen it |
 | 8 | Built. Load, accessibility and security results are in docs. The screen reader pass and restoring a backup wait for the owner |
 | 9 | Built on branch `map-engine`, not live. Rebuilt the same day after the owner's review: world of 246 km, satellite pictures, 429,000 houses, trees, moving cars, free camera. Measured on an Intel UHD laptop at desktop and phone screen size. Not tried on a real phone |
+| 10 | Built on branch `map-engine`, not live. Ways by car, scooter and on foot, up to three choices, steps with landmarks, hills on the way. Checked against plain Dijkstra on 158 random trips: same cost each time. Times assume clear roads. Not compared with real drives yet |
 
 ## Decisions
+- 2027-01-01: ways are searched in the browser, not on the server. It costs the free server nothing, and where people go never leaves their phone. Rejected: contraction hierarchies, which answer faster but would have to be prepared again for each hour of traffic. Plain A* already takes 13 ms.
+- 2027-01-01: the map opens flat, as people expect of a map. From straight above it is drawn in calm colours, and turns into the 3D picture as it tilts.
 - 2026-12-31: the map is streamed in tiles instead of two files. 23 MB in the repository buys satellite detail and 429,000 houses. Rejected: drawing the ground from vector areas only, as before. Open data for Dehradun is too thin for that.
 - 2026-12-31: new direction. Dehradun, no API keys, own map, routing, matching and discovery. The owner chose the order and wants a completely new, far richer look.
 - Local and test database is PGlite with PostGIS (nothing to install). CI also runs against a real PostGIS server.
