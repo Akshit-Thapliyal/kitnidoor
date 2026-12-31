@@ -119,7 +119,7 @@ Roles: **owner** (everything), **dispatcher** (routes, vehicles, trips), **drive
 ### F7. Public demo
 
 - F7.1 "Try the demo" opens a read-only dispatcher view and a rider page without sign-up.
-- F7.2 The demo shows Delhi first: **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data. A second city, Visakhapatnam, replays **real recorded trips** with shifted times. Every page carries a permanent label, "Simulated buses" or "Replay of recorded trips", naming the source. Recorded Delhi buses are used only if their licence allows republishing.
+- F7.2 The demo shows **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data, under a permanent "Simulated buses" label naming the source. Recorded Delhi buses are used only if their licence allows republishing.
 - F7.3 The replay runs only while someone is watching, to stay within free limits.
 - F7.4 It uses no logo of DTC or any Delhi government body and does not present itself as an official service.
 - F7.5 The demo includes a sample school workspace seen as a parent, clearly marked as invented.

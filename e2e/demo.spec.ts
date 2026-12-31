@@ -19,9 +19,6 @@ test('the demo shows the dispatcher and the parent view, and offers nothing to c
   await expect(page.getByRole('heading', { name: 'On the road now' })).toBeVisible();
   await expect(page.getByText(/buses need attention|No problems right now/)).toBeVisible();
   await expect(page.getByRole('button', { name: /^End/ })).toHaveCount(0);
-  await page.getByRole('link', { name: 'Visakhapatnam' }).click();
-  await expect(page.getByText('Replay of recorded trips')).toBeVisible();
-  await expect(page.getByText(/buses need attention|No problems right now/)).toBeVisible();
   await page.getByRole('link', { name: 'Parent' }).click();
   await expect(page.getByRole('heading', { name: 'Sample School (invented)' })).toBeVisible();
   await page.getByRole('link', { name: /School bus 3/ }).click();

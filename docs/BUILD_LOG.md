@@ -14,7 +14,7 @@ A running record, so work can resume after an interruption.
 | 4 | Built. Driven on an Android emulator: locked for 3 minutes, largest gap 5.6 s, stop passed without signal off by 1.9 s. Not tried on a real phone |
 | 5 | Done. Error 93 s against 189 s for average speed, on test days. A new route needs 20 trips |
 | 6 | Built. A real push message reached Chrome through Google's push service. Not tried on a phone |
-| 7 | Built: replay of 52 recorded trips from Visakhapatnam. Not yet tried by 3 people who have never seen it |
+| 7 | Built: simulated buses on real Delhi roads. A first version replayed recorded trips from Visakhapatnam, and the owner wanted only Delhi. Not yet tried by 3 people who have never seen it |
 | 8 | Built. Load, accessibility and security results are in docs. The screen reader pass and restoring a backup wait for the owner |
 
 ## Decisions

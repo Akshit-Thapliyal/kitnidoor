@@ -111,17 +111,10 @@ export const hi: Record<MessageKey, string> = {
   'departure.tomorrow': 'कल',
   'demo.try': 'डेमो देखें',
   'demo.simulated': 'काल्पनिक बसें',
-  'demo.recorded': 'रिकॉर्ड की गई यात्राओं का रीप्ले',
-  'demo.about.simulated':
+  'demo.about':
     'दिल्ली की असली सड़कों पर काल्पनिक बसें। ये उतनी ही तेज़ चलती हैं, जितनी असली बसें उस समय वहाँ आम तौर पर चलती हैं।',
-  'demo.about.recorded':
-    'विशाखापत्तनम की असली सिटी बसें, 9 नवंबर 2026 की, ऐसे दिखाई गई हैं जैसे अभी चल रही हों। स्टॉप के समय रिकॉर्ड किए हुए हैं। स्टॉप के बीच की जगह हिसाब से निकाली गई है।',
   'demo.school': 'यह स्कूल काल्पनिक है।',
-  'demo.credit.simulated': 'रफ़्तार: reclaim.city (CC BY 4.0)',
-  'demo.credit.recorded': 'डेटा: reclaim.city (ODbL)',
-  'demo.cities': 'शहर',
-  'demo.delhi': 'दिल्ली',
-  'demo.vizag': 'विशाखापत्तनम',
+  'demo.credit': 'रफ़्तार: reclaim.city (CC BY 4.0)',
   'demo.notOfficial': 'यह किसी बस ऑपरेटर की आधिकारिक सेवा नहीं है।',
   'demo.views': 'डेमो के दृश्य',
   'demo.rider': 'यात्री',

@@ -1,7 +1,6 @@
 import websocket from '@fastify/websocket';
 import {
   boardSchema,
-  DEMO_RECORDED_SLUG,
   DEMO_SCHOOL_SLUG,
   DEMO_SLUG,
   DEMO_SLUGS,
@@ -29,20 +28,16 @@ import { startTestApp, type TestContext } from './helpers.ts';
 const START = Date.parse('2027-01-01T00:00:00Z');
 /** Every 3 minutes of the 3 hours that repeat. */
 const moments = Array.from({ length: 60 }, (_, index) => new Date(START + index * 180_000));
-const { routes } = demoWorkspaces[DEMO_SLUG];
+const workspace = demoWorkspaces[DEMO_SLUG];
+const { routes } = workspace;
 
-describe.each([
-  ['Delhi', demoWorkspaces[DEMO_SLUG], 'India Gate'],
-  ['Visakhapatnam', demoWorkspaces[DEMO_RECORDED_SLUG], 'RTC Complex'],
-])('the replay of %s', (_city, workspace, boardStop) => {
-  const { routes } = workspace;
-
+describe('the replay', () => {
   it('always has buses, valid answers and a filled board', () => {
     for (const now of moments) {
       const { trips } = liveOrgSchema.parse(demoOrg(workspace, now));
       expect(trips.length).toBeGreaterThan(0);
       for (const route of routes) liveLineSchema.parse(demoLine(route, now));
-      const { rows } = boardSchema.parse(demoBoard(workspace, boardStop, now));
+      const { rows } = boardSchema.parse(demoBoard(workspace, 'India Gate', now));
       expect(rows).toHaveLength(5);
       for (const { etaS, plannedAt } of rows) {
         if (etaS === null) expect(Date.parse(plannedAt)).toBeGreaterThan(now.getTime());
@@ -138,7 +133,7 @@ describe('the demo pages', () => {
       for (const path of [
         '/api/rider/demo',
         `/api/rider/demo/routes/${id}`,
-        '/api/demo/demo/live',
+        '/api/demo/live',
         '/api/orgs/demo',
         '/api/orgs/demo/trips',
       ]) {

@@ -1363,19 +1363,15 @@ td {
   cursor: pointer;
   font-weight: 600;
 }
-.demo-choices {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-}
-.demo-choices nav {
+.demo-notice nav {
+  justify-self: start;
   display: flex;
   flex-wrap: wrap;
   padding: 0.25rem;
   border-radius: 1.6rem;
   background: var(--panel);
 }
-.demo-choices a {
+.demo-notice nav a {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
@@ -1385,10 +1381,10 @@ td {
   text-decoration: none;
   transition: background-color 200ms ease-out;
 }
-.demo-choices a:hover {
+.demo-notice nav a:hover {
   background: var(--brand-soft);
 }
-.demo-choices a[aria-current] {
+.demo-notice nav a[aria-current] {
   background: var(--brand);
   color: var(--panel);
 }

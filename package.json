@@ -28,7 +28,6 @@
     "drive": "npm run drive -w @kitnidoor/simulator --",
     "load": "npm run load -w @kitnidoor/simulator --",
     "demo:delhi": "npm run delhi -w @kitnidoor/evaluate",
-    "demo:sample": "npm run demo -w @kitnidoor/evaluate",
     "eta:evaluate": "npm run evaluate -w @kitnidoor/evaluate --",
     "owner:reset": "npm run owner:reset -w @kitnidoor/api --"
   },

@@ -1,7 +1,7 @@
 import { DEMO_SLUG, liveOrgSchema, type Coordinates } from '@kitnidoor/shared';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useMemo, type CSSProperties } from 'react';
-import { demoLive, fetchRiderHome, fetchRoute } from '../api.ts';
+import { DEMO_LIVE, fetchRiderHome, fetchRoute } from '../api.ts';
 import { useLive } from '../live/useLive.ts';
 
 const SIZE = 1000;
@@ -43,7 +43,7 @@ export function HeroMap() {
     })),
     combine: (results) => results.flatMap(({ data }) => data ?? []),
   });
-  const live = useLive(demoLive(DEMO_SLUG), liveOrgSchema);
+  const live = useLive(DEMO_LIVE, liveOrgSchema);
   const isComplete = routes.length > 0 && routes.length === home.data?.routes.length;
 
   const drawing = useMemo(() => {

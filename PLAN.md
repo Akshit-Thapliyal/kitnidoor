@@ -169,8 +169,8 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 **Goal:** a recruiter understands it in one minute (F7).
 
 **Tasks**
-- Choose good recorded trips, including one with a real delay if the data has one. Use Delhi recordings only if republishing is allowed, otherwise your own driver-app trips.
-- Replay in the server, running only while watched; replay label and data credit.
+- Simulate buses on real Delhi roads at their usual speeds, including some delays (changed 2026-12-31). Use Delhi recordings only if republishing is allowed.
+- Replay in the server, running only while watched; "Simulated buses" label and data credit.
 - Sample school workspace seen as a parent, marked as invented.
 - Read-only demo session.
 - Landing page showing the live arrivals board itself, not a stock picture.

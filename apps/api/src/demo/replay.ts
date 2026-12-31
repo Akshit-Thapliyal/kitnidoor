@@ -14,7 +14,6 @@ import {
   type StopTimes,
 } from '@kitnidoor/eta';
 import {
-  DEMO_RECORDED_SLUG,
   DEMO_SCHOOL_SLUG,
   DEMO_SLUG,
   type Board,
@@ -30,7 +29,7 @@ import { predictTrip } from '../services/predictions.ts';
 const TIME_ZONE = 'Asia/Kolkata';
 const BOARD_ROWS = 5;
 
-interface RecordedTrip {
+interface SampleTrip {
   plannedStart: string;
   times: [arrivedS: number | null, departedS: number | null][];
 }
@@ -42,23 +41,17 @@ interface Sample {
     color: string;
     path: [number, number][];
     stops: { name: string; location: [number, number]; plannedOffsetS: number }[];
-    past: RecordedTrip[];
-    replayed: RecordedTrip[];
+    past: SampleTrip[];
+    replayed: SampleTrip[];
   }[];
 }
 
-const readSample = (file: string) =>
-  JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')) as Sample;
-/** Real trips, cut out of an archive by `npm run demo:sample`. */
-const recorded = readSample('./recorded-trips.json');
 /** Invented trips on real roads at their usual speeds, made by `npm run demo:delhi`. */
-const delhi = readSample('./delhi-trips.json');
-// Both files hold the same three hours, so one clock is enough.
-const FROM_MS = Date.parse(recorded.from);
-const LENGTH_MS = Date.parse(recorded.to) - FROM_MS;
-if (delhi.from !== recorded.from || delhi.to !== recorded.to) {
-  throw new Error('The two demo files must cover the same hours');
-}
+const sample = JSON.parse(
+  readFileSync(new URL('./delhi-trips.json', import.meta.url), 'utf8'),
+) as Sample;
+const FROM_MS = Date.parse(sample.from);
+const LENGTH_MS = Date.parse(sample.to) - FROM_MS;
 
 /** The same name always gives the same ID, so links to the demo stay valid. */
 function idOf(name: string): string {
@@ -72,7 +65,7 @@ function idOf(name: string): string {
   ].join('-');
 }
 
-const toTimes = ({ plannedStart, times }: RecordedTrip): StopTimes[] => {
+const toTimes = ({ plannedStart, times }: SampleTrip): StopTimes[] => {
   const at = (seconds: number | null) =>
     seconds === null ? null : Date.parse(plannedStart) + seconds * 1000;
   return times.map(([arrived, departed]) => ({ arrivedMs: at(arrived), departedMs: at(departed) }));
@@ -119,7 +112,7 @@ const prepare = ({ code, color, path, stops, past, replayed }: Sample['routes'][
         vehicle: `Bus ${code}-${index + 1}`,
         plannedMs: Date.parse(trip.plannedStart),
         times,
-        /** Every moment at which the archive says where the bus was. */
+        /** Every moment at which the file says where the bus was. */
         places: times.flatMap(({ arrivedMs, departedMs }, seq) =>
           [arrivedMs, departedMs].flatMap((atMs) =>
             atMs === null ? [] : [{ atMs, distanceM: measured[seq]?.distanceM ?? 0 }],
@@ -132,14 +125,14 @@ const prepare = ({ code, color, path, stops, past, replayed }: Sample['routes'][
 type DemoRoute = ReturnType<typeof prepare>;
 type DemoTrip = DemoRoute['trips'][number];
 
-/** The recorded morning repeats all day. Times are shown as if it happened now. */
+/** The simulated morning repeats all day. Times are shown as if it happened now. */
 function clockAt(now: Date) {
-  const recordedMs = FROM_MS + ((((now.getTime() - FROM_MS) % LENGTH_MS) + LENGTH_MS) % LENGTH_MS);
-  const shiftMs = now.getTime() - recordedMs;
-  return { recordedMs, shown: (atMs: number) => new Date(atMs + shiftMs).toISOString() };
+  const sampleMs = FROM_MS + ((((now.getTime() - FROM_MS) % LENGTH_MS) + LENGTH_MS) % LENGTH_MS);
+  const shiftMs = now.getTime() - sampleMs;
+  return { sampleMs, shown: (atMs: number) => new Date(atMs + shiftMs).toISOString() };
 }
 
-/** Between two recorded moments, the bus is drawn as if it drove evenly. */
+/** Between two known moments, the bus is drawn as if it drove evenly. */
 function distanceAt({ places }: DemoTrip, atMs: number): number | null {
   const next = places.findIndex((place) => place.atMs > atMs);
   const [before, after] = [places[next - 1], places[next]];
@@ -182,16 +175,16 @@ const running = (route: DemoRoute, atMs: number) =>
   });
 
 function liveTrips(route: DemoRoute, now: Date): LiveTrip[] {
-  const { recordedMs, shown } = clockAt(now);
-  return running(route, recordedMs).map(({ trip, distanceM, bus }) => {
-    const times = timesUntil(trip, recordedMs);
+  const { sampleMs, shown } = clockAt(now);
+  return running(route, sampleMs).map(({ trip, distanceM, bus }) => {
+    const times = timesUntil(trip, sampleMs);
     const { predictions, basis } = predictTrip({
       stops: route.stops,
       history: route.history,
       roads: null,
       timeZone: TIME_ZONE,
-      now: new Date(recordedMs),
-      progress: { distanceM, distanceAtMs: recordedMs },
+      now: new Date(sampleMs),
+      progress: { distanceM, distanceAtMs: sampleMs },
       plannedStartAt: new Date(trip.plannedMs),
       times,
     });
@@ -212,9 +205,9 @@ function liveTrips(route: DemoRoute, now: Date): LiveTrip[] {
 
 /** Judges the delay at each stop so far with the app's own rule. */
 function openIncidents(route: DemoRoute, trip: DemoTrip, now: Date): Incident[] {
-  const { recordedMs, shown } = clockAt(now);
+  const { sampleMs, shown } = clockAt(now);
   const open = new Map<IncidentKind, number>();
-  for (const [seq, { arrivedMs }] of timesUntil(trip, recordedMs).entries()) {
+  for (const [seq, { arrivedMs }] of timesUntil(trip, sampleMs).entries()) {
     const plannedMs = trip.plannedMs + (route.stops[seq]?.plannedOffsetS ?? 0) * 1000;
     if (arrivedMs === null) continue;
     const { opened, closed } = judgeIncidents(new Set(open.keys()), {
@@ -234,8 +227,7 @@ interface DemoWorkspace {
   org: RiderHome['org'];
   routes: DemoRoute[];
 }
-const recordedRoutes = recorded.routes.map(prepare);
-const delhiRoutes = delhi.routes.map(prepare);
+const delhiRoutes = sample.routes.map(prepare);
 
 /** The school is invented. Its one bus route is a route of the Delhi demo under another name. */
 export const demoWorkspaces = {
@@ -247,15 +239,6 @@ export const demoWorkspaces = {
       visibility: 'public',
     },
     routes: delhiRoutes,
-  },
-  [DEMO_RECORDED_SLUG]: {
-    org: {
-      slug: DEMO_RECORDED_SLUG,
-      name: 'City buses, Visakhapatnam',
-      kind: 'other',
-      visibility: 'public',
-    },
-    routes: recordedRoutes,
   },
   [DEMO_SCHOOL_SLUG]: {
     org: {
@@ -278,13 +261,13 @@ export const demoHome = ({ org, routes: own }: DemoWorkspace, now: Date): RiderH
     code: route.code,
     color: route.color,
     lengthM: route.line.lengthM,
-    isLive: running(route, clockAt(now).recordedMs).length > 0,
+    isLive: running(route, clockAt(now).sampleMs).length > 0,
   })),
 });
 
 export function demoRoute(route: DemoRoute, now: Date): RouteDetail {
-  const { recordedMs, shown } = clockAt(now);
-  const next = route.trips.map(({ plannedMs }) => plannedMs).filter((at) => at > recordedMs);
+  const { sampleMs, shown } = clockAt(now);
+  const next = route.trips.map(({ plannedMs }) => plannedMs).filter((at) => at > sampleMs);
   const { id, name, code, color, path, line, stops } = route;
   return {
     id,
@@ -304,10 +287,10 @@ export const demoLine = (route: DemoRoute, now: Date): LiveLine => ({
 });
 
 export function demoOrg({ routes }: DemoWorkspace, now: Date): LiveOrg {
-  const { recordedMs, shown } = clockAt(now);
+  const { sampleMs, shown } = clockAt(now);
   return {
     trips: routes.flatMap((route) =>
-      running(route, recordedMs).map(({ trip, bus }) => ({
+      running(route, sampleMs).map(({ trip, bus }) => ({
         ...bus,
         trip: {
           id: trip.id,
@@ -331,7 +314,7 @@ export function demoOrg({ routes }: DemoWorkspace, now: Date): LiveOrg {
 
 /** The sign for one stop where several routes meet. */
 export function demoBoard({ routes }: DemoWorkspace, stopName: string, now: Date): Board {
-  const { recordedMs, shown } = clockAt(now);
+  const { sampleMs, shown } = clockAt(now);
   const rows = routes.flatMap((route) => {
     const stop = route.stops.find(({ name }) => name === stopName);
     // Nobody waits for a bus at its last stop.
@@ -351,11 +334,11 @@ export function demoBoard({ routes }: DemoWorkspace, stopName: string, now: Date
         etaS,
         plannedAt: shown(atMs),
         /** For the order of the rows. */
-        inS: etaS ?? (atMs - recordedMs) / 1000,
+        inS: etaS ?? (atMs - sampleMs) / 1000,
       });
       if (etaS !== null) return [row(plannedMs)];
       // The morning starts again after its end, and so does its timetable.
-      const isToCome = !bus && plannedMs > recordedMs;
+      const isToCome = !bus && plannedMs > sampleMs;
       if (isToCome) return [row(plannedMs)];
       return plannedMs >= FROM_MS ? [row(plannedMs + LENGTH_MS)] : [];
     });

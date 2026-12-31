@@ -34,9 +34,7 @@ export function RiderPage() {
   return (
     <div className="page">
       <h1>{org.name}</h1>
-      {isDemo(slug) && (
-        <DemoNotice slug={slug} view={slug === DEMO_SCHOOL_SLUG ? 'parent' : 'rider'} />
-      )}
+      {isDemo(slug) && <DemoNotice view={slug === DEMO_SCHOOL_SLUG ? 'parent' : 'rider'} />}
       {routes.length > 0 ? (
         <RouteList slug={slug} routes={routes} />
       ) : (

@@ -143,7 +143,7 @@ export function RoutePage() {
           <p className="hint">{t('stop.choose')}</p>
         )}
         {isDemo(slug) && (
-          <DemoNotice slug={slug} view={slug === DEMO_SCHOOL_SLUG ? 'parent' : 'rider'} isShort />
+          <DemoNotice view={slug === DEMO_SCHOOL_SLUG ? 'parent' : 'rider'} isShort />
         )}
         <h2>{t(departsAt ? 'departure.planned' : 'common.stops')}</h2>
         <RouteStrip

@@ -111,17 +111,10 @@ export const en = {
   'departure.tomorrow': 'tomorrow',
   'demo.try': 'Try the demo',
   'demo.simulated': 'Simulated buses',
-  'demo.recorded': 'Replay of recorded trips',
-  'demo.about.simulated':
+  'demo.about':
     'Invented buses on real Delhi roads. They drive as fast as real buses usually do there at that hour.',
-  'demo.about.recorded':
-    'Real city buses in Visakhapatnam on 9 November 2026, shown as if it were now. Stop times are recorded. The position between stops is calculated.',
   'demo.school': 'The school is invented.',
-  'demo.credit.simulated': 'Speeds: reclaim.city (CC BY 4.0)',
-  'demo.credit.recorded': 'Data: reclaim.city (ODbL)',
-  'demo.cities': 'City',
-  'demo.delhi': 'Delhi',
-  'demo.vizag': 'Visakhapatnam',
+  'demo.credit': 'Speeds: reclaim.city (CC BY 4.0)',
   'demo.notOfficial': 'Not an official service of any bus operator.',
   'demo.views': 'Views of the demo',
   'demo.rider': 'Rider',

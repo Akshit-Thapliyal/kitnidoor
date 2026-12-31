@@ -2,7 +2,7 @@ import { isDemo, liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shar
 import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
-import { demoLive, endTrip, orgLive } from '../api.ts';
+import { DEMO_LIVE, endTrip, orgLive } from '../api.ts';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
 import { busNow, type Bus } from '../live/buses.ts';
 import { useLive } from '../live/useLive.ts';
@@ -19,7 +19,7 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
   const now = useNow();
   // The demo has no trip history and nothing to change.
   const isSample = isDemo(slug);
-  const live = useLive(isSample ? demoLive(slug) : orgLive(slug), liveOrgSchema);
+  const live = useLive(isSample ? DEMO_LIVE : orgLive(slug), liveOrgSchema);
   const sinceS = Math.max(0, (now - live.dataUpdatedAt) / 1000);
   const rows = live.data?.trips
     .map((entry) => ({

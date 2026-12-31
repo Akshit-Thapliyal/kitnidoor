@@ -2,7 +2,7 @@
 
 **Live bus arrival times for Indian schools, companies and campuses.** The name is Hindi for "how far?".
 
-**[Open the live site](https://kitnidoor.onrender.com)** and press *Try the demo*. No account is needed. It opens with **simulated** buses on real Delhi roads. A second city, Visakhapatnam, replays real recorded trips. The app itself works anywhere in India. The free server sleeps when nobody uses it, so the first visit can take about 30 seconds.
+**[Open the live site](https://kitnidoor.onrender.com)** and press *Try the demo*. No account is needed. It opens with **simulated** buses on real Delhi roads. The app itself works anywhere in India. The free server sleeps when nobody uses it, so the first visit can take about 30 seconds.
 
 ![The front page with a live departure board](docs/images/landing.jpg)
 
@@ -57,7 +57,7 @@ How each part works and why: [docs/learn](docs/learn). The [five biggest decisio
 | [Load](docs/load-test.md) | 200 buses and 1,000 viewers on a laptop: 95% of updates on screen within 0.3 s, none lost |
 | [Security](docs/security.md) | Checked on the live site. Two faults found and fixed, and what is not done |
 | Accessibility | Automatic checks of the main pages in both themes, and a keyboard-only test. No screen reader pass yet |
-| Tests | 301 unit and API tests, 12 browser tests, and an Android emulator with a locked screen |
+| Tests | 297 unit and API tests, 12 browser tests, and an Android emulator with a locked screen |
 
 ## Run it
 
@@ -80,7 +80,7 @@ Open http://localhost:5173. The seed adds a sample workspace. Its login is in `a
 | `npm run build` then `npm start` | The production build on http://localhost:3000 |
 | `npm run drive` | Drives an invented bus on the sample route |
 | `npm run eta:evaluate` | Reproduces the accuracy table |
-| `npm run demo:sample` | Cuts the demo's trips out of the archive |
+| `npm run demo:delhi` | Makes the simulated trips of the Delhi demo again |
 | `npm run owner:reset -- --email you@example.com` | A password reset link for a locked-out owner |
 
 **Driver app:** open the latest successful [Android run](https://github.com/Akshit-Thapliyal/kitnidoor/actions/workflows/android.yml) while logged in to GitHub, download `kitnidoor-driver` and install the APK. It is a debug build, not from a store. Remove an older version first.
@@ -104,7 +104,8 @@ Open http://localhost:5173. The seed adds a sample workspace. Its login is in `a
 ## Data credits
 
 - Map data © OpenStreetMap contributors, ODbL. Tiles by OpenFreeMap and OpenMapTiles.
-- Recorded trips in the demo and the evaluation: [reclaim.city](https://github.com/reclaimchennai/apsrtc), ODbL. The sample in `apps/api/src/demo` is under the same licence.
+- Recorded trips in the evaluation: [reclaim.city](https://github.com/reclaimchennai/apsrtc), ODbL.
+- The demo's buses are simulated. Their speeds come from [reclaim.city](https://reclaim.city), CC BY 4.0, and their roads from OpenStreetMap, ODbL.
 - Usual road speeds: [reclaim.city](https://reclaim.city), CC BY 4.0.
 
 KitniDoor is not an official service of any bus operator or government body.

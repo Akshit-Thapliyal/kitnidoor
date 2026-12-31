@@ -1,24 +1,22 @@
 # Stage 7: how it works
 
-## Two cities
+## Why Delhi, and why simulated
 
-The owner wanted Delhi. Delhi's live positions are open to read, but nothing says that they may be recorded and shown again. So the demo has two parts:
+The demo shows Delhi, a city that everyone here knows. Delhi's live positions are open to read, but nothing says that they may be recorded and shown again. So the buses are simulated:
 
-- **Delhi, the default: simulated.** `npm run demo:delhi` invents trips. The roads are real (OpenStreetMap), and so are the usual bus speeds for each road and hour (reclaim.city, CC BY 4.0). Where no speed is known, it uses a typical one. Chance adds the delays, always from the same seed, so the file can be made again.
-- **Visakhapatnam: recorded.** Real trips, whose licence allows it.
+- **Real:** the roads (OpenStreetMap), and the usual bus speeds for each road and hour (reclaim.city, CC BY 4.0).
+- **Invented:** the routes, the buses, their timetable and their delays. Chance adds the delays, always from the same seed, so `npm run demo:delhi` makes the same file again. Where no speed is known, it uses 18 km/h.
 
-The accuracy figures come **only** from real trips. The Delhi demo proves nothing about accuracy: a simulator would only be marking its own work.
-
-Both files have the same form, so the rest of this page is true for both.
+The accuracy figures do **not** come from this demo. They come from 6,626 real trips in Andhra Pradesh, whose archive is openly licensed. A simulator would only be marking its own work.
 
 ## The demo is a function of the time
 
-`apps/api/src/demo/recorded-trips.json` holds one real morning: 52 trips on four routes in Visakhapatnam, 8 to 11 am on 9 November 2026. It also holds the trips of the days before, to learn from.
+`apps/api/src/demo/delhi-trips.json` holds one simulated morning on four routes, 8 to 11 am. It also holds the trips of the days before, to learn from.
 
 For every request, `replay.ts` asks: *what would the clock of that morning show now?* The three hours repeat all day. From that moment follows everything else:
 
 1. Find the trips that were on the road then.
-2. Place each bus between the last and the next recorded moment.
+2. Place each bus between the last and the next known moment.
 3. Hide everything that had not happened yet.
 4. Run **the app's own prediction code** on what is left.
 5. Move all times to today.
@@ -31,11 +29,9 @@ So there is no process that moves buses and no stored state. That gives three th
 
 ## Honest labels
 
-- "Simulated buses" or "Replay of recorded trips" stands on every page of the demo, and on the board.
-- Recorded are the times **at stops**. The position between two stops is calculated, and the text says so.
+- "Simulated buses" stands on every page of the demo, and on the board.
 - The school is invented, and its name says so. Its bus is one of the simulated Delhi routes.
-- Route codes and colours are ours. The archive has none.
-- The road between the stops comes from a bicycle router. The car router made U-turns to reach stops on the other side of divided roads.
+- The roads come from a car router. It made long detours to stops on the other side of divided roads, so the script tries several points beside each stop and keeps the shortest route.
 
 ## A bug that the demo found
 

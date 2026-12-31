@@ -5,5 +5,4 @@ apps/api/drizzle/
 apps/driver/android/
 apps/api/src/db/sample-route.json
 *.md
-apps/api/src/demo/recorded-trips.json
 apps/api/src/demo/delhi-trips.json

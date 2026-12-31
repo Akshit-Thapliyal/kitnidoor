@@ -47,7 +47,6 @@ npm run load           # measure the server under load
 npm run drive          # drive an invented bus on the local sample route
 npm run record         # save the public vehicle feed to data/
 npm run demo:delhi     # make the simulated Delhi trips
-npm run demo:sample    # cut the demo's trips out of the archive
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
 

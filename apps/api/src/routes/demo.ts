@@ -1,4 +1,4 @@
-import { DEMO_RECORDED_SLUG, DEMO_SLUG } from '@kitnidoor/shared';
+import { DEMO_SLUG } from '@kitnidoor/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -75,13 +75,11 @@ export function demoRoutes(app: FastifyInstance, hub: LiveHub, tickMs = TICK_MS)
       return { group: slug, lineId: route.id, read: () => demoLine(route, new Date()) };
     });
   }
-  for (const slug of [DEMO_SLUG, DEMO_RECORDED_SLUG] as const) {
-    live(`/api/demo/${slug}/live`, () => ({
-      group: slug,
-      lineId: 'all',
-      read: () => demoOrg(demoWorkspaces[slug], new Date()),
-    }));
-  }
+  live('/api/demo/live', () => ({
+    group: DEMO_SLUG,
+    lineId: 'all',
+    read: () => demoOrg(demoWorkspaces[DEMO_SLUG], new Date()),
+  }));
   live('/api/demo/board', () => ({
     group: DEMO_SLUG,
     lineId: 'board',
