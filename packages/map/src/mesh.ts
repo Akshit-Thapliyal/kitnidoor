@@ -1,7 +1,9 @@
 /** Turns map objects into the plain lists of numbers that a graphics card reads. */
-import { LINE_KINDS, type Building, type Heights, type MapLine } from './city.ts';
-import type { Ground } from './ground.ts';
+import { bitAt, LINE_KINDS, type Bits, type Box, type Building, type Heights } from './format.ts';
+import type { MapLine } from './format.ts';
 import { signedArea, triangulate } from './polygon.ts';
+import type { Point } from './projection.ts';
+import { DETAIL_M } from './tiles.ts';
 
 /** A square of the map. Only the squares in view are drawn. */
 export interface Chunk {
@@ -10,174 +12,186 @@ export interface Chunk {
   first: number;
   count: number;
 }
-export const CHUNKS_ACROSS = 10;
+export const CHUNKS_ACROSS = 12;
 
-function chunkOf(x: number, y: number, halfSizeM: number): number {
-  const cell = (value: number) =>
-    Math.min(
-      CHUNKS_ACROSS - 1,
-      Math.max(0, Math.floor(((value + halfSizeM) / (2 * halfSizeM)) * CHUNKS_ACROSS)),
-    );
-  return cell(y) * CHUNKS_ACROSS + cell(x);
-}
-/** Sorts things into squares. */
-function inChunks<T>(
-  things: readonly T[],
-  placeOf: (thing: T) => readonly [number, number],
-  ground: Ground,
-) {
-  const groups = new Map<number, T[]>();
-  for (const thing of things) {
-    const chunk = chunkOf(...placeOf(thing), ground.halfSizeM);
-    const group = groups.get(chunk);
-    if (group) group.push(thing);
-    else groups.set(chunk, [thing]);
-  }
-  const sizeM = (2 * ground.halfSizeM) / CHUNKS_ACROSS;
-  return [...groups].map(([chunk, members]) => ({
-    x: ((chunk % CHUNKS_ACROSS) + 0.5) * sizeM - ground.halfSizeM,
-    y: (Math.floor(chunk / CHUNKS_ACROSS) + 0.5) * sizeM - ground.halfSizeM,
-    members,
-  }));
-}
-
-/** Two ends in metres and the kind. */
-export const NUMBERS_PER_SEGMENT = 7;
+/** Two ends in metres, the kind, and how far along the road the piece starts. */
+export const NUMBERS_PER_SEGMENT = 6;
+/** Longer pieces are cut, so that they follow the ground. */
+const LONGEST_PIECE_M = 45;
 
 export interface LineMesh {
   segments: Float32Array;
   chunks: Chunk[];
 }
 
-/** Cuts lines into pieces short enough to follow the ground. */
-export function lineMesh(lines: readonly MapLine[], ground: Ground): LineMesh {
+export function lineMesh(lines: readonly MapLine[]): LineMesh {
+  const groups = new Map<number, MapLine[]>();
+  const sizeM = DETAIL_M / CHUNKS_ACROSS;
+  const cell = (value: number) =>
+    Math.min(CHUNKS_ACROSS - 1, Math.max(0, Math.floor((value + DETAIL_M / 2) / sizeM)));
+  for (const line of lines) {
+    const [x, y] = line.points[0] ?? [0, 0];
+    const chunk = cell(y) * CHUNKS_ACROSS + cell(x);
+    const group = groups.get(chunk);
+    if (group) group.push(line);
+    else groups.set(chunk, [line]);
+  }
   const numbers: number[] = [];
   const chunks: Chunk[] = [];
-  for (const { x, y, members } of inChunks(lines, ({ points }) => points[0] ?? [0, 0], ground)) {
+  for (const [chunk, members] of groups) {
     const first = numbers.length / NUMBERS_PER_SEGMENT;
     // Wide roads come last, so that they lie on top of the streets that join them.
     members.sort((a, b) => LINE_KINDS.indexOf(b.kind) - LINE_KINDS.indexOf(a.kind));
     for (const { kind, points } of members) {
+      let passedM = 0;
       for (const [index, to] of points.slice(1).entries()) {
         const from = points[index] ?? to;
-        const pieces = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / ground.stepM) || 1;
-        const place = (share: number) => {
-          const px = from[0] + (to[0] - from[0]) * share;
-          const py = from[1] + (to[1] - from[1]) * share;
-          return [px, py, ground.heightAt(px, py)] as const;
-        };
+        const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+        const pieces = Math.ceil(lengthM / LONGEST_PIECE_M) || 1;
         for (let piece = 0; piece < pieces; piece++) {
-          const [a, b] = [place(piece / pieces), place((piece + 1) / pieces)];
-          numbers.push(...a, ...b, LINE_KINDS.indexOf(kind));
+          const at = (share: number): Point => [
+            from[0] + (to[0] - from[0]) * share,
+            from[1] + (to[1] - from[1]) * share,
+          ];
+          numbers.push(
+            ...at(piece / pieces),
+            ...at((piece + 1) / pieces),
+            LINE_KINDS.indexOf(kind),
+            passedM + (lengthM * piece) / pieces,
+          );
         }
+        passedM += lengthM;
       }
     }
-    chunks.push({ x, y, first, count: numbers.length / NUMBERS_PER_SEGMENT - first });
+    chunks.push({
+      x: ((chunk % CHUNKS_ACROSS) + 0.5) * sizeM - DETAIL_M / 2,
+      y: (Math.floor(chunk / CHUNKS_ACROSS) + 0.5) * sizeM - DETAIL_M / 2,
+      first,
+      count: numbers.length / NUMBERS_PER_SEGMENT - first,
+    });
   }
   return { segments: new Float32Array(numbers), chunks };
 }
 
-export const BYTES_PER_CORNER = 24;
-
-export interface BuildingMesh {
-  corners: ArrayBuffer;
-  triangles: Uint32Array;
-  chunks: Chunk[];
+export const BYTES_PER_BOX = 12;
+/** Always the same for the same place, so that a house keeps its colour. */
+export function chanceAt(x: number, y: number): number {
+  const value = Math.sin(x * 12.9898 + y * 78.233) * 43_758.5453;
+  return value - Math.floor(value);
 }
 
 /**
- * Walls and flat roofs. Each corner holds its place, the height of the ground below it, its
- * direction (x, y, is it a roof, a random number), and metres along and up the wall for windows.
+ * Twelve bytes for each house: place in its tile, length and width in decimetres, direction, height
+ * and a random number for its colour. The card builds the walls from them.
  */
-export function buildingMesh(buildings: readonly Building[], ground: Ground): BuildingMesh {
-  const cornerCount = buildings.reduce((sum, { ring }) => sum + ring.length * 5, 0);
-  const corners = new DataView(new ArrayBuffer(cornerCount * BYTES_PER_CORNER));
-  const triangles: number[] = [];
-  const chunks: Chunk[] = [];
-  let written = 0;
-  const corner = (
-    [x, y]: readonly [number, number],
-    [z, floorM]: readonly [number, number],
-    [nx, ny, roof, seed]: readonly [number, number, number, number],
-    [alongM, upM]: readonly [number, number],
-  ) => {
-    const at = written * BYTES_PER_CORNER;
-    for (const [index, value] of [x, y, z, floorM].entries()) {
-      corners.setFloat32(at + index * 4, value, true);
-    }
-    for (const [index, value] of [nx, ny, roof, seed].entries()) {
-      corners.setInt8(at + 16 + index, Math.round(value * 127));
-    }
-    corners.setUint16(at + 20, Math.round(alongM * 10), true);
-    corners.setUint16(at + 22, Math.round(upM * 10), true);
-    return written++;
-  };
-  const placeOf = ({ ring }: Building) => ring[0] ?? ([0, 0] as const);
-  for (const { x, y, members } of inChunks(buildings, placeOf, ground)) {
-    const first = triangles.length;
-    for (const [index, building] of members.entries()) {
-      const ring = signedArea(building.ring) < 0 ? building.ring.toReversed() : building.ring;
-      // On a slope the walls start at the lowest corner and the roof stays level.
-      const floorM = Math.min(...ring.map(([px, py]) => ground.heightAt(px, py)));
-      const topM = floorM + building.heightM;
-      const seed = (index * 0.618_034) % 1;
-      for (const [side, from] of ring.entries()) {
-        const to = ring[(side + 1) % ring.length] ?? from;
-        const [dx, dy] = [to[0] - from[0], to[1] - from[1]];
-        const lengthM = Math.hypot(dx, dy) || 1;
-        const facing = [dy / lengthM, -dx / lengthM, 0, seed] as const;
-        const a = corner(from, [floorM, floorM], facing, [0, 0]);
-        const b = corner(to, [floorM, floorM], facing, [lengthM, 0]);
-        const c = corner(to, [topM, floorM], facing, [lengthM, building.heightM]);
-        const d = corner(from, [topM, floorM], facing, [0, building.heightM]);
-        triangles.push(a, b, c, a, c, d);
-      }
-      const roof = written;
-      for (const point of ring) corner(point, [topM, floorM], [0, 0, 1, seed], [0, 0]);
-      for (const at of triangulate(ring)) triangles.push(roof + at);
-    }
-    chunks.push({ x, y, first, count: triangles.length - first });
+export function boxMesh(boxes: readonly Box[], origin: Point, tileM: number): Uint8Array {
+  const view = new DataView(new ArrayBuffer(boxes.length * BYTES_PER_BOX));
+  const share = (value: number) => Math.min(65_535, Math.max(0, Math.round(value * 65_535)));
+  for (const [index, { at, lengthM, widthM, angleDeg, heightM }] of boxes.entries()) {
+    const byte = index * BYTES_PER_BOX;
+    view.setUint16(byte, share((at[0] - origin[0]) / tileM), true);
+    view.setUint16(byte + 2, share((at[1] - origin[1]) / tileM), true);
+    view.setUint16(byte + 4, Math.round(lengthM * 10), true);
+    view.setUint16(byte + 6, Math.round(widthM * 10), true);
+    view.setUint8(byte + 8, Math.round((angleDeg / 180) * 255));
+    view.setUint8(byte + 9, Math.min(255, Math.round(heightM * 2)));
+    view.setUint8(byte + 10, Math.floor(chanceAt(...at) * 256));
   }
-  return { corners: corners.buffer, triangles: new Uint32Array(triangles), chunks };
+  return new Uint8Array(view.buffer);
 }
 
-/** Two flat triangles for each square of the ground, cut as `Ground.heightAt` cuts them. */
-export function groundTriangles(size: number): Uint32Array {
-  const triangles = new Uint32Array((size - 1) ** 2 * 6);
-  let at = 0;
-  for (let row = 0; row < size - 1; row++) {
-    for (let column = 0; column < size - 1; column++) {
-      const south = row * size + column;
-      const north = south + size;
-      triangles.set([south, south + 1, north, south + 1, north + 1, north], at);
-      at += 6;
+/** Place, height above the ground, middle of the house, and a random number. */
+export const NUMBERS_PER_CORNER = 6;
+export interface BuildingMesh {
+  corners: Float32Array;
+  triangles: Uint32Array;
+}
+
+/** Buildings with a drawn outline: walls and flat roofs. Places are measured from `origin`. */
+export function buildingMesh(buildings: readonly Building[], origin: Point): BuildingMesh {
+  const corners: number[] = [];
+  const triangles: number[] = [];
+  for (const { heightM, ring: drawn } of buildings) {
+    const ring = signedArea(drawn) < 0 ? drawn.toReversed() : drawn;
+    const count = ring.length;
+    const first = corners.length / NUMBERS_PER_CORNER;
+    const middleX = ring.reduce((sum, [x]) => sum + x, 0) / count - origin[0];
+    const middleY = ring.reduce((sum, [, y]) => sum + y, 0) / count - origin[1];
+    const chance = chanceAt(middleX, middleY);
+    for (const upM of [0, heightM]) {
+      for (const [x, y] of ring) {
+        corners.push(x - origin[0], y - origin[1], upM, middleX, middleY, chance);
+      }
     }
+    for (let side = 0; side < count; side++) {
+      const [a, b] = [first + side, first + ((side + 1) % count)];
+      triangles.push(a, b, b + count, a, b + count, a + count);
+    }
+    for (const at of triangulate(ring)) triangles.push(first + count + at);
   }
-  return triangles;
+  return { corners: new Float32Array(corners), triangles: new Uint32Array(triangles) };
+}
+
+export const BYTES_PER_TREE = 8;
+
+/** One tree near the middle of each marked square, in random order: the first half is a thin wood. */
+export function treeMesh(trees: Bits, tileM: number): Uint8Array {
+  const places: number[] = [];
+  for (let at = 0; at < trees.size ** 2; at++) {
+    if (bitAt(trees, at % trees.size, Math.floor(at / trees.size))) places.push(at);
+  }
+  for (let last = places.length - 1; last > 0; last--) {
+    const other = Math.floor(chanceAt(last, 7) * (last + 1));
+    [places[last], places[other]] = [places[other] ?? 0, places[last] ?? 0];
+  }
+  const view = new DataView(new ArrayBuffer(places.length * BYTES_PER_TREE));
+  const cellM = tileM / trees.size;
+  for (const [index, at] of places.entries()) {
+    const [column, row] = [at % trees.size, Math.floor(at / trees.size)];
+    const x = (column + 0.1 + 0.8 * chanceAt(column, row)) * cellM;
+    const y = (row + 0.1 + 0.8 * chanceAt(row, column + 0.5)) * cellM;
+    const byte = index * BYTES_PER_TREE;
+    view.setUint16(byte, Math.round((x / tileM) * 65_535), true);
+    view.setUint16(byte + 2, Math.round((y / tileM) * 65_535), true);
+    view.setUint8(byte + 4, Math.floor(chanceAt(at, 3) * 256));
+    view.setUint8(byte + 5, Math.floor(chanceAt(at, 11) * 256));
+  }
+  return new Uint8Array(view.buffer);
 }
 
 /**
  * How the ground is tilted, as a picture: x and y of its direction, and how deep it lies between
- * its surroundings. The picture is finer than the triangles, so hills keep their detail.
+ * its surroundings.
  */
-export function reliefPicture(heights: Heights, halfSizeM: number, steepness: number): Uint8Array {
-  const { size, metres } = heights;
-  const spanM = (4 * halfSizeM) / (size - 1);
+export function reliefPicture({ size, metres, halfSizeM }: Heights, steepness: number): Uint8Array {
+  const slope = steepness / ((4 * halfSizeM) / (size - 1));
   const pixels = new Uint8Array(size * size * 4);
-  const limit = (value: number) => Math.min(size - 1, Math.max(0, value));
-  const byte = (value: number) => Math.min(255, Math.max(0, Math.round(127.5 + value * 127.5)));
+  const reach = Math.max(2, Math.round(260 / ((2 * halfSizeM) / (size - 1))));
   for (let row = 0; row < size; row++) {
+    const at = row * size;
+    const south = Math.max(0, row - 1) * size;
+    const north = Math.min(size - 1, row + 1) * size;
+    const farSouth = Math.max(0, row - reach) * size;
+    const farNorth = Math.min(size - 1, row + reach) * size;
     for (let column = 0; column < size; column++) {
-      const at = (dx: number, dy: number) =>
-        metres[limit(row + dy) * size + limit(column + dx)] ?? 0;
-      const eastwards = ((at(1, 0) - at(-1, 0)) * steepness) / spanM;
-      const northwards = ((at(0, 1) - at(0, -1)) * steepness) / spanM;
-      const length = Math.hypot(eastwards, northwards, 1);
-      const around = (at(9, 0) + at(-9, 0) + at(0, 9) + at(0, -9)) / 4;
-      const pixel = (row * size + column) * 4;
-      pixels[pixel] = byte(-eastwards / length);
-      pixels[pixel + 1] = byte(-northwards / length);
-      pixels[pixel + 2] = byte((at(0, 0) - around) / 120);
+      const left = Math.max(0, column - 1);
+      const right = Math.min(size - 1, column + 1);
+      const eastwards = ((metres[at + right] ?? 0) - (metres[at + left] ?? 0)) * slope;
+      const northwards = ((metres[north + column] ?? 0) - (metres[south + column] ?? 0)) * slope;
+      const shrink = 127.5 / Math.sqrt(eastwards * eastwards + northwards * northwards + 1);
+      const around =
+        ((metres[at + Math.max(0, column - reach)] ?? 0) +
+          (metres[at + Math.min(size - 1, column + reach)] ?? 0) +
+          (metres[farSouth + column] ?? 0) +
+          (metres[farNorth + column] ?? 0)) /
+        4;
+      const pixel = (at + column) * 4;
+      pixels[pixel] = 127.5 - eastwards * shrink;
+      pixels[pixel + 1] = 127.5 - northwards * shrink;
+      pixels[pixel + 2] = Math.min(
+        255,
+        Math.max(0, 127.5 + ((metres[at + column] ?? 0) - around) * 1.1),
+      );
       pixels[pixel + 3] = 255;
     }
   }

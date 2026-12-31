@@ -1,4 +1,5 @@
 import type { Ground } from './ground.ts';
+import { DETAIL_M } from './tiles.ts';
 
 export type Vector = [x: number, y: number, z: number];
 
@@ -15,9 +16,10 @@ export interface CameraState {
 }
 
 const VIEW_ANGLE = (36 * Math.PI) / 180;
-export const LIMITS = { nearestM: 180, furthestM: 42_000, pitchDeg: 78 } as const;
-/** The camera never comes closer to a hillside than this. */
-const CLEARANCE_M = 40;
+export const LIMITS = { nearestM: 90, furthestM: 95_000, pitchDeg: 84 } as const;
+/** The camera never comes closer to the ground than this. */
+const CLEARANCE_M = 18;
+const SIGHT_M = 200_000;
 
 const add = (a: Vector, b: Vector, factor: number): Vector => [
   a[0] + b[0] * factor,
@@ -37,7 +39,10 @@ export class Lens {
   readonly height: number;
   /** How many pixels a metre takes at a distance of one metre. */
   readonly focalPx: number;
-  /** Turns metres into the coordinates of the graphics card, column by column. */
+  /**
+   * Turns metres into the coordinates of the graphics card, column by column. It expects places
+   * measured from the eye: the card counts with 7 digits, too few for centimetres in 100 km.
+   */
   readonly matrix: Float32Array;
 
   constructor(camera: CameraState, groundM: number, width: number, height: number) {
@@ -57,8 +62,8 @@ export class Lens {
     this.height = height;
     this.focalPx = height / 2 / Math.tan(VIEW_ANGLE / 2);
 
-    const near = Math.max(4, camera.distanceM * 0.02);
-    const far = 90_000;
+    const near = Math.max(2, camera.distanceM * 0.02);
+    const far = 260_000;
     const [sx, sy] = [this.focalPx / (width / 2), this.focalPx / (height / 2)];
     const depthScale = (far + near) / (far - near);
     const rows = [
@@ -67,12 +72,7 @@ export class Lens {
       this.forward.map((value) => value * depthScale),
       this.forward,
     ];
-    const shifts = [
-      -dot(this.right, this.eye) * sx,
-      -dot(this.up, this.eye) * sy,
-      -dot(this.forward, this.eye) * depthScale - (2 * far * near) / (far - near),
-      -dot(this.forward, this.eye),
-    ];
+    const shifts = [0, 0, (-2 * far * near) / (far - near), 0];
     this.matrix = Float32Array.from({ length: 16 }, (_, at) => {
       const column = Math.floor(at / 4);
       return (column < 3 ? rows[at % 4]?.[column] : shifts[at % 4]) ?? 0;
@@ -91,6 +91,25 @@ export class Lens {
     };
   }
 
+  /** Can any part of a box be in the picture? `half` is its size from the middle to each side. */
+  sees(middle: Vector, half: Vector): boolean {
+    const away = add(middle, this.eye, -1);
+    const reach = (axis: Vector) =>
+      Math.abs(axis[0]) * half[0] + Math.abs(axis[1]) * half[1] + Math.abs(axis[2]) * half[2];
+    if (dot(away, this.forward) < -reach(this.forward)) return false;
+    const slopes = [this.width / 2 / this.focalPx, this.height / 2 / this.focalPx];
+    return [this.right, this.up].every((side, index) =>
+      [1, -1].every((sign) => {
+        const out = add(
+          side.map((value) => value * sign) as Vector,
+          this.forward,
+          -(slopes[index] ?? 0),
+        );
+        return dot(away, out) < reach(out);
+      }),
+    );
+  }
+
   /** The direction in which a pixel looks, one metre long. */
   rayAt(px: number, py: number): Vector {
     const across = (px - this.width / 2) / this.focalPx;
@@ -104,7 +123,7 @@ export class Lens {
   onPlane(px: number, py: number, planeM: number): [x: number, y: number] | null {
     const ray = this.rayAt(px, py);
     const distanceM = (planeM - this.eye[2]) / ray[2];
-    if (!(distanceM > 0) || distanceM > 80_000) return null;
+    if (!(distanceM > 0) || distanceM > SIGHT_M) return null;
     const [x, y] = add(this.eye, ray, distanceM);
     return [x, y];
   }
@@ -117,43 +136,45 @@ export class Lens {
       return z <= ground.heightAt(x, y);
     };
     let before = 0;
-    let after = 20;
+    let after = 10;
     while (!isBelow(after)) {
       before = after;
       // Steps grow with the distance, as the picture shows less detail there.
-      after += Math.max(20, after * 0.02);
-      if (after > 80_000) return null;
+      after += Math.max(10, after * 0.015);
+      if (after > SIGHT_M) return null;
     }
     for (let step = 0; step < 16; step++) {
       const middle = (before + after) / 2;
       if (isBelow(middle)) after = middle;
       else before = middle;
     }
-    const place = add(this.eye, ray, after);
-    const isOnMap = Math.max(Math.abs(place[0]), Math.abs(place[1])) <= ground.halfSizeM;
-    return isOnMap ? place : null;
+    return add(this.eye, ray, after);
   }
 }
 
-export const lensOf = (camera: CameraState, ground: Ground, width: number, height: number) =>
-  new Lens(camera, ground.heightAt(camera.x, camera.y), width, height);
+/** The lens for a camera that turns around the ground at its target. It never dips into a hill. */
+export function lensOf(
+  camera: CameraState,
+  ground: Ground,
+  width: number,
+  height: number,
+  baseM = ground.heightAt(camera.x, camera.y),
+): Lens {
+  const lens = new Lens(camera, baseM, width, height);
+  const tooLowM = ground.heightAt(lens.eye[0], lens.eye[1]) + CLEARANCE_M - lens.eye[2];
+  return tooLowM > 0 ? new Lens(camera, baseM + tooLowM, width, height) : lens;
+}
 
-/** Keeps the camera on the map and out of the hills. */
-export function limitCamera(camera: CameraState, ground: Ground): CameraState {
-  const reachM = ground.halfSizeM - 1500;
-  const limited = {
+/** Keeps the target in the part with streets. The ground around it reaches much further. */
+export function limitCamera(camera: CameraState): CameraState {
+  const reachM = DETAIL_M / 2 - 500;
+  return {
     x: clamp(camera.x, -reachM, reachM),
     y: clamp(camera.y, -reachM, reachM),
     distanceM: clamp(camera.distanceM, LIMITS.nearestM, LIMITS.furthestM),
     bearingDeg: ((camera.bearingDeg % 360) + 360) % 360,
     pitchDeg: clamp(camera.pitchDeg, 0, LIMITS.pitchDeg),
   };
-  while (limited.pitchDeg > 0) {
-    const [x, y, z] = lensOf(limited, ground, 100, 100).eye;
-    if (z >= ground.heightAt(x, y) + CLEARANCE_M) break;
-    limited.pitchDeg = Math.max(0, limited.pitchDeg - 1);
-  }
-  return limited;
 }
 
 /** A camera part of the way from one view to another. It rises on long ways, as a plane does. */

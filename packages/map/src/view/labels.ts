@@ -1,5 +1,5 @@
 import type { Lens } from '../camera.ts';
-import type { MapName, NameKind } from '../city.ts';
+import type { MapName, NameKind } from '../format.ts';
 import type { Ground } from '../ground.ts';
 import { cssColour, type Light } from './light.ts';
 
@@ -10,26 +10,75 @@ interface Style {
   weight: number;
   /** Shown up to this distance from the camera. */
   reachM: number;
-  /** Colour by day and at night. Without one it is ink. */
-  dot?: [string, string];
+  /** Closer than this, the reader is inside it and needs no name. */
+  fromM?: number;
+  /** A coloured badge with a sign, by day and at night. */
+  badge?: { colours: [string, string]; sign: string };
 }
-const TRANSPORT: [string, string] = ['#0a6e6d', '#5fe0d4'];
-const CARE: [string, string] = ['#c0392b', '#ff8f80'];
-const PLACE: [string, string] = ['#8a5a00', '#ffcf6b'];
-const STYLES: Record<NameKind, Style> = {
-  city: { rank: 0, sizePx: 22, weight: 800, reachM: 70_000 },
-  station: { rank: 1, sizePx: 13, weight: 600, reachM: 9_000, dot: TRANSPORT },
-  busStation: { rank: 2, sizePx: 13, weight: 600, reachM: 9_000, dot: TRANSPORT },
-  suburb: { rank: 3, sizePx: 15, weight: 600, reachM: 17_000 },
-  peak: { rank: 4, sizePx: 13, weight: 600, reachM: 22_000, dot: PLACE },
-  village: { rank: 5, sizePx: 13, weight: 600, reachM: 8_500 },
-  river: { rank: 6, sizePx: 13, weight: 600, reachM: 9_000 },
-  road: { rank: 7, sizePx: 12, weight: 600, reachM: 5_000 },
-  sight: { rank: 8, sizePx: 12, weight: 600, reachM: 5_000, dot: PLACE },
-  college: { rank: 9, sizePx: 12, weight: 600, reachM: 3_500, dot: PLACE },
-  hospital: { rank: 10, sizePx: 12, weight: 600, reachM: 3_200, dot: CARE },
-  busStop: { rank: 11, sizePx: 11, weight: 600, reachM: 2_000, dot: TRANSPORT },
+const TRANSPORT: [string, string] = ['#0a6e6d', '#3fbfb3'];
+const CARE: [string, string] = ['#c0392b', '#ff7f6e'];
+const LEARN: [string, string] = ['#5b4fb5', '#a99cff'];
+const PLACE: [string, string] = ['#8a5a00', '#f0b84a'];
+const EAT: [string, string] = ['#c4591a', '#ff9c5c'];
+const SHOP: [string, string] = ['#2f6fb0', '#79b8f5'];
+const GREEN: [string, string] = ['#2f7d3b', '#7fd08a'];
+/** Signs are drawn by us on a square of 24, as lines. */
+const SIGNS = {
+  bus: 'M6 5h12v12H6zM6 11h12M8.5 17v2.5M15.5 17v2.5',
+  train: 'M7 4h10v12H7zM7 10h10M9 16l-2 4M15 16l2 4',
+  care: 'M12 6v12M6 12h12',
+  learn: 'M3 10l9-4 9 4-9 4zM7 12v4.5c3 2 7 2 10 0V12',
+  star: 'M12 5l2.1 4.6 5 .6-3.7 3.4 1 5-4.4-2.5-4.4 2.5 1-5L4.900 10.200l5-.6z',
+  peak: 'M4 18l6-11 4 7 2-3 4 7z',
+  food: 'M8 5v6M8 11v8M6 5v4a2 2 0 0 0 4 0V5M16 19V5c-2 1-2.500 4-2.500 7H16',
+  shop: 'M6 9h12l-1 10H7zM9 9a3 3 0 0 1 6 0',
+  temple: 'M12 4v3M12 7c3 2 4 5 4 8H8c0-3 1-6 4-8zM6 19h12M8 15v4M16 15v4',
+  fuel: 'M7 19V6h7v13M5 19h11M14 10h3v6a1.500 1.500 0 0 0 3 0V9l-2.500-2.500',
+  bank: 'M5 10l7-5 7 5zM7 10v7M12 10v7M17 10v7M5 19h14',
+  hotel: 'M4 18V7M4 14h16v4M20 14v-2a3 3 0 0 0-3-3H10v5M7 11h.01',
+  park: 'M12 20v-6M12 4a5 5 0 0 0-3 9h6a5 5 0 0 0-3-9z',
+  office: 'M7 20V5h10v15M10 9h.01M14 9h.01M10 13h.01M14 13h.01',
 };
+const badge = (colours: [string, string], sign: keyof typeof SIGNS) => ({
+  colours,
+  sign: SIGNS[sign],
+});
+const spot = (
+  rank: number,
+  reachM: number,
+  colours: [string, string],
+  sign: keyof typeof SIGNS,
+) => ({
+  rank,
+  sizePx: 12,
+  weight: 600,
+  reachM,
+  badge: badge(colours, sign),
+});
+const STYLES: Record<NameKind, Style> = {
+  city: { rank: 0, sizePx: 22, weight: 800, reachM: 120_000, fromM: 2200 },
+  station: spot(1, 11_000, TRANSPORT, 'train'),
+  busStation: spot(2, 11_000, TRANSPORT, 'bus'),
+  suburb: { rank: 3, sizePx: 15, weight: 600, reachM: 16_000 },
+  peak: spot(4, 26_000, PLACE, 'peak'),
+  village: { rank: 5, sizePx: 13, weight: 600, reachM: 8_500 },
+  river: { rank: 6, sizePx: 13, weight: 600, reachM: 12_000 },
+  hospital: spot(7, 3_600, CARE, 'care'),
+  sight: spot(8, 5_000, PLACE, 'star'),
+  road: { rank: 9, sizePx: 12, weight: 600, reachM: 4_500 },
+  college: spot(10, 3_800, LEARN, 'learn'),
+  park: spot(11, 2_800, GREEN, 'park'),
+  temple: spot(12, 2_300, PLACE, 'temple'),
+  school: spot(13, 2_100, LEARN, 'learn'),
+  hotel: spot(14, 2_000, SHOP, 'hotel'),
+  food: spot(15, 1_900, EAT, 'food'),
+  shop: spot(16, 1_900, SHOP, 'shop'),
+  fuel: spot(17, 2_000, TRANSPORT, 'fuel'),
+  bank: spot(18, 1_700, SHOP, 'bank'),
+  office: spot(19, 1_700, LEARN, 'office'),
+  busStop: spot(20, 2_000, TRANSPORT, 'bus'),
+};
+const BADGE_PX = 9;
 const FADE_MS = 220;
 const GAP_PX = 6;
 
@@ -56,20 +105,39 @@ export function isHidden(lens: Lens, ground: Ground, x: number, y: number, z: nu
 /** Writes names on a plain canvas above the map. The browser knows how to shape Hindi letters. */
 export class Labels {
   readonly #canvas: HTMLCanvasElement;
-  readonly #names: MapName[];
+  readonly #names: { name: MapName; z: number }[];
+  readonly #signs = new Map<string, Path2D>();
+  /** Where names stand now, to answer touches. */
+  #shown: { name: MapName; box: Box }[] = [];
   readonly #ground: Ground;
   readonly #opacity = new Map<MapName, number>();
   readonly #widths = new Map<string, number>();
   language: 'en' | 'hi' = 'en';
   covered: readonly Box[] = [];
   pin: { x: number; y: number } | null = null;
+  /** Where the reader is. */
+  self: { x: number; y: number; accuracyM: number } | null = null;
 
   constructor(canvas: HTMLCanvasElement, names: readonly MapName[], ground: Ground) {
     this.#canvas = canvas;
     this.#ground = ground;
     this.#names = names
       .filter(({ name }) => name !== '')
-      .sort((a, b) => STYLES[a.kind].rank - STYLES[b.kind].rank);
+      .sort((a, b) => STYLES[a.kind].rank - STYLES[b.kind].rank)
+      .map((name) => ({ name, z: 0 }));
+    this.measureGround();
+  }
+
+  /** Finer heights may have arrived. */
+  measureGround(): void {
+    for (const entry of this.#names) entry.z = this.#ground.heightAt(...entry.name.at);
+  }
+
+  nameAt(px: number, py: number): MapName | null {
+    const found = this.#shown.find(
+      ({ box }) => px >= box.left && px <= box.right && py >= box.top && py <= box.bottom,
+    );
+    return found?.name ?? null;
   }
 
   /** Returns true while a name is still fading in or out. */
@@ -86,14 +154,23 @@ export class Labels {
     const taken: Box[] = [...this.covered];
     let isFading = false;
 
+    this.#shown = [];
+    this.#drawSelf(paper, lens);
+
+    const [ex, ey, ez] = lens.eye;
+    const near = this.#names.filter(({ name, z }) => {
+      const awayM = Math.hypot(name.at[0] - ex, name.at[1] - ey, z - ez);
+      return awayM < STYLES[name.kind].reachM * 1.1 || this.#opacity.has(name);
+    });
     // Names already on screen choose first, or two neighbours would take turns while moving.
-    const isShown = (name: MapName) => (this.#opacity.get(name) ?? 0) > 0;
-    const order = [...this.#names.filter(isShown), ...this.#names.filter((name) => !isShown(name))];
-    order.sort((a, b) => STYLES[a.kind].rank - STYLES[b.kind].rank);
-    for (const name of order) {
+    const order = [
+      ...near.filter(({ name }) => this.#opacity.has(name)),
+      ...near.filter(({ name }) => !this.#opacity.has(name)),
+    ];
+    order.sort((a, b) => STYLES[a.name.kind].rank - STYLES[b.name.kind].rank);
+    for (const { name, z } of order) {
       const style = STYLES[name.kind];
       const [x, y] = name.at;
-      const z = this.#ground.heightAt(x, y);
       const seen = lens.project([x, y, z + 12]);
       const before = this.#opacity.get(name) ?? 0;
       if (!seen || seen.x < -80 || seen.x > width + 80 || seen.y < -20 || seen.y > height + 20) {
@@ -109,20 +186,24 @@ export class Labels {
       const angle = isRoad ? this.#angleOnScreen(name, lens, z, seen) : 0;
       const widePx = Math.abs(Math.cos(angle)) * textPx + Math.abs(Math.sin(angle)) * style.sizePx;
       const highPx = Math.abs(Math.sin(angle)) * textPx + style.sizePx;
-      const middle = seen.x + (style.dot ? textPx / 2 + 10 : 0);
+      const middle = seen.x + (style.badge ? textPx / 2 + BADGE_PX + 5 : 0);
       const box: Box = {
-        left: middle - widePx / 2 - GAP_PX - (style.dot ? 12 : 0),
+        left: middle - widePx / 2 - GAP_PX - (style.badge ? 2 * BADGE_PX + 5 : 0),
         right: middle + widePx / 2 + GAP_PX,
         top: seen.y - highPx / 2 - GAP_PX,
         bottom: seen.y + highPx / 2 + GAP_PX,
       };
       const isWanted =
         seen.depthM < style.reachM &&
+        seen.depthM > (style.fromM ?? 0) &&
         box.left > 0 &&
         box.right < width &&
         !taken.some((other) => overlaps(box, other)) &&
         !isHidden(lens, this.#ground, x, y, z + 25);
-      if (isWanted) taken.push(box);
+      if (isWanted) {
+        taken.push(box);
+        this.#shown.push({ name, box });
+      }
       const change = passedMs / FADE_MS;
       const opacity = isWanted ? Math.min(1, before + change) : Math.max(0, before - change);
       if (opacity !== (isWanted ? 1 : 0)) isFading = true;
@@ -135,16 +216,10 @@ export class Labels {
       paper.save();
       paper.globalAlpha = opacity;
       paper.translate(seen.x, seen.y);
-      if (style.dot) {
-        paper.beginPath();
-        paper.arc(0, 0, 4.5, 0, 2 * Math.PI);
-        paper.fillStyle = style.dot[isDark ? 1 : 0];
-        paper.strokeStyle = cssColour(light.halo);
-        paper.lineWidth = 2.5;
-        paper.stroke();
-        paper.fill();
+      if (style.badge) {
+        this.#drawBadge(paper, style.badge.sign, style.badge.colours[isDark ? 1 : 0], light);
         paper.textAlign = 'left';
-        paper.translate(10, 0);
+        paper.translate(BADGE_PX + 5, 0);
       } else {
         paper.textAlign = 'center';
         paper.rotate(angle);
@@ -159,6 +234,49 @@ export class Labels {
     }
     this.#drawPin(paper, lens);
     return isFading;
+  }
+
+  #drawBadge(paper: CanvasRenderingContext2D, sign: string, colour: string, light: Light): void {
+    paper.beginPath();
+    paper.arc(0, 0, BADGE_PX, 0, 2 * Math.PI);
+    paper.fillStyle = colour;
+    paper.strokeStyle = cssColour(light.halo);
+    paper.lineWidth = 3;
+    paper.stroke();
+    paper.fill();
+    const path = this.#signs.get(sign) ?? new Path2D(sign);
+    this.#signs.set(sign, path);
+    paper.save();
+    paper.scale(0.54, 0.54);
+    paper.translate(-12, -12);
+    paper.strokeStyle = light.darkness > 0.5 ? '#04161d' : '#ffffff';
+    paper.lineWidth = 2.4;
+    paper.lineCap = 'round';
+    paper.stroke(path);
+    paper.restore();
+  }
+
+  /** A blue dot, with a circle as large as the device is unsure. */
+  #drawSelf(paper: CanvasRenderingContext2D, lens: Lens): void {
+    if (!this.self) return;
+    const { x, y, accuracyM } = this.self;
+    const seen = lens.project([x, y, this.#ground.heightAt(x, y)]);
+    if (!seen) return;
+    const radius = (accuracyM * lens.focalPx) / seen.depthM;
+    paper.save();
+    paper.translate(seen.x, seen.y);
+    paper.fillStyle = 'rgb(38 120 240 / 0.18)';
+    paper.beginPath();
+    paper.ellipse(0, 0, radius, radius * Math.max(0.15, -lens.forward[2]), 0, 0, 2 * Math.PI);
+    paper.fill();
+    paper.fillStyle = '#2678f0';
+    paper.strokeStyle = '#ffffff';
+    paper.lineWidth = 3;
+    paper.beginPath();
+    paper.arc(0, 0, 8, 0, 2 * Math.PI);
+    paper.fill();
+    paper.stroke();
+    paper.restore();
   }
 
   /** The direction of a road as the camera sees it, turned so that nobody reads upside down. */

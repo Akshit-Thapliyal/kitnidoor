@@ -1,43 +1,47 @@
-import type { Heights } from './city.ts';
+import type { Heights } from './format.ts';
+
+/** Close to its edge, the fine ground turns softly into the coarse one. */
+export const BLEND_FROM_M = 28_500;
+export const BLEND_TO_M = 30_700;
 
 /**
- * The surface as it is drawn: a grid of squares, each cut into two flat triangles. Roads and
- * touches use the very same triangles, so nothing floats above the ground or sinks into it.
- * `steepness` makes hills higher than they are, which the page tells its readers.
+ * Heights of the whole world of the map: a coarse grid everywhere, and a fine one around the city.
+ * The graphics card does the same sum in `shaders.ts`, so touches, names and houses agree with the
+ * picture. `steepness` makes hills higher than they are, which the page tells its readers.
  */
 export class Ground {
-  readonly size: number;
-  readonly halfSizeM: number;
-  readonly stepM: number;
-  readonly heightsM: Float32Array;
+  readonly far: Heights;
+  near: Heights;
+  readonly steepness: number;
 
-  /** Uses every `every`-th height, so that small devices draw fewer triangles. */
-  constructor(heights: Heights, halfSizeM: number, every: number, steepness: number) {
-    this.size = (heights.size - 1) / every + 1;
-    this.halfSizeM = halfSizeM;
-    this.stepM = (2 * halfSizeM) / (this.size - 1);
-    this.heightsM = Float32Array.from({ length: this.size ** 2 }, (_, at) => {
-      const row = Math.floor(at / this.size) * every;
-      const column = (at % this.size) * every;
-      return (heights.metres[row * heights.size + column] ?? 0) * steepness;
-    });
+  constructor(far: Heights, near: Heights, steepness: number) {
+    this.far = far;
+    this.near = near;
+    this.steepness = steepness;
   }
 
   heightAt(x: number, y: number): number {
-    const limit = this.size - 1;
-    const column = Math.min(limit, Math.max(0, (x + this.halfSizeM) / this.stepM));
-    const row = Math.min(limit, Math.max(0, (y + this.halfSizeM) / this.stepM));
-    const left = Math.min(limit - 1, Math.floor(column));
-    const low = Math.min(limit - 1, Math.floor(row));
-    const [right, up] = [column - left, row - low];
-    const corner = (dx: number, dy: number) =>
-      this.heightsM[(low + dy) * this.size + left + dx] ?? 0;
-    const [east, north] = [corner(1, 0), corner(0, 1)];
-    if (right + up <= 1) {
-      const south = corner(0, 0);
-      return south + right * (east - south) + up * (north - south);
-    }
-    const far = corner(1, 1);
-    return far + (1 - right) * (north - far) + (1 - up) * (east - far);
+    const edge = Math.max(Math.abs(x), Math.abs(y));
+    if (edge >= BLEND_TO_M) return heightIn(this.far, x, y) * this.steepness;
+    const near = heightIn(this.near, x, y);
+    if (edge <= BLEND_FROM_M) return near * this.steepness;
+    const share = (edge - BLEND_FROM_M) / (BLEND_TO_M - BLEND_FROM_M);
+    const smooth = share * share * (3 - 2 * share);
+    return (near + (heightIn(this.far, x, y) - near) * smooth) * this.steepness;
   }
+}
+
+/** Blends the four heights around a place. */
+export function heightIn({ halfSizeM, size, metres }: Heights, x: number, y: number): number {
+  const most = size - 1;
+  const cell = (value: number) =>
+    Math.min(most, Math.max(0, ((value + halfSizeM) / (2 * halfSizeM)) * most));
+  const [column, row] = [cell(x), cell(y)];
+  const left = Math.min(most - 1, Math.floor(column));
+  const low = Math.min(most - 1, Math.floor(row));
+  const [right, up] = [column - left, row - low];
+  const at = low * size + left;
+  const south = (metres[at] ?? 0) * (1 - right) + (metres[at + 1] ?? 0) * right;
+  const north = (metres[at + size] ?? 0) * (1 - right) + (metres[at + size + 1] ?? 0) * right;
+  return south * (1 - up) + north * up;
 }

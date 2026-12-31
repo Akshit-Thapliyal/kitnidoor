@@ -4,7 +4,7 @@ export interface Wishes {
   start(px: number, py: number): void;
   /** Keep the place that was under the first position under the second one. */
   drag(fromX: number, fromY: number, toX: number, toY: number): void;
-  release(velocityX: number, velocityY: number): void;
+  release(px: number, py: number, velocityX: number, velocityY: number): void;
   /** `factor` below 1 comes closer. The place under the pixel stays where it is. */
   zoom(factor: number, px: number, py: number, isSmooth: boolean): void;
   turn(bearingDeg: number, pitchDeg: number, isSmooth: boolean): void;
@@ -56,13 +56,14 @@ export function listen(area: HTMLElement, wishes: Wishes): () => void {
       fingers.set(event.pointerId, at);
       velocity = { x: 0, y: 0, at: event.timeStamp };
       if (fingers.size === 1) {
-        mode = event.button === 2 || event.ctrlKey || event.shiftKey ? 'turn' : 'pan';
+        mode = event.button > 0 || event.ctrlKey || event.shiftKey ? 'turn' : 'pan';
         began = { ...at, at: event.timeStamp, isTap: mode === 'pan' };
         wishes.start(at.x, at.y);
       } else {
         began.isTap = false;
         mode = 'pinch';
         pinch = pinchNow();
+        wishes.start(pinch.x, pinch.y);
         // Two fingers side by side that move up or down together tilt the map.
         const isLevel = Math.abs(Math.sin((pinch.angle * Math.PI) / 180)) < 0.4;
         if (isLevel) mode = 'tilt';
@@ -118,6 +119,8 @@ export function listen(area: HTMLElement, wishes: Wishes): () => void {
       // The finger that stays goes on moving the map from where it is.
       mode = 'pan';
       velocity = { x: 0, y: 0, at: event.timeStamp };
+      const [left] = fingers.values();
+      if (left) wishes.start(left.x, left.y);
       return;
     }
     if (began.isTap && event.type === 'pointerup' && event.timeStamp - began.at < TAP_MS) {
@@ -133,7 +136,8 @@ export function listen(area: HTMLElement, wishes: Wishes): () => void {
         wishes.zoom(0.45, x, y, true);
       }
     } else if (mode === 'pan' && event.timeStamp - velocity.at < 60) {
-      wishes.release(velocity.x, velocity.y);
+      const { x, y } = place(event);
+      wishes.release(x, y, velocity.x, velocity.y);
     }
   };
   area.addEventListener('pointerup', lift, options);

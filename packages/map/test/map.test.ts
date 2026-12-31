@@ -1,14 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { ByteReader, ByteWriter } from '../src/bytes.ts';
-import { decodeCity, encodeCity, type City } from '../src/city.ts';
+import { bitAt, bitsOf, decodePart, emptyPart, encodePart, type MapPart } from '../src/format.ts';
 import { signedArea, simplify, triangulate } from '../src/polygon.ts';
 import { projectionAt, type Point } from '../src/projection.ts';
 
-const CITY: City = {
-  center: { lng: 78.03, lat: 30.35 },
-  halfSizeM: 14_400,
-  heights: { size: 3, metres: Float32Array.from([640, 641.5, 700, 639, 655, 710, 0, -3, 2200.5]) },
-  cover: { size: 1, pixels: Uint8Array.from([255, 0, 17, 128]) },
+const PART: MapPart = {
+  origin: [-1920, 3840],
+  heights: [
+    {
+      halfSizeM: 30_720,
+      size: 3,
+      metres: Float32Array.from([640, 641.5, 700, 639, 655, 710, 0, -3, 2200.5]),
+    },
+    { halfSizeM: 122_880, size: 2, metres: Float32Array.from([1, 2, 3, 4]) },
+  ],
+  glow: { size: 2, pixels: Uint8Array.from([0, 255, 17, 128]) },
+  blocks: bitsOf(5, (column, row) => column === row),
   lines: [
     {
       kind: 'trunk',
@@ -37,6 +44,11 @@ const CITY: City = {
       ],
     },
   ],
+  boxes: [
+    { at: [-1900.125, 3900.5], lengthM: 12.5, widthM: 8, angleDeg: 179, heightM: 6 },
+    { at: [-1890, 3899], lengthM: 9, widthM: 9, angleDeg: 0, heightM: 3 },
+  ],
+  trees: bitsOf(3, (column) => column === 1),
   names: [
     { kind: 'suburb', at: [5, -5], name: 'Rajpur', nameHi: 'राजपुर', angleDeg: 0 },
     { kind: 'road', at: [50, 5], name: 'Haridwar Road', nameHi: '', angleDeg: -42 },
@@ -45,18 +57,27 @@ const CITY: City = {
 
 describe('the map file', () => {
   it('gives back exactly what was written', () => {
-    expect(decodeCity(encodeCity(CITY))).toEqual(CITY);
+    expect(decodePart(encodePart(PART))).toEqual(PART);
+    expect(decodePart(encodePart(emptyPart()))).toEqual(emptyPart());
   });
 
   it('refuses other files and files that were cut off', () => {
-    expect(() => decodeCity(new TextEncoder().encode('<!doctype html>'))).toThrow('not a map');
-    const whole = encodeCity(CITY);
-    expect(() => decodeCity(whole.slice(0, whole.length - 4))).toThrow('ends too early');
+    expect(() => decodePart(new TextEncoder().encode('<!doctype html>'))).toThrow('not a map');
+    const whole = encodePart(PART);
+    expect(() => decodePart(whole.slice(0, whole.length - 4))).toThrow('ends too early');
   });
 
   it('skips a section that it does not know', () => {
-    const newer = Uint8Array.from([...encodeCity(CITY), 99, 2, 1, 1]);
-    expect(decodeCity(newer)).toEqual(CITY);
+    const newer = Uint8Array.from([...encodePart(PART), 99, 2, 1, 1]);
+    expect(decodePart(newer)).toEqual(PART);
+  });
+
+  it('keeps yes and no for every square', () => {
+    const bits = bitsOf(7, (column, row) => (column * row) % 3 === 1);
+    for (let at = 0; at < 49; at++) {
+      const [column, row] = [at % 7, Math.floor(at / 7)];
+      expect(bitAt(bits, column, row)).toBe((column * row) % 3 === 1);
+    }
   });
 
   it('writes numbers of every size', () => {

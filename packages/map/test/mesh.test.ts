@@ -1,13 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import type { Building, MapLine } from '../src/city.ts';
-import { Ground } from '../src/ground.ts';
+import { bitsOf, type Building, type MapLine } from '../src/format.ts';
 import {
+  boxMesh,
   buildingMesh,
-  BYTES_PER_CORNER,
-  groundTriangles,
+  BYTES_PER_BOX,
+  BYTES_PER_TREE,
   lineMesh,
+  NUMBERS_PER_CORNER,
   NUMBERS_PER_SEGMENT,
   reliefPicture,
+  treeMesh,
 } from '../src/mesh.ts';
 import { sunDirection } from '../src/sun.ts';
 import { lightFor } from '../src/view/light.ts';
@@ -15,10 +17,10 @@ import { overlaps } from '../src/view/labels.ts';
 
 /** 1 m higher for every 10 m to the east. */
 const heights = {
+  halfSizeM: 1000,
   size: 11,
   metres: Float32Array.from({ length: 121 }, (_, at) => (at % 11) * 20),
 };
-const ground = new Ground(heights, 1000, 1, 1);
 
 describe('roads', () => {
   const lines: MapLine[] = [
@@ -44,23 +46,24 @@ describe('roads', () => {
       ],
     },
   ];
-  const { segments, chunks } = lineMesh(lines, ground);
+  const { segments, chunks } = lineMesh(lines);
   const segmentAt = (index: number) => [
     ...segments.slice(index * NUMBERS_PER_SEGMENT, (index + 1) * NUMBERS_PER_SEGMENT),
   ];
 
-  it('are cut so that they follow the ground', () => {
-    // 600 m at 200 m for each square of the ground.
-    const trunk = Array.from({ length: 5 }, (_, index) => segmentAt(index)).filter(
-      (segment) => segment[6] === 0,
-    );
-    expect(trunk).toHaveLength(3);
-    for (const [x = 0, , z] of trunk) expect(z).toBeCloseTo((x + 1000) / 10);
+  it('are cut so that they follow the ground, and know how far along they are', () => {
+    const pieces = Array.from({ length: 15 }, (_, index) => segmentAt(index));
+    const trunk = pieces.filter((segment) => segment[4] === 0);
+    expect(trunk).toHaveLength(14);
+    for (const [fromX = 0, , toX = 0, , , passedM] of trunk) {
+      expect(toX - fromX).toBeCloseTo(600 / 14, 3);
+      expect(passedM).toBeCloseTo(fromX + 900, 3);
+    }
   });
   it('are sorted into squares, with large roads drawn last', () => {
-    expect(chunks.map(({ count }) => count)).toEqual([4, 1]);
-    expect(segmentAt(0)[6]).toBe(4);
-    expect(segmentAt(3)[6]).toBe(0);
+    expect(chunks.map(({ count }) => count)).toEqual([15, 2]);
+    expect(segmentAt(0)[4]).toBe(4);
+    expect(segmentAt(14)[4]).toBe(0);
   });
 });
 
@@ -68,45 +71,63 @@ describe('buildings', () => {
   const house: Building = {
     heightM: 6,
     ring: [
-      [0, 0],
-      [0, 10],
-      [10, 10],
-      [10, 0],
+      [100, 0],
+      [100, 10],
+      [110, 10],
+      [110, 0],
     ],
   };
-  const { corners, triangles, chunks } = buildingMesh([house], ground);
-  const view = new DataView(corners);
-  const cornerAt = (index: number) =>
-    [0, 4, 8, 12].map((byte) => view.getFloat32(index * BYTES_PER_CORNER + byte, true));
-
-  it('have four walls and a roof', () => {
-    expect(corners.byteLength).toBe(20 * BYTES_PER_CORNER);
+  it('have four walls and a roof that all face outwards', () => {
+    const { corners, triangles } = buildingMesh([house], [100, 0]);
+    expect(corners).toHaveLength(8 * NUMBERS_PER_CORNER);
     expect(triangles).toHaveLength(4 * 6 + 2 * 3);
-    expect(chunks).toMatchObject([{ first: 0, count: 30 }]);
-  });
-  it('stand at the lowest corner and have a level roof', () => {
-    for (let corner = 16; corner < 20; corner++) expect(cornerAt(corner)[2]).toBeCloseTo(106);
-    expect(cornerAt(0)[3]).toBeCloseTo(100);
-  });
-  it('have walls that face outwards, whichever way round they were drawn', () => {
-    for (let wall = 0; wall < 4; wall++) {
-      const [x = 0, y = 0] = cornerAt(wall * 4);
-      const [toX = 0, toY = 0] = cornerAt(wall * 4 + 1);
-      const at = wall * 4 * BYTES_PER_CORNER + 16;
-      const outwards =
-        ((x + toX) / 2 - 5) * view.getInt8(at) + ((y + toY) / 2 - 5) * view.getInt8(at + 1);
-      expect(outwards).toBeGreaterThan(0);
+    const cornerAt = (index: number) =>
+      [0, 1, 2].map((part) => corners[(triangles[index] ?? 0) * NUMBERS_PER_CORNER + part] ?? 0);
+    for (let at = 0; at < triangles.length; at += 3) {
+      const [a, b, c] = [cornerAt(at), cornerAt(at + 1), cornerAt(at + 2)];
+      const [u, v] = [a, a].map((from, side) =>
+        from.map((value, part) => ((side === 0 ? b : c)[part] ?? 0) - value),
+      );
+      const cross = (i: number, j: number) =>
+        (u?.[i] ?? 0) * (v?.[j] ?? 0) - (u?.[j] ?? 0) * (v?.[i] ?? 0);
+      const facing = [cross(1, 2), cross(2, 0), cross(0, 1)];
+      const outwards = [5, 5, 3].map((middle, part) => (a[part] ?? 0) - middle);
+      const share = facing.reduce((sum, value, part) => sum + value * (outwards[part] ?? 0), 0);
+      expect(share).toBeGreaterThan(0);
     }
+  });
+  it('fit into twelve bytes as boxes', () => {
+    const box = { at: [960, 480] as const, lengthM: 12.5, widthM: 8, angleDeg: 90, heightM: 9.6 };
+    const bytes = boxMesh([box], [0, 0], 1920);
+    expect(bytes).toHaveLength(BYTES_PER_BOX);
+    const view = new DataView(bytes.buffer);
+    expect(view.getUint16(0, true) / 65_535).toBeCloseTo(0.5, 4);
+    expect(view.getUint16(2, true) / 65_535).toBeCloseTo(0.25, 4);
+    expect([view.getUint16(4, true), view.getUint16(6, true)]).toEqual([125, 80]);
+    expect((view.getUint8(8) / 255) * 180).toBeCloseTo(90, 0);
+    expect(view.getUint8(9) / 2).toBeCloseTo(9.6, 0);
   });
 });
 
-describe('the ground', () => {
-  it('uses each square once', () => {
-    expect([...groundTriangles(2)]).toEqual([0, 1, 2, 1, 3, 2]);
-    expect(groundTriangles(5)).toHaveLength(16 * 6);
+it('plants one tree in each marked square, in another order', () => {
+  const trees = bitsOf(20, (column) => column < 10);
+  const bytes = treeMesh(trees, 2000);
+  expect(bytes).toHaveLength(200 * BYTES_PER_TREE);
+  const view = new DataView(bytes.buffer);
+  const squares = Array.from({ length: 200 }, (_, index) => {
+    const place = (byte: number) =>
+      Math.floor((view.getUint16(index * BYTES_PER_TREE + byte, true) / 65_535) * 20);
+    return place(2) * 20 + place(0);
   });
+  expect(new Set(squares).size).toBe(200);
+  expect(squares.every((square) => square % 20 < 10)).toBe(true);
+  // The first quarter alone is spread over the whole wood.
+  expect(new Set(squares.slice(0, 50).map((square) => Math.floor(square / 80))).size).toBe(5);
+});
+
+describe('the ground', () => {
   it('knows which way it is tilted', () => {
-    const picture = reliefPicture(heights, 1000, 1);
+    const picture = reliefPicture(heights, 1);
     const middle = (5 * 11 + 5) * 4;
     // It rises to the east, so it faces west.
     expect(picture[middle]).toBeLessThan(120);

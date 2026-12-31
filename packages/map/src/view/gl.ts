@@ -37,8 +37,13 @@ export class Program {
 
   /** Makes this program the current one and hands over the values that it uses. */
   use(values: Record<string, Uniform>): void {
+    this.#gl.useProgram(this.#program);
+    this.set(values);
+  }
+
+  /** Changes values of the current program. */
+  set(values: Record<string, Uniform>): void {
     const gl = this.#gl;
-    gl.useProgram(this.#program);
     for (const [name, value] of Object.entries(values)) {
       const uniform = this.#uniforms.get(name);
       if (!uniform) continue;
@@ -65,18 +70,52 @@ export function bufferOf(
   return buffer;
 }
 
-/** A square picture with four bytes per pixel, smooth from near and far. */
-export function textureOf(
+/** Starts a square picture in one of the places that programs read from. */
+function startTexture(gl: WebGL2RenderingContext, unit: number): WebGLTexture {
+  const texture = gl.createTexture();
+  gl.activeTexture(gl.TEXTURE0 + unit);
+  gl.bindTexture(gl.TEXTURE_2D, texture);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return texture;
+}
+
+/** One or four bytes for each pixel, smooth from near and far. */
+export function pictureOf(
   gl: WebGL2RenderingContext,
   unit: number,
   size: number,
   pixels: Uint8Array,
-): void {
-  gl.activeTexture(gl.TEXTURE0 + unit);
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, size, size, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+): WebGLTexture {
+  const texture = startTexture(gl, unit);
+  const isGrey = pixels.length === size * size;
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+  gl.texImage2D(
+    gl.TEXTURE_2D,
+    0,
+    isGrey ? gl.R8 : gl.RGBA8,
+    size,
+    size,
+    0,
+    isGrey ? gl.RED : gl.RGBA,
+    gl.UNSIGNED_BYTE,
+    pixels,
+  );
   gl.generateMipmap(gl.TEXTURE_2D);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return texture;
+}
+
+/** Heights as exact numbers. The programs blend them themselves, as not every card can. */
+export function heightsOf(
+  gl: WebGL2RenderingContext,
+  unit: number,
+  size: number,
+  metres: Float32Array,
+): WebGLTexture {
+  const texture = startTexture(gl, unit);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, size, size, 0, gl.RED, gl.FLOAT, metres);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  return texture;
 }
