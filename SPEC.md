@@ -4,7 +4,7 @@ Status: approved 2026-12-31. The name KitniDoor means "how far?" in Hindi. It is
 
 ## 0. New direction (2026-12-31)
 
-This section wins wherever the rest disagrees. The rest describes the Delhi version, which stays live until the new one is better.
+This section wins wherever the rest disagrees. The rest describes the Delhi version, which stays live until the owner replaces it. The workspaces, trips, alerts and accounts it describes are part of the new version too.
 
 **The idea:** Dehradun's city buses and Vikrams have no open route map: OpenStreetMap lists 28 bus stops and no bus route. KitniDoor finds the network by itself. People carry phones on buses, and from raw GPS the system works out the routes, the real stops and the usual times, then predicts arrivals.
 
@@ -140,7 +140,7 @@ Roles: **owner** (everything), **dispatcher** (routes, vehicles, trips), **drive
 ### F7. Public demo
 
 - F7.1 "Try the demo" opens a read-only dispatcher view and a rider page without sign-up.
-- F7.2 The demo shows **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data, under a permanent "Simulated buses" label naming the source. Recorded Delhi buses are used only if their licence allows republishing.
+- F7.2 (Since stage 14: invented lines on the roads of Dehradun, timed by our own router.) The demo shows **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data, under a permanent "Simulated buses" label naming the source. Recorded Delhi buses are used only if their licence allows republishing.
 - F7.3 The replay runs only while someone is watching, to stay within free limits.
 - F7.4 It uses no logo of DTC or any Delhi government body and does not present itself as an official service.
 - F7.5 The demo includes a sample school workspace seen as a parent, clearly marked as invented.
@@ -178,7 +178,7 @@ Recorder (laptop) --> Delhi bus recordings --> ETA training and evaluation (offl
 | HTTP for driver points, WebSocket for viewers | HTTP batches are easy to retry; viewers need server push | Two transports |
 | WebSocket over Server-Sent Events | Render counts inbound WebSocket messages as activity, so a heartbeat keeps the server awake while someone watches | SSE would be simpler |
 | Capacitor for the Android app | Reuses the React driver screens and adds a real background location service | Needs testing on real phones; a plugin does the native work |
-| MapLibre + OpenFreeMap | No API key to leak | Free service without guarantees; tile URL is configurable |
+| Our own map engine (MapLibre until stage 14) | No API key, no outside service, and we can explain it | Much more work, and only one city |
 | One server for API and web files | No CORS, simple secure cookies | Cold start affects the whole site |
 
 **Screen-off tracking.** Android suspends web code when the phone is locked, so sending points from JavaScript is not reliable. The app needs a foreground location service that also uploads natively. First candidate: `@capgo/background-geolocation` (open source, MPL-2.0), whose documentation describes both. Stage 4 begins with a short trial on a real phone. If it fails F3.7, we write a small Kotlin service instead.
@@ -340,13 +340,13 @@ The target is a map that is as good as Google Maps **for following one bus on on
 | Google Maps with a standard key | No. Needs a billing account |
 | Google Maps Demo Key | No card, but 100 requests a day per API and Google says it is for prototyping, not production. Used only for our own side-by-side checks |
 | Google tiles without a key, or someone else's key | No. Breaks Google's terms and can stop working at any time |
-| OpenStreetMap through OpenFreeMap | **Used.** Our own styling, no key |
+| OpenStreetMap through OpenFreeMap | Used until stage 14. Replaced by our own engine, see section 0 |
 | Ola Maps | Backup only. 100,000 free map loads a month, but its terms restrict use with machine learning and predictive analytics, which is the heart of this project. Ask Ola in writing before using it |
 
 - We style the map ourselves: quiet background, strong route line, clear stops.
 - In Stage 3 we compare 20 places on your routes with Google Maps by eye: roads, names, stop positions. Missing roads are added to OpenStreetMap from local knowledge, never copied from Google.
 - If more than 2 of the 20 places would mislead a rider and cannot be fixed, we ask Ola for permission.
-- Live traffic and satellite view are not included.
+- Live traffic is not included. Section 0 has satellite view and usual traffic.
 
 ## 11. Deployment and budget
 
@@ -356,7 +356,7 @@ Cost is zero, with no payment card on any account. That is also the safety net: 
 |---|---|---|
 | Server | Render free | Sleeps after 15 min without traffic; about 1 min to wake; 750 hours a month |
 | Database | Neon free | 1 GB; 100 compute-hours a month, so nothing may query it constantly |
-| Map | OpenFreeMap | No guarantees; tiles must not be bulk-downloaded |
+| Map | Our own files, served by our server | 23 MB in the repository |
 | CI and APK builds | GitHub Actions, public repository | Runs PostGIS as a service container |
 | APK download | GitHub Releases | Users must allow installs from the browser |
 | Push alerts | Browser push services | We generate our own free key pair |

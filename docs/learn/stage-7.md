@@ -1,5 +1,7 @@
 # Stage 7: how it works
 
+> Since stage 14 the demo shows invented lines on the roads of Dehradun, made by `npm run demo:make` into `apps/api/src/demo/trips.json`. The idea below is the same.
+
 ## Why Delhi, and why simulated
 
 The demo shows Delhi, a city that everyone here knows. Delhi's live positions are open to read, but nothing says that they may be recorded and shown again. So the buses are simulated:

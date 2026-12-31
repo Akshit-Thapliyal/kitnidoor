@@ -4,7 +4,7 @@ A running record, so work can resume after an interruption.
 
 **Owner's approvals (2026-12-31):** build stage after stage overnight without stopping between them; create the public GitHub repository `kitnidoor` and push; the owner opened the Render and Neon accounts, both free, without a card.
 
-**Waits for the owner:** testing on real phones, Delhi's data licence before any long recording.
+**Waits for the owner:** testing on real phones, real rides in Dehradun, and the decision to replace the live Delhi version.
 
 | Stage | State |
 |---|---|
@@ -21,8 +21,14 @@ A running record, so work can resume after an interruption.
 | 11 | Built on branch `map-engine`, not live. On 40 simulated rides, 1 to 5 % of the metres are wrong with a normal phone. The nearest-road method gets 37 to 97 % wrong. Real rides are missing |
 | 12 | Built on branch `map-engine`, not live. On simulated rides, 20 per direction show 87 % of the network, 40 show 96 %. No real rides yet, so the page is empty and offers a marked example |
 | 13 | Built on branch `map-engine`, not live. The planner gives the same answer as trying every combination in 1,500 random cities |
+| 14 | Built on branch `map-engine`, not live. Usual traffic learned from rides: 12.7 % error of driving times becomes 9.1 % with 20 simulated rides per direction. Every bus page and the editor on our own map; MapLibre, OpenFreeMap, the public router and Delhi are gone |
 
 ## Decisions
+- 2027-01-01: one map stays alive behind all bus pages, and pages hand it a scene. Rejected: a map in each page. It would load and fly in again with each click, and browsers allow only a few 3D pictures.
+- 2027-01-01: the demo's buses are invented lines on the real roads of Dehradun. Rejected: keeping Delhi, because our map has only Dehradun.
+- 2027-01-01: unknown roads stay uncoloured in the traffic view. Rejected: guessing them from their neighbours. It would look like knowledge.
+- 2027-01-01: `npm audit` reports two moderate faults in `glob`, below `@fastify/static`. It only reads our own folder at start, and the offered fix is an old major version. Left until a new version is out.
+- 2027-01-01: browser tests run three at a time with longer waits. Seven 3D maps on one graphics card made them fail by chance. No check was loosened.
 - 2027-01-01: a route needs three different rides. Rejected: two. That is easily one person.
 - 2027-01-01: trips use RAPTOR with usual waits, in the browser. Rejected: a server endpoint. It would learn where people go.
 - 2027-01-01: the invented example is never shown by itself. The reader asks for it, and it stays marked.

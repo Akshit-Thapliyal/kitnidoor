@@ -30,7 +30,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 | 11. Map matching | A messy GPS trace snaps to the roads it drove, and gives real road speeds. People can record and share rides | Built on branch `map-engine`, measured on simulated rides |
 | 12. Network discovery | Bus and Vikram routes and stops appear by themselves as rides are added | Built on branch `map-engine`, measured on simulated rides |
 | 13. Trip planner | Fastest arrival by walking, bus and Vikram, with changes | Built on branch `map-engine` |
-| 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, Delhi and MapLibre removed | Next |
+| 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, Delhi and MapLibre removed | Built on branch `map-engine`, traffic measured on simulated rides. Waits for the owner to replace the live site |
 
 **Direction agreed on 2027-01-01:** the feel and main features of a map app, but with one thing done better than anybody: the fastest way across Dehradun by bus, Vikram and on foot. Left out on purpose: reviews, street photos, voice navigation, other cities. Live traffic is never invented. We learn usual slow hours from recorded rides, and show live delays only while people share rides.
 

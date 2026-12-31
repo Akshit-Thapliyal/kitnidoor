@@ -2,7 +2,7 @@
 
 Live bus arrival times for Dehradun. The centrepiece: KitniDoor finds the city's bus network by itself, from raw GPS of phones on buses, and then predicts arrivals. Map, routing, matching and discovery are our own code. No API keys, no map or routing services. Read `SPEC.md` (section 0 first) and `PLAN.md`.
 
-**Current stage: 13 (trip planner) built on branch `map-engine`, not merged.** Next: 14 (usual traffic, one finished app). The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
+**All 14 stages are built on branch `map-engine`, not merged.** Next: real rides, real phones, and replacing the live site. The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -29,7 +29,7 @@ Act as a senior engineer building this with a final-year B.Tech CSE student, who
 
 ## Stack
 
-Node 26, TypeScript (strict), npm workspaces. Fastify, Zod, Drizzle, PostgreSQL + PostGIS. React, Vite, TanStack Query, our own WebGL map (`packages/map`). MapLibre only until the old pages move over. Capacitor for the Android driver app. Vitest and Playwright. Render and Neon.
+Node 26, TypeScript (strict), npm workspaces. Fastify, Zod, Drizzle, PostgreSQL + PostGIS. React, Vite, TanStack Query, our own WebGL map (`packages/map`). Capacitor for the Android driver app. Vitest and Playwright. Render and Neon.
 
 ## Commands
 
@@ -42,9 +42,9 @@ npm run test:e2e       # browser tests (Playwright)
 npm run db:migrate
 npm run db:seed        # refuses to run against production
 npm run load           # measure the server under load (`drive`: an invented bus)
-npm run demo:delhi     # make the simulated Delhi trips
+npm run demo:make      # make the simulated trips of the demo
 npm run map:build      # our map files (first `map:fetch`, then `map:pictures`)
-npm run city:example   # the invented example network (`city:measure`, `rides:measure` check it)
+npm run city:example   # the invented example network (`city:`, `rides:`, `traffic:measure` check it)
 npm run map:roads      # the road network (check it with `npm run routes:measure`)
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
@@ -58,7 +58,7 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - `packages/eta`: distances, stop placement, timetable and predictions. Pure functions only. No database, network or system clock; pass time in
 - `packages/map`: map file format, geometry and camera (pure), and `src/view` (WebGL drawing, browser only)
 - `packages/routing`: road network, costs, search and map matching. Pure. Runs in a web worker
-- `packages/transit`: finds routes and stops in rides, and plans trips on them. Pure
+- `packages/transit`: finds routes, stops and slow hours in rides, and plans trips. Pure
 - `tools/map-builder`: raw open data -> map files
 - `tools/recorder`, `tools/simulator`, `tools/evaluate`: scripts for development and measuring
 
@@ -87,13 +87,13 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - Record driver location only during an active trip. Never log precise locations or tokens.
 - Rider and parent responses never identify drivers. Never store data about a child.
 - School workspaces are always private. Parents see only routes they were given.
-- Do not record or republish Delhi positions beyond what `docs/data-licence.md` allows. Credit the source. No government logos.
+- Record rides only of people who agreed. No Delhi positions. Credit every source. No government logos.
 - Raw recordings stay in `data/`, which is ignored by git. Commit only small samples.
 
 ## Design
 
 - Map: our own engine, with data from OpenStreetMap, Microsoft (houses) and Copernicus (heights, pictures), all credited on the map. Say that hills are drawn 1.5 times too high, and that cars, clouds and water are decoration. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
-- New pages follow `apps/web/src/city`: the living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. See SPEC section 10.
+- Pages with a map stand on `apps/web/src/stage`: one map stays alive, and a page hands it a scene (`useScene`). The living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. See SPEC section 10.
 - Yellow is for the main action and live state only. Route colours only identify routes.
 - Use the variables at the top of `styles.css`, not new colours. Motion must stop with the reduced-motion setting.
 - Never show status by colour alone, or old positions as live.
