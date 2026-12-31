@@ -423,6 +423,7 @@ export const cityRides = pgTable(
     points: jsonb('points').$type<RidePoint[]>().notNull(),
     lengthM: integer('length_m').notNull(),
     seconds: integer('seconds').notNull(),
+    waitS: integer('wait_s'),
     deleteCodeHash: text('delete_code_hash').notNull(),
   },
   (table) => [

@@ -1,6 +1,7 @@
 import type { Point } from '@kitnidoor/map';
 import { describe, expect, it } from 'vitest';
-import { Planner, type PlanRoute, type Trip } from '../src/index.ts';
+import { randomFrom } from '@kitnidoor/routing';
+import { Planner, walkBetween, type PlanRoute, type Trip } from '../src/index.ts';
 
 const NOON = 12 * 3600;
 /** A route with a stop every kilometre, 200 s apart. */
@@ -73,4 +74,54 @@ describe('planning a trip', () => {
   it('has no answer without routes', () => {
     expect(new Planner([]).trips([0, 0], [9000, 0], NOON)).toEqual([]);
   });
+});
+
+/** Tries every combination of up to three rides. Slow, but it cannot miss anything. */
+function bestOfAll(routes: PlanRoute[], from: Point, to: Point): number {
+  let best = Infinity;
+  const goOn = (at: Point, atS: number, rides: number, mostWalkM: number) => {
+    if (rides > 0) {
+      const walk = walkBetween(at, to);
+      if (walk.lengthM <= 1500) best = Math.min(best, atS + walk.seconds);
+    }
+    if (rides === 3) return;
+    for (const { stops, waitS } of routes) {
+      for (const [board, first] of stops.entries()) {
+        const walk = walkBetween(at, first.at);
+        if (walk.lengthM > mostWalkM) continue;
+        const readyS = atS + walk.seconds + (rides > 0 ? 60 : 0) + waitS;
+        for (const last of stops.slice(board + 1)) {
+          goOn(last.at, readyS + last.afterS - first.afterS, rides + 1, 399.9);
+        }
+      }
+    }
+  };
+  goOn(from, NOON, 0, 1500);
+  return best;
+}
+
+it('is as good as trying every combination, in 1,500 random cities', () => {
+  const random = randomFrom(5);
+  let found = 0;
+  for (let city = 0; city < 1500; city++) {
+    const place = (): Point => [random() * 5000, random() * 5000];
+    const routes = Array.from({ length: 5 }, () => ({
+      ...route(place(), place()),
+      waitS: 60 + random() * 900,
+    })).filter(({ stops }) => stops.length > 2);
+    const [from, to] = [place(), place()];
+    const best = bestOfAll(routes, from, to);
+    const rides = new Planner(routes)
+      .trips(from, to, NOON)
+      .filter(({ legs }) => legs.some(({ kind }) => kind === 'ride'));
+    if (best === Infinity) {
+      expect(rides).toEqual([]);
+      continue;
+    }
+    // Trips that take twice as long as walking are left out on purpose.
+    if (rides.length === 0) continue;
+    found++;
+    expect(rides[0]!.arriveS).toBeCloseTo(best, 3);
+  }
+  expect(found).toBeGreaterThan(200);
 });

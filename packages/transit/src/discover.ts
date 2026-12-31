@@ -1,5 +1,6 @@
 import type { Network } from '@kitnidoor/routing';
 import { fitOf, placesOf, type Chain, type Fit } from './align.ts';
+import { positionAt } from './line.ts';
 import { findStops, type FoundStop } from './stops.ts';
 import { startsOf, tracesOf, type Ride, type Trace, type VehicleKind } from './trace.ts';
 
@@ -79,9 +80,10 @@ export function discover(net: Network, rides: readonly Ride[]): FoundRoute[] {
   const kept: FoundRoute[] = [];
   for (const route of routes) {
     const isKnown = kept.some((other) => {
-      const fit = other.kind === route.kind ? fitOf(route, other) : null;
-      if (!fit) return false;
-      const share = fit.commonM / route.startsM.at(-1)!;
+      if (other.kind !== route.kind || (other.name && route.name && other.name !== route.name)) {
+        return false;
+      }
+      const share = shareAlong(net, route, other);
       return (
         share > SAME_SHARE || (share > VARIANT_SHARE && route.rides < other.rides * VARIANT_RIDES)
       );
@@ -150,6 +152,34 @@ function extend(net: Network, group: Group, trace: Trace, fit: Fit): void {
   group.ways = [...head, ...group.ways.slice(from, to), ...tail];
   group.startsM = startsOf(net, group.ways);
   group.places = placesOf(group.ways);
+}
+
+const SAMPLE_M = 120;
+const SAME_STREET_M = 45;
+/**
+ * How much of a route runs along another one, in the same direction. Compared by place and not by
+ * road: a wide street is two roads side by side on the map, and GPS cannot tell them apart.
+ */
+function shareAlong(net: Network, route: Chain, other: Chain): number {
+  const placesOn = ({ ways }: Chain) => {
+    const { lengthM, at } = positionAt(ways.flatMap((way) => net.shapeOf(way)));
+    return Array.from({ length: Math.ceil(lengthM / SAMPLE_M) + 1 }, (_, index) =>
+      at(Math.min(lengthM, index * SAMPLE_M)),
+    );
+  };
+  const [mine, theirs] = [placesOn(route), placesOn(other)];
+  let [near, last] = [0, 0];
+  for (const [x, y] of mine) {
+    // The first place at or after the last one that is close enough.
+    const found = theirs.findIndex(
+      ([ox, oy], index) =>
+        index >= last && Math.hypot(ox - x, oy - y) < SAMPLE_M / 2 + SAME_STREET_M,
+    );
+    if (found < 0) continue;
+    near++;
+    last = found;
+  }
+  return near / mine.length;
 }
 
 /** The roads for which most rides vote, without the parts that too few have seen. */

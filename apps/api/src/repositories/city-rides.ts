@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
 import { cityRides } from '../db/schema.ts';
 
@@ -23,3 +23,28 @@ export async function deleteRide(
     .returning({ id: cityRides.id });
   return deleted.length > 0;
 }
+
+/** The newest rides since a day, without their points. */
+export const listRideIds = async (db: Database, since: string, most: number): Promise<string[]> =>
+  (
+    await db
+      .select({ id: cityRides.id })
+      .from(cityRides)
+      .where(gte(cityRides.day, since))
+      .orderBy(desc(cityRides.day), desc(cityRides.id))
+      .limit(most)
+  ).map(({ id }) => id);
+
+export const findRides = (db: Database, ids: string[]) =>
+  db
+    .select({
+      id: cityRides.id,
+      kind: cityRides.kind,
+      line: cityRides.line,
+      day: cityRides.day,
+      startS: cityRides.startS,
+      waitS: cityRides.waitS,
+      points: cityRides.points,
+    })
+    .from(cityRides)
+    .where(inArray(cityRides.id, ids));

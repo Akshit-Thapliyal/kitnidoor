@@ -10,6 +10,7 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { decodePart, heightIn, simplify, type Point } from '@kitnidoor/map';
 import { ALLOWS, encodeRoads, type Road, type RoadKind, type RoadName } from '@kitnidoor/routing';
 import { DETAIL_HALF_M, projection } from './area.ts';
+import { plainLetters } from './letters.ts';
 import { largestPart } from './parts.ts';
 
 const ROOT = path.resolve(import.meta.dirname, '../../..');
@@ -95,7 +96,7 @@ function build(): void {
   const names: RoadName[] = [{ name: '', nameHi: '' }];
   const nameIds = new Map<string, number>();
   const nameOf = (tags: Record<string, string>) => {
-    const name = tags.name ?? tags['name:en'] ?? tags.ref?.split(';')[0] ?? '';
+    const name = plainLetters(tags.name ?? tags['name:en'] ?? tags.ref?.split(';')[0] ?? '');
     if (name === '') return 0;
     const known = nameIds.get(name);
     if (known !== undefined) return known;

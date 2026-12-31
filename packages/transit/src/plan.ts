@@ -40,13 +40,21 @@ export const walkBetween = (from: Point, to: Point): { lengthM: number; seconds:
   return { lengthM, seconds: lengthM / WALK_MPS };
 };
 
-interface Arrival {
+/** Getting off somewhere, after getting on at `board`. */
+interface Ridden {
   atS: number;
-  /** How it was reached: by riding a route, or on foot from another stop. */
-  by:
-    | { kind: 'start' }
-    | { kind: 'walk'; from: number }
-    | { kind: 'ride'; route: number; board: number; alight: number; boardAtS: number };
+  route: number;
+  board: number;
+  alight: number;
+}
+/** Being ready to get on, after a walk from the start or from the stop of another route. */
+interface Ready {
+  atS: number;
+  from: number | null;
+}
+interface Round {
+  ridden: Map<number, Ridden>;
+  ready: Map<number, Ready>;
 }
 
 /**
@@ -119,94 +127,97 @@ export class Planner {
   }
 
   #best(from: Point, to: Point, departS: number, banned: ReadonlySet<number>): Trip | null {
-    const rounds: Map<number, Arrival>[] = [new Map<number, Arrival>()];
-    const bestAt = new Float64Array(this.#stops.length).fill(Infinity);
+    // Two best times for each stop. Whoever came by bus can walk on to another stop, but whoever
+    // walked here cannot walk even further. So a later bus may still be worth more than a walk.
+    const riddenAt = new Float64Array(this.#stops.length).fill(Infinity);
+    const readyAt = new Float64Array(this.#stops.length).fill(Infinity);
+    const ready = new Map<number, Ready>();
     for (const [stop, { at }] of this.#stops.entries()) {
       const { lengthM, seconds } = walkBetween(from, at);
       if (lengthM > FURTHEST_WALK_M) continue;
-      bestAt[stop] = departS + seconds;
-      rounds[0]!.set(stop, { atS: departS + seconds, by: { kind: 'start' } });
+      readyAt[stop] = departS + seconds;
+      ready.set(stop, { atS: departS + seconds, from: null });
     }
-    const goalWalk = this.#stops.map(({ at }) => walkBetween(at, to));
+    const rounds: Round[] = [{ ridden: new Map<number, Ridden>(), ready }];
     let best: { atS: number; round: number; stop: number } | null = null;
 
     for (let round = 1; round <= MOST_RIDES; round++) {
-      const before = rounds[round - 1]!;
-      const reached = new Map<number, Arrival>();
-      for (const [route, plan] of this.#routes.entries()) {
-        if (banned.has(route)) continue;
-        // The best stop to have got on, so far along the route.
-        let boarded: { board: number; boardAtS: number; zeroS: number } | null = null;
-        for (const [place, { afterS }] of plan.stops.entries()) {
-          const stop = this.#firstOf[route]! + place;
-          if (boarded && afterS - plan.stops[boarded.board]!.afterS >= LEAST_RIDE_S) {
-            const atS = boarded.zeroS + afterS;
-            if (atS < bestAt[stop]!) {
-              bestAt[stop] = atS;
-              const { board, boardAtS } = boarded;
-              reached.set(stop, {
-                atS,
-                by: { kind: 'ride', route, board, alight: place, boardAtS },
-              });
-            }
-          }
-          const here = before.get(stop);
-          if (!here || !this.#runs(plan, here.atS)) continue;
-          const boardAtS = here.atS + plan.waitS;
-          if (!boarded || boardAtS - afterS < boarded.zeroS) {
-            boarded = { board: place, boardAtS, zeroS: boardAtS - afterS };
-          }
-        }
-      }
-      for (const [stop, { atS }] of [...reached]) {
-        const walk = goalWalk[stop]!;
+      const ridden = this.#ride(rounds[round - 1]!.ready, riddenAt, banned);
+      const ready = new Map<number, Ready>();
+      for (const [stop, { atS }] of ridden) {
+        const walk = walkBetween(this.#stops[stop]!.at, to);
         if (walk.lengthM <= FURTHEST_WALK_M && (!best || atS + walk.seconds < best.atS)) {
           best = { atS: atS + walk.seconds, round, stop };
         }
         for (const { stop: next, seconds } of this.#near[stop]!) {
-          if (atS + seconds >= bestAt[next]!) continue;
-          bestAt[next] = atS + seconds;
-          reached.set(next, { atS: atS + seconds, by: { kind: 'walk', from: stop } });
+          if (atS + seconds >= readyAt[next]!) continue;
+          readyAt[next] = atS + seconds;
+          ready.set(next, { atS: atS + seconds, from: stop });
         }
       }
-      rounds.push(reached);
-      if (reached.size === 0) break;
+      rounds.push({ ridden, ready });
+      if (ready.size === 0) break;
     }
     if (!best) return null;
-    return { ...this.#legsTo(from, to, rounds, best), departS, arriveS: best.atS };
+    return { legs: this.#legsTo(from, to, rounds, best), departS, arriveS: best.atS };
+  }
+
+  /** One more ride: goes along every route once, with the best stop so far to have got on. */
+  #ride(
+    ready: ReadonlyMap<number, Ready>,
+    riddenAt: Float64Array,
+    banned: ReadonlySet<number>,
+  ): Map<number, Ridden> {
+    const ridden = new Map<number, Ridden>();
+    for (const [route, plan] of this.#routes.entries()) {
+      if (banned.has(route)) continue;
+      // `zeroS` is when this vehicle would have left the first stop.
+      let boarded: { board: number; zeroS: number } | null = null;
+      for (const [place, { afterS }] of plan.stops.entries()) {
+        const stop = this.#firstOf[route]! + place;
+        if (boarded && afterS - plan.stops[boarded.board]!.afterS >= LEAST_RIDE_S) {
+          const atS = boarded.zeroS + afterS;
+          if (atS < riddenAt[stop]!) {
+            riddenAt[stop] = atS;
+            ridden.set(stop, { atS, route, board: boarded.board, alight: place });
+          }
+        }
+        const here = ready.get(stop);
+        if (!here || !this.#runs(plan, here.atS)) continue;
+        const zeroS = here.atS + plan.waitS - afterS;
+        if (!boarded || zeroS < boarded.zeroS) boarded = { board: place, zeroS };
+      }
+    }
+    return ridden;
   }
 
   /** Follows the trip back from its last stop. */
   #legsTo(
     from: Point,
     to: Point,
-    rounds: readonly Map<number, Arrival>[],
+    rounds: readonly Round[],
     { round, stop }: { round: number; stop: number },
-  ): { legs: Leg[] } {
+  ): Leg[] {
     const walk = (a: Point, b: Point): Leg => ({
       kind: 'walk',
       from: a,
       to: b,
       ...walkBetween(a, b),
     });
-    const legs: Leg[] = [walk(this.#stops[stop]!.at, to)];
-    let at = stop;
-    while (round > 0) {
-      const { by } = rounds[round]!.get(at)!;
-      if (by.kind === 'walk') {
-        legs.unshift(walk(this.#stops[by.from]!.at, this.#stops[at]!.at));
-        at = by.from;
-        continue;
-      }
-      if (by.kind === 'start') break;
-      const { route, board, alight } = by;
+    const legs: Leg[] = [];
+    let end = to;
+    for (let at: number | null = stop; at !== null; round--) {
+      const { route, board, alight }: Ridden = rounds[round]!.ridden.get(at)!;
       const { stops, waitS } = this.#routes[route]!;
       const seconds = stops[alight]!.afterS - stops[board]!.afterS;
-      legs.unshift({ kind: 'ride', route, board, alight, waitS, seconds });
-      at = this.#firstOf[route]! + board;
-      round--;
+      legs.unshift(
+        { kind: 'ride', route, board, alight, waitS, seconds },
+        walk(stops[alight]!.at, end),
+      );
+      end = stops[board]!.at;
+      at = rounds[round - 1]!.ready.get(this.#firstOf[route]! + board)!.from;
     }
-    legs.unshift(walk(from, this.#stops[at]!.at));
-    return { legs };
+    legs.unshift(walk(from, end));
+    return legs;
   }
 }

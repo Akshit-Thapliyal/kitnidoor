@@ -326,14 +326,15 @@ describe('live updates', () => {
 
   it('sends the whole state at once, and again within 2 seconds of a new point', async () => {
     const { messages, until } = await watch(workspace.owner);
-    await until(() => messages.length).toBe(1);
+    // The start of the trip may still cause a second message with the same complete state. So the
+    // state counts here, and not the number of messages.
+    const latest = () => messages.at(-1) as LiveLine | undefined;
+    await until(() => messages.length).toBeGreaterThan(0);
     expect(liveLineSchema.parse(messages[0]).trips[0]?.position).toBeNull();
     await send([testPoint(700)]);
-    await until(() => messages.length).toBe(2);
-    expect((messages[1] as LiveLine).trips[0]?.distanceM).toBeCloseTo(700, 0);
+    await until(() => latest()?.trips[0]?.distanceM).toBeCloseTo(700, 0);
     await driver.post(org(`/trips/${tripId}/end`));
-    await until(() => messages.length).toBe(3);
-    expect(messages[2]).toEqual({ trips: [] });
+    await until(latest).toEqual({ trips: [] });
   });
 
   it('never tells riders who is driving, but tells the dispatcher', async () => {

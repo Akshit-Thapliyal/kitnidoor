@@ -29,6 +29,7 @@ import { boxOf, DETAIL_HALF_M, projection, WORLD_HALF_M } from './area.ts';
 import { blur } from './blur.ts';
 import { boxAround } from './houses.ts';
 import { openHeights } from './heights.ts';
+import { plainLetters } from './letters.ts';
 
 const RAW = path.resolve(import.meta.dirname, '../../../data/map-raw');
 const OUT = path.resolve(import.meta.dirname, '../../../apps/web/public/map');
@@ -337,7 +338,7 @@ const everyPlaceName = read('places').flatMap(({ tags = {}, lat, lon, center }):
   const place = center ?? (lat !== undefined && lon !== undefined ? { lat, lon } : null);
   if (!kind || !place) return [];
   const at = toMetres(place.lon, place.lat);
-  const written = capitalized(tags['name:en'] ?? tags.name ?? '');
+  const written = capitalized(plainLetters(tags['name:en'] ?? tags.name ?? ''));
   const name = SPELLING[written] ?? written;
   if (!isOnMap(at) || name === '' || isNote(name)) return [];
   return [{ kind, at, name, nameHi: tags['name:hi'] ?? '', angleDeg: 0 }];
@@ -375,7 +376,7 @@ function namesAlong(
     .filter(({ lengthM }) => lengthM > 60)
     .sort((a, b) => b.lengthM - a.lengthM);
   for (const { tags, from, to } of pieces) {
-    const name = tags['name:en'] ?? tags.name ?? '';
+    const name = plainLetters(tags['name:en'] ?? tags.name ?? '');
     const at = middle([from, to]);
     const others = taken.get(name) ?? [];
     if (others.some(([x, y]) => Math.hypot(x - at[0], y - at[1]) < 1500)) continue;

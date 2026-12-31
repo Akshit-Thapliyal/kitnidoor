@@ -1,7 +1,6 @@
-import type { Fix } from '@kitnidoor/routing';
 import type { newRideSchema, RidePoint, SavedRide } from '@kitnidoor/shared';
 import type { z } from 'zod';
-import { cityRoads, projection } from '../city/roads.ts';
+import { cityRoads, fixesOf, projection } from '../city/roads.ts';
 import type { Database } from '../db/client.ts';
 import { AppError, notFound } from '../errors.ts';
 import { deleteRide, insertRide } from '../repositories/city-rides.ts';
@@ -10,8 +9,6 @@ import { hashToken, newToken } from '../security/tokens.ts';
 const LEAST_M = 500;
 /** No bus in the valley is faster on average. Such a ride was a car on the highway, or made up. */
 const FASTEST_MPS = 19;
-/** The phone sends places on roads, so they must lie on roads here too. */
-const ON_ROAD_M = 6;
 const LEAST_SHARE_ON_ROADS = 0.8;
 const OLDEST_MS = 14 * 24 * 3600_000;
 const CLOCK_ERROR_MS = 5 * 60_000;
@@ -24,18 +21,14 @@ const INDIA_MS = 5.5 * 3600_000;
  */
 export async function shareRide(
   db: Database,
-  { kind, line, startedAt, points }: z.output<typeof newRideSchema>,
+  { kind, line, startedAt, waitS, points }: z.output<typeof newRideSchema>,
   now = new Date(),
 ): Promise<SavedRide> {
   const startMs = Date.parse(startedAt);
   if (startMs > now.getTime() + CLOCK_ERROR_MS || startMs < now.getTime() - OLDEST_MS) {
     throw new AppError(422, 'ride_wrong_time', 'This ride is too old, or lies in the future.');
   }
-  const fixes = points.map(([lng, lat, timeS]): Fix => ({
-    at: projection.toMetres(lng, lat),
-    timeS,
-    accuracyM: ON_ROAD_M,
-  }));
+  const fixes = fixesOf(points);
   // Judged by what was sent, because matching leaves out jumps that nobody can drive.
   const sentM = fixes.reduce((sum, { at: [x, y] }, index) => {
     const [beforeX, beforeY] = fixes[index - 1]?.at ?? [x, y];
@@ -61,6 +54,7 @@ export async function shareRide(
   const id = await insertRide(db, {
     kind,
     line,
+    waitS,
     day: local.toISOString().slice(0, 10),
     startS: Math.floor((local.getTime() % 86_400_000) / 1000),
     points: placed.map(({ at, timeS }): RidePoint => {

@@ -137,7 +137,7 @@ describe('what is published', () => {
       [78, 30],
       [78.05, 30],
     ]);
-    expect(route!.stops.at(-1)!.at).toEqual([78.05, 30]);
+    expect(route!.stops.at(-1)).toMatchObject({ at: [78.05, 30], index: 1 });
     expect(JSON.stringify(route)).not.toContain(rides[0]!.id);
   });
 

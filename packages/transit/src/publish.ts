@@ -15,7 +15,14 @@ export interface PublicRoute {
   rides: number;
   waitS: number | null;
   seenS: [number, number];
-  stops: { at: [number, number]; atM: number; afterS: number; riders: number; halts: number }[];
+  stops: {
+    at: [number, number];
+    /** Which point of the line it is. */
+    index: number;
+    afterS: number;
+    riders: number;
+    halts: number;
+  }[];
 }
 
 /** Bends smaller than this cannot be seen, and would only make the answer longer. */
@@ -35,7 +42,13 @@ export function publish(
     for (const way of ways) whole.push(...net.shapeOf(way).slice(whole.length > 0 ? 1 : 0));
     const [firstM, lastM] = [stops[0]!.atM, stops.at(-1)!.atM];
     const { at, between } = positionAt(whole);
-    const line = simplified(between(firstM, lastM), FLAT_M);
+    // Simplified from stop to stop, so that every stop is a point of the line.
+    const line: Point[] = [at(firstM)];
+    const indexes = [0];
+    for (const [place, { atM }] of stops.slice(1).entries()) {
+      line.push(...simplified(between(stops[place]!.atM, atM), FLAT_M).slice(1));
+      indexes.push(line.length - 1);
+    }
     return {
       // The same roads keep the same name when more rides arrive.
       id: `${kind}-${ways[0]!.toString(36)}-${ways.at(-1)!.toString(36)}-${ways.length.toString(36)}`,
@@ -47,10 +60,10 @@ export function publish(
       waitS: waitS === null ? null : Math.round(waitS),
       // To the quarter of an hour, so that no single ride can be recognised.
       seenS: [Math.floor(seenS[0] / 900) * 900, Math.ceil(seenS[1] / 900) * 900],
-      stops: stops.map(({ atM, riders, halts }, index) => ({
-        at: rounded(at(atM)),
-        atM: Math.round(atM - firstM),
-        afterS: timesS[index]!,
+      stops: stops.map(({ riders, halts }, place) => ({
+        at: rounded(line[indexes[place]!]!),
+        index: indexes[place]!,
+        afterS: timesS[place]!,
         riders,
         halts,
       })),

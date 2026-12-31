@@ -1,0 +1,1 @@
+ALTER TABLE "city_rides" ADD COLUMN "wait_s" integer;
