@@ -62,7 +62,7 @@ function NewRoute({ slug, used }: { slug: string; used: number }) {
   const create = useMutation({
     mutationFn: (input: { name: string; code: string }) =>
       createRoute(slug, { ...input, color: ROUTE_COLORS[used % ROUTE_COLORS.length] ?? '#0b6e4f' }),
-    onSuccess: ({ id }) => navigate(`/w/${slug}/routes/${id}`, { viewTransition: true }),
+    onSuccess: ({ id }) => navigate(`/w/${slug}/routes/${id}`),
   });
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -118,7 +118,7 @@ function RouteRow({ slug, versions }: { slug: string; versions: EditorSummary[] 
   const shown = published ?? draft;
   const edit = useMutation({
     mutationFn: async () => draft?.id ?? (await startNewVersion(slug, published?.id ?? '')).id,
-    onSuccess: (id) => navigate(`/w/${slug}/routes/${id}`, { viewTransition: true }),
+    onSuccess: (id) => navigate(`/w/${slug}/routes/${id}`),
   });
   const retire = useMutation({
     mutationFn: () => retireRoute(slug, published?.id ?? ''),
@@ -139,7 +139,7 @@ function RouteRow({ slug, versions }: { slug: string; versions: EditorSummary[] 
           {draft ? 'Continue editing' : 'Edit'}
         </button>
         {published && (
-          <Link className="button" to={`/r/${slug}/routes/${published.lineId}`} viewTransition>
+          <Link className="button" to={`/r/${slug}/routes/${published.lineId}`}>
             View as rider
           </Link>
         )}

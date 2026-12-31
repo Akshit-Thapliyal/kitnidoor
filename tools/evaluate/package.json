@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "delhi": "node src/delhi.ts",
+    "demo": "node src/make-demo.ts",
     "evaluate": "node src/run.ts",
     "typecheck": "tsc --noEmit",
     "search": "node src/measure-search.ts",

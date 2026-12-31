@@ -95,7 +95,7 @@ test('records a ride, survives a reload, shares it and deletes it again', async 
   const body = (await sent).postDataJSON() as { points: [number, number, number][] };
   const awayM = body.points.map(([lng, lat]) => around(lng, lat)[0]?.awayM ?? Infinity);
   expect(Math.max(...awayM)).toBeLessThan(1.5);
-  expect(Object.keys(body).sort()).toEqual(['kind', 'line', 'points', 'startedAt']);
+  expect(Object.keys(body).sort()).toEqual(['kind', 'line', 'points', 'startedAt', 'waitS']);
   await expect(page.getByRole('heading', { name: 'Thank you!' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Record another ride' }).click();

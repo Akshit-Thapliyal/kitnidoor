@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { fetchWorkspace, updateWorkspace } from '../api.ts';
 import { CopyLink } from '../components/CopyLink.tsx';
 import { LiveBuses } from '../components/LiveBuses.tsx';
@@ -9,45 +9,84 @@ import { Phones } from '../components/Phones.tsx';
 import { ActionError, Loading, LoadError } from '../components/QueryState.tsx';
 import { Vehicles } from '../components/Vehicles.tsx';
 import { canManage } from '../session.ts';
+import { Panel } from '../stage/Panel.tsx';
+
+const VIEWS = ['live', 'routes', 'fleet', 'people'] as const;
+type View = (typeof VIEWS)[number];
+const NAMES: Record<View, string> = {
+  live: 'Live',
+  routes: 'Routes',
+  fleet: 'Vehicles',
+  people: 'People',
+};
 
 /** For owners, dispatchers and viewers, who only watch. Staff screens are in English only. */
 export function WorkspacePage() {
   const { slug = '' } = useParams();
+  const [params] = useSearchParams();
   const org = useQuery({ queryKey: ['workspace', slug], queryFn: () => fetchWorkspace(slug) });
-  if (org.isPending) return <Loading />;
-  if (org.isError) return <LoadError error={org.error} onRetry={() => void org.refetch()} />;
+  const back = { to: '/', label: 'Your workspaces' };
+  if (org.isPending) {
+    return (
+      <Panel title="Workspace" back={back}>
+        <Loading />
+      </Panel>
+    );
+  }
+  if (org.isError) {
+    return (
+      <Panel title="Workspace" back={back}>
+        <LoadError error={org.error} onRetry={() => void org.refetch()} />
+      </Panel>
+    );
+  }
 
   const { name, kind, visibility, role } = org.data;
+  const canChange = canManage(org.data);
+  // A viewer only watches, so there is nothing to choose between.
+  const views = VIEWS.filter((view) => canChange || view === 'live' || view === 'people');
+  const view = views.find((each) => each === params.get('view')) ?? 'live';
   return (
-    <div className="page">
-      <h1>{name}</h1>
-      <LiveBuses slug={slug} canEnd={canManage(org.data)} />
-      {canManage(org.data) && (
+    <Panel title={name} back={back}>
+      <nav className="tabs" aria-label="Parts of the workspace">
+        {views.map((each) => (
+          <Link
+            key={each}
+            to={each === 'live' ? '?' : `?view=${each}`}
+            replace
+            aria-current={each === view ? 'page' : undefined}
+          >
+            {NAMES[each]}
+          </Link>
+        ))}
+      </nav>
+      {view === 'live' && <LiveBuses slug={slug} canEnd={canChange} />}
+      {view === 'routes' && <ManageRoutes slug={slug} />}
+      {view === 'fleet' && (
         <>
-          <ManageRoutes slug={slug} />
           <Vehicles slug={slug} />
+          {role === 'owner' && <Phones slug={slug} />}
         </>
       )}
-      <section>
-        <h2>Rider link</h2>
-        <p>
-          {visibility === 'public'
-            ? 'Anyone with this link can see your buses.'
-            : 'Only people you invited can open this link.'}
-        </p>
-        <CopyLink address={`${window.location.origin}/r/${slug}`} label="Rider link" />
-        {kind === 'school' && <p className="muted">School workspaces are always private.</p>}
-        {kind !== 'school' && role === 'owner' && (
-          <Visibility slug={slug} visibility={visibility} />
-        )}
-      </section>
-      {role === 'owner' && (
+      {view === 'people' && (
         <>
-          <Members slug={slug} kind={kind} />
-          <Phones slug={slug} />
+          <section>
+            <h2>Rider link</h2>
+            <p>
+              {visibility === 'public'
+                ? 'Anyone with this link can see your buses.'
+                : 'Only people you invited can open this link.'}
+            </p>
+            <CopyLink address={`${window.location.origin}/r/${slug}`} label="Rider link" />
+            {kind === 'school' && <p className="muted">School workspaces are always private.</p>}
+            {kind !== 'school' && role === 'owner' && (
+              <Visibility slug={slug} visibility={visibility} />
+            )}
+          </section>
+          {role === 'owner' && <Members slug={slug} kind={kind} />}
         </>
       )}
-    </div>
+    </Panel>
   );
 }
 

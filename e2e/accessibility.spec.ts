@@ -5,7 +5,7 @@ import { prepareWorkspace } from './workspace.ts';
 /** Finds what a program can find, such as contrast and missing names. It cannot replace a person. */
 async function check(page: Page, name: string) {
   // The map draws its own controls and text on a picture.
-  const { violations } = await new AxeBuilder({ page }).exclude('.map').analyze();
+  const { violations } = await new AxeBuilder({ page }).exclude('.city-map').analyze();
   const found = violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`);
   expect.soft(found, name).toEqual([]);
 }
@@ -33,16 +33,23 @@ for (const colorScheme of ['light', 'dark'] as const) {
     const { slug } = await prepareWorkspace(context.request, {
       origin: 'http://localhost:3100',
       stops: [
-        ['Gate', 77.2],
-        ['Library', 77.24],
+        ['Gate', 78.04],
+        ['Library', 78.08],
       ],
     });
-    for (const address of [`/w/${slug}`, `/w/${slug}/drive`, `/w/${slug}/trips`]) {
+    for (const address of [
+      `/w/${slug}`,
+      `/w/${slug}?view=routes`,
+      `/w/${slug}?view=fleet`,
+      `/w/${slug}?view=people`,
+      `/w/${slug}/drive`,
+      `/w/${slug}/trips`,
+    ]) {
       await page.goto(address);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
       await check(page, address);
     }
-    await page.goto(`/w/${slug}`);
+    await page.goto(`/w/${slug}?view=routes`);
     await page.getByRole('button', { name: 'Edit' }).click();
     await expect(page.getByLabel('Or enter latitude, longitude')).toBeVisible();
     await check(page, 'the route editor');

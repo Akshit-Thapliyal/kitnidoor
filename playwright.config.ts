@@ -20,6 +20,10 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'computer', use: { ...devices['Desktop Chrome'] } },
   ],
+  // Almost every page draws the city in 3D, and all browsers share one graphics card.
+  workers: 3,
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   webServer: {
     command: `npm run build && npm start -- -- --port ${PORT}`,
     url: `http://localhost:${PORT}/health`,

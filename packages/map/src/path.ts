@@ -1,4 +1,4 @@
-import type { CameraState } from './camera.ts';
+import { LIMITS, type CameraState } from './camera.ts';
 import type { Point } from './projection.ts';
 
 /** A way that is drawn over the map, such as a route or a walk. */
@@ -98,9 +98,11 @@ export function fitCamera(
   const flat = Math.cos((pitchDeg * Math.PI) / 180);
   // A tilted view shows less of what is near, so it needs some more room.
   const spare = 1.12 + (1 - flat) * 0.5;
-  const metresPerPx =
+  const wanted =
     Math.max((east - west) / freeX, ((north - south) * flat) / freeY, LEAST_DISTANCE_M / focalPx) *
     spare;
+  // The camera cannot go further away than this, and the shift below must know.
+  const metresPerPx = Math.min(wanted, LIMITS.furthestM / focalPx);
   return {
     x: (west + east) / 2 - ((padding.left - padding.right) / 2) * metresPerPx,
     y:

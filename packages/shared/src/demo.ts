@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** Workspaces of the public demo: simulated buses in Delhi. They exist only in the server's memory. */
+/** Workspaces of the public demo: simulated buses in Dehradun. They exist only in the server's memory. */
 export const DEMO_SLUG = 'demo';
 export const DEMO_SCHOOL_SLUG = 'demo-school';
 export const DEMO_SLUGS = [DEMO_SLUG, DEMO_SCHOOL_SLUG];

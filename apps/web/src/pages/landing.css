@@ -1,0 +1,301 @@
+.landing {
+  display: grid;
+  gap: clamp(4rem, 9vw, 7rem);
+  overflow: clip;
+}
+.lead {
+  max-width: 44ch;
+  font-size: clamp(1.15rem, 2.4vw, 1.35rem);
+  line-height: 1.45;
+}
+/* The map lies behind the header, up to the edge of the screen. */
+.hero {
+  position: relative;
+  display: grid;
+  align-items: end;
+  height: min(100svh, 62rem);
+  min-height: 36rem;
+  margin-top: -68px;
+  background: light-dark(#d9ebe9, #061a22);
+}
+.hero-city {
+  position: absolute;
+  overflow: clip;
+}
+.hero-city .city-map {
+  pointer-events: none;
+}
+.hero-text {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 1.1rem;
+  width: min(100% - 20px, 37rem);
+  margin: 0 0 3.25rem max(10px, calc((100% - 74rem) / 2));
+  padding: clamp(1.4rem, 4vw, 2.25rem);
+  border: 1px solid light-dark(rgb(255 255 255 / 75%), rgb(140 222 214 / 18%));
+  border-radius: 32px;
+  background: light-dark(rgb(255 255 255 / 80%), rgb(6 32 40 / 76%));
+  box-shadow: var(--shadow-high);
+  backdrop-filter: blur(22px) saturate(1.5);
+  animation: rise 700ms var(--spring) both;
+}
+.hero h1 {
+  font-size: clamp(2.5rem, 8.5vw, 4.25rem);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.hero-note {
+  color: var(--muted);
+}
+.landing-part {
+  display: grid;
+  gap: 1.25rem;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+}
+.landing :is(.landing-part, .landing-band > div) > h2 {
+  max-width: 20ch;
+  font-size: clamp(2rem, 5.5vw, 3.1rem);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+}
+.landing h2 + .lead {
+  color: var(--muted);
+}
+
+.pictures {
+  display: grid;
+  gap: 1.25rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pictures a {
+  position: relative;
+  display: grid;
+  gap: 0.25rem;
+  text-decoration: none;
+}
+.pictures img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 0.75rem;
+  border-radius: var(--radius);
+  background: var(--brand-soft);
+  box-shadow: var(--shadow);
+  transition: scale 500ms var(--spring);
+}
+.pictures a:hover img {
+  scale: 1.015;
+}
+.pictures small {
+  color: var(--muted);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.pictures h3 {
+  font-size: 1.4rem;
+}
+.pictures p {
+  max-width: 48ch;
+  color: var(--muted);
+}
+
+/* The one dark band, for the part that is the heart of the project. */
+.landing-band {
+  color-scheme: dark;
+  background: linear-gradient(160deg, #06343b 25%, #0a5a5b);
+  color: #f3fbfa;
+}
+.landing-band > div {
+  display: grid;
+  gap: 1.5rem;
+  justify-items: start;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+  padding: clamp(3rem, 8vw, 6rem) 0;
+}
+.found {
+  display: grid;
+  gap: 2rem 1.75rem;
+  width: 100%;
+  margin: 1rem 0;
+  padding: 0;
+  list-style: none;
+}
+.found svg {
+  display: block;
+  width: 100%;
+  margin-bottom: 0.9rem;
+  border-radius: var(--radius-small);
+  background: rgb(4 32 38 / 55%);
+}
+.found p {
+  color: var(--muted);
+}
+.found path {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.found-streets {
+  stroke: rgb(243 251 250 / 14%);
+  stroke-width: 5;
+}
+.found-dots {
+  fill: var(--signal);
+}
+.found-dots:not(.found-old) circle {
+  animation: found-dot 3.2s ease-out infinite;
+}
+.found-old {
+  opacity: 0.45;
+}
+.found-road {
+  stroke: #45e0d0;
+  stroke-width: 7;
+  stroke-dasharray: 1;
+}
+.found-ride {
+  stroke: rgb(69 224 208 / 55%);
+  stroke-width: 2;
+}
+.found .found-detour {
+  stroke: rgb(243 251 250 / 45%);
+  stroke-dasharray: 2 5;
+}
+.found-stop {
+  fill: #f3fbfa;
+  stroke: #0a5a5b;
+  stroke-width: 3;
+}
+@keyframes found-dot {
+  0% {
+    opacity: 0;
+  }
+  12%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@supports (animation-timeline: view()) {
+  .found-road {
+    animation: found-road 1ms linear both;
+    animation-timeline: view();
+    animation-range: entry 40% cover 45%;
+  }
+}
+@keyframes found-road {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+.numbers {
+  display: grid;
+  gap: 1.75rem 2rem;
+  margin: 1rem 0 0;
+}
+.numbers > div {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0.9rem;
+  border-top: 3px solid var(--brand);
+}
+.numbers dd {
+  margin: 0;
+  order: -1;
+  color: var(--brand);
+  font-size: 3.4rem;
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+.numbers dt span {
+  display: block;
+  font-weight: 600;
+}
+.fleets {
+  display: grid;
+  gap: 1.25rem;
+  margin-top: 0.75rem;
+}
+.people {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.people a {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  height: 100%;
+  padding: 1.1rem 1.25rem;
+  border-radius: var(--radius);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  text-decoration: none;
+  transition: box-shadow 260ms var(--spring);
+}
+.people a:hover {
+  box-shadow: var(--shadow-high);
+}
+.people span {
+  flex: 1;
+}
+.people strong {
+  display: block;
+  font-size: 1.15rem;
+}
+.people .icon:first-child {
+  width: 3rem;
+  height: 3rem;
+  padding: 0.7rem;
+  border-radius: 15px;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.landing .actions {
+  align-items: center;
+  gap: 0.75rem 1.25rem;
+}
+.landing-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+  padding: 1.5rem 0 2.5rem;
+  border-top: 1px solid var(--rule);
+  color: var(--muted);
+}
+.landing-foot a + a {
+  margin-left: 1.25rem;
+}
+@media (min-width: 40rem) {
+  .pictures,
+  .found,
+  .numbers {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 60rem) {
+  .pictures {
+    gap: 2.5rem 1.75rem;
+  }
+  .found,
+  .numbers {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .fleets {
+    grid-template-columns: 1.35fr 1fr;
+  }
+}

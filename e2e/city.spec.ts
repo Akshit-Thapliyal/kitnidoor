@@ -170,7 +170,7 @@ test('can be opened again and again, also after the graphics card was reset', as
   const problems = await open(page);
   for (let round = 0; round < 3; round++) {
     await page.getByRole('link', { name: 'KitniDoor home' }).click();
-    await page.getByRole('link', { name: 'Explore Dehradun in 3D' }).click();
+    await page.getByRole('link', { name: 'Open the map' }).click();
     await expect(page.locator('[data-progress="ready"]')).toBeVisible({ timeout: 30_000 });
   }
   await page.goto('/dehradun#30.35000,78.06000,2000m,40,50');

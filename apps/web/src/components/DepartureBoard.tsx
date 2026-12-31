@@ -31,7 +31,7 @@ export function DepartureBoard() {
       <ol>
         {board.data?.rows.map(({ tripId, lineId, stopId, code, color, to, etaS, plannedAt }) => (
           <li key={tripId}>
-            <Link to={`/r/${DEMO_SLUG}/routes/${lineId}?stop=${stopId}`} viewTransition>
+            <Link to={`/r/${DEMO_SLUG}/routes/${lineId}?stop=${stopId}`}>
               <RouteBadge code={code} color={color} />
               <span className="to">{to}</span>
               <span className={etaS === null ? 'due' : 'due due-live'}>

@@ -27,7 +27,7 @@
     "record": "npm run record -w @kitnidoor/recorder --",
     "drive": "npm run drive -w @kitnidoor/simulator --",
     "load": "npm run load -w @kitnidoor/simulator --",
-    "demo:delhi": "npm run delhi -w @kitnidoor/evaluate",
+    "demo:make": "npm run demo -w @kitnidoor/evaluate",
     "map:fetch": "npm run fetch -w @kitnidoor/map-builder --",
     "map:pictures": "npm run pictures -w @kitnidoor/map-builder",
     "map:build": "npm run build -w @kitnidoor/map-builder",

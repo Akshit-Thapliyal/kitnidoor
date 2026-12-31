@@ -57,6 +57,8 @@ export interface MapOptions {
   onCamera(camera: CameraState, metresPerPx: number): void;
   /** The first touch of the reader. */
   onTakeOver(): void;
+  /** Any touch, with the ground under it. Returning true means that the page has used it. */
+  onTap?(at: { lng: number; lat: number } | null, px: number, py: number): boolean;
   onTouch(place: TouchedPlace | null): void;
   /** A path, or the note on it, was touched. */
   onPath(id: string): void;
@@ -95,6 +97,7 @@ export class MapView {
   #seconds = 40;
   #photo = 0;
   #wantedPhoto = 0;
+  #isInSight = true;
   #quiet = 0;
   #wantedQuiet = 0;
   /** Names are drawn again only when something about them changed. */
@@ -144,6 +147,13 @@ export class MapView {
     const observer = new ResizeObserver(() => this.#refresh());
     observer.observe(area);
     this.#cleanUp.push(() => observer.disconnect());
+    // Nothing is drawn while the reader has scrolled past the map.
+    const sight = new IntersectionObserver(([seen]) => {
+      this.#isInSight = seen?.isIntersecting ?? true;
+      this.#wake();
+    });
+    sight.observe(area);
+    this.#cleanUp.push(() => sight.disconnect());
   }
 
   destroy(): void {
@@ -297,6 +307,30 @@ export class MapView {
     return { lng, lat };
   }
 
+  /** Where a place stands in the picture now, in pixels. Null if it is behind the reader. */
+  screenOf(lng: number, lat: number): { x: number; y: number } | null {
+    if (!this.#stage) return null;
+    const [x, y] = this.#projection.toMetres(lng, lat);
+    const seen = this.#lensNow().project([x, y, this.#stage.scene.ground.heightAt(x, y)]);
+    return seen && { x: seen.x, y: seen.y };
+  }
+
+  /** The place under a pixel. Null over the sky, and where the map has no streets. */
+  placeAt(px: number, py: number): { lng: number; lat: number } | null {
+    if (!this.#stage) return null;
+    const place = this.#lensNow().onGround(px, py, this.#stage.scene.ground);
+    if (!place || Math.max(Math.abs(place[0]), Math.abs(place[1])) > DETAIL_M / 2) return null;
+    const [lng, lat] = this.#projection.toLngLat(place[0], place[1]);
+    return { lng, lat };
+  }
+
+  /** A slow device may not have drawn the last movement yet, so the last picture is no guide. */
+  #lensNow(): Lens {
+    const { motion, scene } = this.#stage!;
+    const { clientWidth, clientHeight } = this.#area;
+    return lensOf(motion.camera, scene.ground, clientWidth, clientHeight, motion.baseM);
+  }
+
   describe(lng: number, lat: number): TouchedPlace | null {
     if (!this.#stage) return null;
     const { names, scene } = this.#stage;
@@ -341,9 +375,7 @@ export class MapView {
 
   #listen({ scene, labels, motion }: Stage): () => void {
     const { ground } = scene;
-    /** A slow device may not have drawn the last movement yet, so the last picture is no guide. */
-    const lensNow = () =>
-      lensOf(motion.camera, ground, this.#area.clientWidth, this.#area.clientHeight, motion.baseM);
+    const lensNow = () => this.#lensNow();
     /**
      * The place under a finger, on a level plane through the ground that it first touched. Close to
      * the horizon the plane runs away to infinity, so there it bends down.
@@ -409,6 +441,7 @@ export class MapView {
         this.turnBy(bearingDeg, pitchDeg, isSmooth);
       },
       tap: (px, py) => {
+        if (this.#options.onTap?.(this.placeAt(px, py), px, py)) return;
         const isPictureNew = this.#namesCamera === motion.camera;
         const place = lensNow().onGround(px, py, ground);
         const path = (isPictureNew && labels.pathAt(px, py)) || this.#pathNear(place);
@@ -445,14 +478,8 @@ export class MapView {
   /** The path under a finger, the chosen one last: touching it changes nothing. */
   #pathNear(place: Vector | null): string | null {
     if (!this.#stage || !place) return null;
-    const { labels, motion } = this.#stage;
-    const lens = lensOf(
-      motion.camera,
-      this.#stage.scene.ground,
-      this.#area.clientWidth,
-      this.#area.clientHeight,
-      motion.baseM,
-    );
+    const { labels } = this.#stage;
+    const lens = this.#lensNow();
     const depthM = lens.project(place)?.depthM ?? 0;
     const reachM = (13 * depthM) / lens.focalPx;
     const near = labels.paths
@@ -479,7 +506,7 @@ export class MapView {
   }
 
   #wake(): void {
-    if (this.#frame || !this.#stage || document.hidden) return;
+    if (this.#frame || !this.#stage || document.hidden || !this.#isInSight) return;
     this.#frame = requestAnimationFrame((now) => this.#draw(now));
   }
 

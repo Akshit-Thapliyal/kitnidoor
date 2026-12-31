@@ -22,7 +22,7 @@ test('the demo shows the dispatcher and the parent view, and offers nothing to c
   await page.getByRole('link', { name: 'Parent' }).click();
   await expect(page.getByRole('heading', { name: 'Sample School (invented)' })).toBeVisible();
   await page.getByRole('link', { name: /School bus 3/ }).click();
-  await page.getByRole('button', { name: /India Gate/ }).click();
+  await page.getByRole('button', { name: /Clock Tower/ }).click();
   await expect(page.getByText('In a real workspace, your phone can tell you')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Tell me when to leave' })).toHaveCount(0);
 });

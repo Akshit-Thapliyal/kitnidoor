@@ -1,8 +1,8 @@
 import type { Coordinates, RouteDraft } from '@kitnidoor/shared';
-import { Marker, type MapMouseEvent } from 'maplibre-gl';
-import { useEffect, useRef } from 'react';
-import { boundsOf, prefersReducedMotion, ROUTE_PADDING, showPaths } from '../map/baseMap.ts';
-import { useMap } from '../map/useMap.ts';
+import { useMemo } from 'react';
+import { createPortal } from 'react-dom';
+import { Pin } from '../stage/Pin.tsx';
+import { inMetres, isOnMap, useMapAnswers, useScene, useStage } from '../stage/stage.ts';
 import type { Tool } from './RouteEditor.tsx';
 
 /** More handles than this make the map slow and impossible to use. */
@@ -11,97 +11,93 @@ const MAX_HANDLES = 150;
 interface Props {
   draft: RouteDraft;
   tool: Tool;
-  /** Changes when the map should move to show the whole route again. */
-  fitKey: number;
+  /** The map shows all of these again when they are a new list. */
+  fit: Coordinates[];
   onAdd: (at: Coordinates) => void;
   onMove: (tool: Tool, index: number, to: Coordinates) => void;
 }
 
-export default function EditorMap({ draft, tool, fitKey, onAdd, onMove }: Props) {
-  const { container, map, failed } = useMap(draft.path, false);
+/** Draws the draft on the map of the page, with handles to change it. */
+export function EditorMap({ draft, tool, fit, onAdd, onMove }: Props) {
+  const { map, isReady, pins } = useStage();
   const { path, stops, color } = draft;
-  const handlers = useRef({ onAdd, onMove });
-  useEffect(() => {
-    handlers.current = { onAdd, onMove };
+  const scene = useMemo(
+    () => ({
+      paths:
+        path.length > 1 && path.every(isOnMap)
+          ? [
+              {
+                id: 'draft',
+                line: inMetres(path),
+                colour: color,
+                style: 'solid' as const,
+                isQuiet: false,
+              },
+            ]
+          : [],
+      marks: [],
+      pin: null,
+      fit: fit.filter(isOnMap),
+    }),
+    [path, color, fit],
+  );
+  useScene(scene);
+  useMapAnswers({
+    onTap: (at) => {
+      if (at) onAdd(at);
+      return true;
+    },
   });
 
-  useEffect(() => {
-    if (map) showPaths(map, [{ path, color }]);
-  }, [map, path, color]);
-
-  const latestPath = useRef(path);
-  useEffect(() => {
-    latestPath.current = path;
-  }, [path]);
-  useEffect(() => {
-    if (!map || fitKey === 0 || latestPath.current.length < 2) return;
-    map.fitBounds(boundsOf(latestPath.current), {
-      padding: ROUTE_PADDING,
-      duration: prefersReducedMotion() ? 0 : 700,
-    });
-  }, [map, fitKey]);
-
-  useEffect(() => {
-    if (!map) return;
-    const add = ({ lngLat }: MapMouseEvent) => handlers.current.onAdd([lngLat.lng, lngLat.lat]);
-    map.on('click', add);
-    return () => {
-      map.off('click', add);
-    };
-  }, [map]);
-
-  useEffect(() => {
-    if (!map) return;
-    const place = (kind: Tool, index: number, at: Coordinates, element: HTMLElement) => {
-      // Pressing a handle should not also add a point below it.
-      element.addEventListener('click', (event) => event.stopPropagation());
-      const marker = new Marker({ element, draggable: true }).setLngLat(at).addTo(map);
-      marker.on('dragend', () => {
-        const { lng, lat } = marker.getLngLat();
-        handlers.current.onMove(kind, index, [lng, lat]);
-      });
-      return marker;
-    };
-    const handle = (className: string, text = '') => {
-      const element = document.createElement('div');
-      element.className = className;
-      element.textContent = text;
-      return element;
-    };
-    const points =
-      tool === 'line' && path.length <= MAX_HANDLES
-        ? path.map((at, index) => place('line', index, at, handle('line-handle')))
-        : [];
-    const stopMarkers = stops.map((stop, index) =>
-      place('stops', index, stop.location, handle('stop-handle', String(index + 1))),
-    );
-    return () => {
-      for (const marker of [...points, ...stopMarkers]) marker.remove();
-    };
-  }, [map, tool, path, stops]);
-
-  const addAtCentre = () => {
-    if (!map) return;
-    const { lng, lat } = map.getCenter();
-    onAdd([lng, lat]);
+  /** The middle of the part of the map that no panel covers. For people without a mouse. */
+  const addAtCross = () => {
+    const box = pins?.getBoundingClientRect();
+    const cross = pins?.querySelector('.crosshair')?.getBoundingClientRect();
+    if (!box || !cross) return;
+    const px = cross.left + cross.width / 2 - box.left;
+    const py = cross.top + cross.height / 2 - box.top;
+    const at = map.current?.placeAt(px, py);
+    if (at) onAdd([at.lng, at.lat]);
   };
 
+  if (!isReady || !pins) return null;
   return (
-    <div className="map-frame">
-      {failed && (
-        <p className="notice map-notice">
-          The map could not load. You can still add places by their coordinates.
-        </p>
-      )}
-      <div ref={container} className="map" role="region" aria-label="Map for drawing the route" />
-      {map && (
+    <>
+      {tool === 'line' &&
+        path.length <= MAX_HANDLES &&
+        path.map((at, index) => (
+          <Pin
+            key={`line ${index}`}
+            at={at}
+            className="line-handle"
+            handle={{
+              label: `Line point ${index + 1}`,
+              onMove: (to) => onMove('line', index, to),
+            }}
+          />
+        ))}
+      {stops.map((stop, index) => (
+        <Pin
+          key={`stop ${index}`}
+          at={stop.location}
+          className="stop-handle"
+          handle={{
+            label: `${index + 1}: ${stop.name || 'stop without a name'}, on the map`,
+            onMove: (to) => onMove('stops', index, to),
+          }}
+        >
+          {index + 1}
+        </Pin>
+      ))}
+      {createPortal(
         <>
           <span className="crosshair" aria-hidden="true" />
-          <button type="button" className="map-add" onClick={addAtCentre}>
+          <button type="button" className="map-add" onClick={addAtCross}>
             {tool === 'line' ? 'Add line point here' : 'Add stop here'}
           </button>
-        </>
+        </>,
+        pins,
       )}
-    </div>
+    </>
   );
 }

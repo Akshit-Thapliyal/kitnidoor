@@ -59,7 +59,7 @@ export function RidePage() {
     isLively: phase !== 'recording',
     onTakeOver: () => setIsFollowing(false),
   });
-  useCovered(page, map, isReady, `${attempt} ${phase}`);
+  useCovered(page, map, isReady, attempt);
   useEffect(() => {
     document.title = `${t('ride.title')} · ${APP_NAME}`;
     return () => {

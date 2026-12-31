@@ -1,11 +1,8 @@
 import type { LiveLine, LiveTrip } from '@kitnidoor/shared';
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { apiError, FakeSocket, openApp, visitor } from '../testing.tsx';
-
-// jsdom cannot draw a map. The map itself is checked in a real browser.
-vi.mock('../components/RouteMap.tsx', () => ({ default: () => <div>map</div> }));
 
 const ROUTE_ID = '7b8f6c0e-6f0a-4c53-9d7a-0d7f3b6a1c11';
 const FIRST = 'c2a4d9e8-52a5-4c0a-8e65-0d2f3f1b7a22';

@@ -1,0 +1,210 @@
+/*
+ * Pages about buses on the living map. Their parts are the same as on pages without a map, but lie
+ * on glass, so that the map shines through.
+ */
+.stage {
+  --ink: var(--on-glass);
+  --muted: var(--on-glass-soft);
+  --panel: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 8%));
+  --brand-soft: light-dark(rgb(10 110 109 / 11%), rgb(111 214 205 / 16%));
+  --error-soft: light-dark(rgb(179 38 30 / 10%), rgb(255 167 159 / 15%));
+  --rule: light-dark(rgb(6 52 59 / 14%), rgb(255 255 255 / 15%));
+  --shadow: none;
+}
+.stage-bar {
+  align-items: center;
+  min-height: 56px;
+  padding: 5px;
+}
+.stage-bar .city-round {
+  text-decoration: none;
+}
+.stage-bar h1 {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 0 6px;
+  font-size: 1.2rem;
+  letter-spacing: 0;
+}
+.stage-bar h1 > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage .stage-sheet {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding: 16px;
+}
+.stage-sheet section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+.stage-sheet section > :is(button, a, .button) {
+  justify-self: start;
+}
+.stage :is(.city-tools, .city-looks, .city-bar) button,
+.stage .city-handle {
+  background: none;
+}
+/* The reset of the city page is not for the buttons of these pages. */
+.stage .stage-sheet button:not(.city-handle, .primary, .icon-button, .strip button) {
+  background: var(--brand-soft);
+}
+.stage .stage-sheet button.primary {
+  background: var(--signal);
+  color: var(--on-signal);
+}
+
+/* --- What stands on the map --- */
+.pins {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.pin-handle {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+.pin-handle:active {
+  cursor: grabbing;
+}
+.bus-pin i {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border: 4px solid #06343b;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow:
+    0 0 0 3px #f3fbfa,
+    0 6px 14px rgb(6 52 59 / 45%);
+}
+.bus-pin svg {
+  width: 18px;
+  height: 18px;
+  fill: #06343b;
+  transition: rotate 600ms ease-out;
+}
+.bus-pin span {
+  position: absolute;
+  top: 24px;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: #06343b;
+  color: #f3fbfa;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  translate: -50% 0;
+}
+.bus-pin span.is-hidden {
+  visibility: hidden;
+}
+.bus-pin-old i {
+  background: #a9aeb2;
+  border-style: dashed;
+}
+.stop-handle,
+.line-handle {
+  display: grid;
+  place-items: center;
+  border: 3px solid #06343b;
+  border-radius: 50%;
+  background: #f3fbfa;
+  color: #06343b;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+.stop-handle {
+  width: 30px;
+  height: 30px;
+  margin: -15px 0 0 -15px;
+}
+.line-handle {
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+}
+/* A finger needs more room than the point shows. */
+.pin-handle::after {
+  content: '';
+  position: absolute;
+  inset: -9px;
+}
+/* The middle of the map that the panel leaves free. */
+.crosshair {
+  position: absolute;
+  left: calc(50% + 208px);
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -14px 0 0 -14px;
+  background:
+    linear-gradient(#1a6fd4, #1a6fd4) center / 3px 100% no-repeat,
+    linear-gradient(#1a6fd4, #1a6fd4) center / 100% 3px no-repeat;
+  filter: drop-shadow(0 0 2px #fff);
+}
+.stage .map-add {
+  position: absolute;
+  left: calc(50% + 208px);
+  top: calc(50% + 30px);
+  translate: -50% 0;
+  background: #06343b;
+  color: #f3fbfa;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgb(6 52 59 / 40%);
+  pointer-events: auto;
+}
+.stage .publish-bar {
+  bottom: -16px;
+  margin: 0 -16px -16px;
+  padding: 14px 16px;
+  background: light-dark(#f6fbfa, #0b2b33);
+  box-shadow: none;
+}
+@media (max-width: 720px) {
+  .stage .city-top {
+    right: var(--edge);
+  }
+  .stage .city-sheet {
+    /* Always the same height, so that the map knows its own part before the texts arrive. */
+    height: 50dvh;
+    max-height: none;
+    transition: height 350ms var(--spring);
+  }
+  .stage[data-tall='true'] .city-sheet {
+    height: calc(100dvh - 90px);
+    max-height: none;
+  }
+  .crosshair,
+  .stage .map-add {
+    left: 50%;
+  }
+  .crosshair {
+    top: 25dvh;
+  }
+  .stage .map-add {
+    top: calc(25dvh + 26px);
+  }
+  .stage[data-tall='true'] .pins {
+    visibility: hidden;
+  }
+}

@@ -39,7 +39,6 @@ export const en = {
   'nav.map': 'Map',
   'nav.login': 'Log in',
   'nav.logout': 'Log out',
-  'home.intro': 'Live bus times for your school, company or campus.',
   'home.findBus': 'Looking for your bus? Open the link you were given.',
   'home.workspaces': 'Your workspaces',
   'home.noWorkspaces': 'You are not in any workspace now. Ask for an invite link, or create one.',
@@ -112,10 +111,7 @@ export const en = {
   'departure.tomorrow': 'tomorrow',
   'demo.try': 'Try the demo',
   'demo.simulated': 'Simulated buses',
-  'demo.about':
-    'Invented buses on real Delhi roads. They drive as fast as real buses usually do there at that hour.',
   'demo.school': 'The school is invented.',
-  'demo.credit': 'Speeds: reclaim.city (CC BY 4.0)',
   'demo.notOfficial': 'Not an official service of any bus operator.',
   'demo.views': 'Views of the demo',
   'demo.rider': 'Rider',
@@ -124,27 +120,67 @@ export const en = {
   'demo.next': 'Next buses',
   'demo.noAlert': 'In a real workspace, your phone can tell you when to leave.',
   'demo.boardFailed': 'The board could not be loaded.',
-  'landing.title': 'Know when the bus will come',
-  'landing.anywhere': 'Works anywhere in India. You draw your own routes on the map.',
-  'landing.measured': 'Measured on real trips',
   'landing.seconds': '{n} s',
-  'landing.error':
-    'average error on {trips} real trips. Distance divided by average speed was {old} s off.',
-  'landing.caught': 'of buses were caught by leaving when the app said.',
-  'landing.how': 'How it works',
-  'landing.drive': 'The driver presses Start',
-  'landing.driveText':
-    'Their phone shares the location during the trip. In the Android app also with the screen off.',
-  'landing.learn': 'The app learns the road',
-  'landing.learnText':
-    'Every trip teaches it how long each piece takes. After about 20 trips, a new route is reliable.',
-  'landing.leave': 'You leave on time',
-  'landing.leaveText': 'See when the bus is at your stop, and when to start walking.',
+  'demo.about':
+    'Invented bus lines on the real roads of Dehradun. Our own router works out their times, with invented rush hours.',
+  'demo.credit': 'Roads: OpenStreetMap',
+  'route.outside': 'This route lies outside our map of Dehradun. Its times still work.',
+  'landing.title': 'Get across Dehradun on time',
+  'landing.lead':
+    'A living 3D map of the city, with directions, buses and Vikrams, and the usual traffic of each hour.',
+  'landing.open': 'Open',
+  'landing.map': 'Open the map',
+  'landing.drawn':
+    'You are looking at the real map. Your browser draws it now, with the sun where it is.',
+  'landing.does': 'One map for the whole trip',
+  'landing.does3d': 'The city in 3D, or from above',
+  'landing.does3dText':
+    'Real hills and houses, and satellite pictures. Move the sun to any hour of the day.',
+  'landing.doesWay': 'Directions that know the hour',
+  'landing.doesWayText':
+    'By car, scooter or on foot, and by bus with the walks and changes. See when to leave.',
+  'landing.doesLines': 'Buses and Vikrams',
+  'landing.doesLinesText': 'Lines, stops and usual waits, found in rides that people share.',
+  'landing.doesTraffic': 'Usual traffic',
+  'landing.doesTrafficText':
+    'Which roads are slow, and at which hour. Learned from the same rides.',
+  'landing.example': 'Picture: invented example',
+  'landing.found': 'It finds the bus network by itself',
+  'landing.foundLead':
+    'Nobody has published where the buses and Vikrams of Dehradun run. So people on board share their ride, and the app works it out.',
+  'landing.step1': 'A phone shares its ride',
+  'landing.step1Text': 'Its places are off by several metres, and some are missing.',
+  'landing.step2': 'The ride is put on the roads',
+  'landing.step2Text': 'We look for the way through the streets that fits all places best.',
+  'landing.step3': 'Many rides become one line',
+  'landing.step3Text': 'Rides along the same roads belong together. Single detours drop out.',
+  'landing.step4': 'Stops and times appear',
+  'landing.step4Text':
+    'A place where many rides wait is a stop. Waits and slow hours come with it.',
+  'landing.share': 'Share a ride',
+  'landing.measured': 'Measured, not promised',
+  'landing.measuredLead':
+    'Each number comes from a script in the public code, and you can run it again.',
+  'landing.isSimulated': 'Simulated rides',
+  'landing.isReal': 'Real bus trips',
+  'landing.nMatch':
+    'of the matched road was wrong, with a place every 5 seconds. Taking the closest road instead: {old}%.',
+  'landing.nFind':
+    'of the lines were found from 40 rides in each direction, and {wrong}% was wrong.',
+  'landing.nTraffic':
+    'less error in travel times after learning the slow hours from 40 rides in each direction.',
+  'landing.nEta':
+    'average error of arrival times, on {trips} recorded trips. Distance and average speed: {old} s.',
+  'landing.fleets': 'For schools, companies and campuses',
+  'landing.fleetsText':
+    'Draw your routes on the map and let drivers share their trip. Riders and parents see when the bus will be at their stop.',
+  'landing.made':
+    'Made with open data and no key: the map engine, router and network discovery are our own code.',
+  'landing.code': 'Code on GitHub',
   'landing.people': 'See it as',
   'landing.riderText': 'Pick a stop. The arrival time is the first thing you see.',
   'landing.parentText': 'Only the routes you were given. Schools are never public.',
   'landing.dispatcherText': 'All buses on one map. Those with problems come first.',
-  'landing.open': 'Open',
   'drive.title': 'Drive a bus',
   'drive.start': 'Start trip',
   'drive.stop': 'End trip',
@@ -479,7 +515,6 @@ export const en = {
   'city.pause': 'Pause the day',
   'city.hintMouse': 'Drag to move, scroll to zoom, hold the right button to turn and tilt',
   'city.hintTouch': 'One finger moves. Two fingers zoom, turn and tilt',
-  'landing.map': 'Explore Dehradun in 3D',
   'kind.food': 'Food and drink',
   'kind.shop': 'Shop',
   'kind.school': 'School',

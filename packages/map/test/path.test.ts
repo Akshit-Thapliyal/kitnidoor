@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { awayFromLine, fitCamera, Lens, noteSpot, type Point } from '../src/index.ts';
+import { awayFromLine, fitCamera, Lens, limitCamera, noteSpot, type Point } from '../src/index.ts';
 
 const straight: Point[] = [
   [0, 0],
@@ -48,5 +48,22 @@ describe('fitCamera', () => {
       expect(seen?.y).toBeGreaterThan(padding.top);
       expect(seen?.y).toBeLessThan(height - padding.bottom);
     }
+  });
+  it('keeps places in the middle of the free part when they do not all fit', () => {
+    const phone = { width: 390, height: 844, focalPx: 1299 };
+    const padding = { left: 30, top: 106, right: 74, bottom: 522 };
+    const camera = limitCamera(
+      fitCamera(
+        [
+          [0, -15_000],
+          [0, 15_000],
+        ],
+        phone,
+        padding,
+        0,
+      ),
+    );
+    const middle = new Lens(camera, 0, phone.width, phone.height).project([0, 0, 0]);
+    expect(middle?.y).toBeCloseTo((padding.top + phone.height - padding.bottom) / 2, 0);
   });
 });

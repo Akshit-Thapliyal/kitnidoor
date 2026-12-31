@@ -8,19 +8,20 @@ import {
   type RouteVersion,
 } from '@kitnidoor/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { deleteDraft, publishRoute } from '../api.ts';
 import { Icon } from '../components/Icon.tsx';
 import { ActionError } from '../components/QueryState.tsx';
 import { RouteBadge } from '../components/RouteBadge.tsx';
+import { Panel } from '../stage/Panel.tsx';
+import { isOnMap } from '../stage/stage.ts';
 import { Departures } from './Departures.tsx';
+import { EditorMap } from './EditorMap.tsx';
 import { parseLatLng, roundCoordinates, suggestTimes, useDraft } from './draft.ts';
 import { followRoads } from './roads.ts';
 import { StopRows } from './StopRows.tsx';
 import { useAutosave } from './useAutosave.ts';
-
-const EditorMap = lazy(() => import('./EditorMap.tsx'));
 
 /** What a click on the map adds. */
 export type Tool = 'line' | 'stops';
@@ -35,7 +36,10 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
   const client = useQueryClient();
   const { draft, edit, undo, canUndo } = useDraft(draftOf(version));
   const [tool, setTool] = useState<Tool>(version.path.length < 2 ? 'line' : 'stops');
-  const [fitKey, setFitKey] = useState(0);
+  const [fit, setFit] = useState<Coordinates[]>(() => [
+    ...version.path,
+    ...version.stops.map(({ location }) => location),
+  ]);
   const saving = useAutosave(slug, version.id, draft);
   const { path, stops, departures } = draft;
   const lengthM = useMemo(() => measureLine(path).lengthM, [path]);
@@ -49,7 +53,7 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
     await client.invalidateQueries({ queryKey: ['routes', slug] });
     await client.invalidateQueries({ queryKey: ['rider', slug] });
     client.removeQueries({ queryKey: ['version', slug, version.id] });
-    void navigate(`/w/${slug}`, { viewTransition: true });
+    void navigate(`/w/${slug}?view=routes`);
   };
   const publish = useMutation({
     mutationFn: async () => {
@@ -66,7 +70,7 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
     mutationFn: () => followRoads(stops.length >= 2 ? stops.map((stop) => stop.location) : path),
     onSuccess: (found) => {
       edit({ path: found });
-      setFitKey((key) => key + 1);
+      setFit(found);
     },
   });
 
@@ -104,20 +108,13 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
   const suggested = suggestTimes(draft);
 
   return (
-    <div className="route-page editor">
-      <Suspense fallback={<div className="map-frame skeleton" />}>
-        <EditorMap draft={draft} tool={tool} fitKey={fitKey} onAdd={add} onMove={move} />
-      </Suspense>
-      <div className="route-panel">
-        <Link className="back" to={`/w/${slug}`} viewTransition>
-          <Icon name="back" />
-          All routes
-        </Link>
-        <h1 className="route-title">
-          <RouteBadge code={draft.code || '–'} color={draft.color} />
-          {draft.name || 'New route'}
-        </h1>
-
+    <Panel
+      title={draft.name || 'New route'}
+      sign={<RouteBadge code={draft.code || '–'} color={draft.color} />}
+      back={{ to: `/w/${slug}?view=routes`, label: 'All routes' }}
+    >
+      <EditorMap draft={draft} tool={tool} fit={fit} onAdd={add} onMove={move} />
+      <div className="editor">
         <section className="editor-part">
           <div className="name-fields">
             <label>
@@ -195,14 +192,11 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
             </button>
           </div>
           <p className="muted">
-            Line: {(lengthM / 1000).toFixed(1)} km. “Follow the roads” draws a driving route through
-            your stops, or through the line if there are no stops. It sends those places to{' '}
-            <a href="https://routing.openstreetmap.de/about.html" target="_blank" rel="noreferrer">
-              FOSSGIS
-            </a>
-            , which uses OpenStreetMap. Check the result:{' '}
+            Line: {(lengthM / 1000).toFixed(1)} km. “Follow the roads” draws the quickest way
+            through your stops, or through the line if there are no stops. Our own router works it
+            out in this browser. Check the result:{' '}
             <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">
-              roads can be wrong
+              roads in OpenStreetMap can be wrong
             </a>
             .
           </p>
@@ -273,18 +267,24 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
           </div>
         </div>
       </div>
-    </div>
+    </Panel>
   );
 }
 
 function PlaceForm({ tool, onAdd }: { tool: Tool; onAdd: (at: Coordinates) => void }) {
   const [text, setText] = useState('');
-  const [isWrong, setIsWrong] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const at = parseLatLng(text);
-    setIsWrong(!at);
-    if (!at) return;
+    if (!at || !isOnMap(at)) {
+      return setProblem(
+        at
+          ? 'This place is outside our map of Dehradun.'
+          : 'Write two numbers, such as 30.3246, 78.0419.',
+      );
+    }
+    setProblem(null);
     onAdd(at);
     setText('');
   };
@@ -295,17 +295,17 @@ function PlaceForm({ tool, onAdd }: { tool: Tool; onAdd: (at: Coordinates) => vo
         <input
           id="place"
           value={text}
-          placeholder="28.6675, 77.2300"
+          placeholder="30.3246, 78.0419"
           autoComplete="off"
-          aria-invalid={isWrong}
-          aria-describedby={isWrong ? 'place-error' : undefined}
+          aria-invalid={problem !== null}
+          aria-describedby={problem ? 'place-error' : undefined}
           onChange={({ target }) => setText(target.value)}
         />
         <button type="submit">{tool === 'line' ? 'Add point' : 'Add stop'}</button>
       </div>
-      {isWrong && (
+      {problem && (
         <p id="place-error" className="field-error" role="alert">
-          Write two numbers, such as 28.6675, 77.2300.
+          {problem}
         </p>
       )}
     </form>

@@ -15,6 +15,7 @@ import { LinesPanel } from './LinesPanel.tsx';
 import { AT_PLACE_M, DayPanel, LookSwitch, PlaceCard, type MapLook } from './panels.tsx';
 import { PlaceField } from './PlaceField.tsx';
 import { MapCredit } from './MapCredit.tsx';
+import { MapTools } from './MapTools.tsx';
 import { MapWait } from './MapWait.tsx';
 import { TrafficPanel } from './TrafficPanel.tsx';
 import { TripResults } from './TripResults.tsx';
@@ -118,7 +119,7 @@ export function CityPage() {
     },
   });
   useEffect(() => () => clearTimeout(saveSoon.current), []);
-  useCovered(page, map, isReady, [attempt, isPlanning, place !== null, hasDay, browsing].join());
+  useCovered(page, map, isReady, attempt);
 
   const isTransit = isPlanning && by === 'transit';
   const lines = useLines(isReady && (isPlanning || browsing !== null), names);
@@ -444,16 +445,7 @@ export function CityPage() {
 
       {isReady && (
         <>
-          <div className="city-tools" data-panel>
-            {isTurned && (
-              <button
-                type="button"
-                aria-label={t('city.north')}
-                onClick={() => map.current?.flyTo({ bearingDeg: 0 })}
-              >
-                <span ref={needle} className="city-needle" aria-hidden="true" />
-              </button>
-            )}
+          <MapTools map={map} needle={needle} isTurned={isTurned}>
             <button
               type="button"
               aria-label={t('city.day')}
@@ -470,21 +462,7 @@ export function CityPage() {
             >
               <Icon name="locate" />
             </button>
-            <button
-              type="button"
-              aria-label={t('city.closer')}
-              onClick={() => map.current?.zoomBy(0.55)}
-            >
-              <Icon name="plus" />
-            </button>
-            <button
-              type="button"
-              aria-label={t('city.further')}
-              onClick={() => map.current?.zoomBy(1 / 0.55)}
-            >
-              <Icon name="minus" />
-            </button>
-          </div>
+          </MapTools>
           {hasDay && !hasTraffic && (
             <div className="city-day-place" data-panel>
               <DayPanel clock={sun} isLively={isLively} onLively={() => setIsLively(!isLively)} />

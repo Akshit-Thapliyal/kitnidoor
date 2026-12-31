@@ -28,6 +28,8 @@ test('a new owner publishes a route with the keyboard, and a visitor sees it', a
   await page.getByLabel('Password').fill('a long test password');
   await page.getByRole('button', { name: 'Create workspace' }).click();
   await expect(page.getByRole('heading', { name: 'Browser Campus' })).toBeVisible();
+  await tabTo(page, 'Routes', 'link');
+  await page.keyboard.press('Enter');
 
   await press('New route');
   await type('B1');
@@ -41,13 +43,13 @@ test('a new owner publishes a route with the keyboard, and a visitor sees it', a
     await type(coordinates);
     await page.keyboard.press('Enter');
   };
-  await place('28.6, 77.2');
-  await place('28.6, 77.22');
+  await place('30.32, 78.04');
+  await place('30.32, 78.06');
   // Arrow keys choose between the two tools.
   await page.getByRole('radio', { name: 'Line' }).focus();
   await page.keyboard.press('ArrowRight');
-  await place('28.6, 77.2');
-  await place('28.6, 77.22');
+  await place('30.32, 78.04');
+  await place('30.32, 78.06');
   await expect(page.getByLabel('Name of stop 2')).toHaveValue('Stop 2');
   await press('Suggest times');
   await press('Add departure');
@@ -63,6 +65,7 @@ test('a new owner publishes a route with the keyboard, and a visitor sees it', a
   const workspaceIsPrivate = visitor.getByRole('heading', { name: 'This page may be private' });
   await expect(workspaceIsPrivate).toBeVisible();
 
+  await page.getByRole('link', { name: 'People' }).click();
   await page.getByRole('button', { name: 'Let anyone with the link see buses' }).click();
   await expect(page.getByText('Anyone with this link can see your buses.')).toBeVisible();
   await visitor.reload();
@@ -70,7 +73,7 @@ test('a new owner publishes a route with the keyboard, and a visitor sees it', a
   await visitor.getByRole('button', { name: /Stop 2/ }).click();
   await expect(visitor.getByRole('link', { name: 'Walk there' })).toHaveAttribute(
     'href',
-    /destination=28\.6,77\.22$/,
+    /destination=30\.32,78\.06$/,
   );
   // Nothing may stick out sideways, on any screen size.
   for (const shown of [page, visitor]) {

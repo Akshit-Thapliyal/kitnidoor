@@ -17,12 +17,15 @@ import {
   type Fix,
   type Mode,
   type NoRoute,
+  type Route,
 } from '@kitnidoor/routing';
 import { Planner, type Leg, type PlanRoute } from '@kitnidoor/transit';
 import { UsualTraffic, type BusyRoads, type CityWay, type TrafficText } from './usualTraffic.ts';
 
 export type Task =
   | { kind: 'ways'; from: Point; to: Point; by: Mode; hour: number; traffic: TrafficText | null }
+  /** One line along the roads through all these places. */
+  | { kind: 'through'; places: Point[] }
   | { kind: 'traffic'; hour: number; traffic: TrafficText }
   /** Trips by bus and Vikram. `routes` are the ones that are shown on the map. */
   | { kind: 'trips'; from: Point; to: Point; nowS: number; routes: PlanRoute[] }
@@ -47,6 +50,7 @@ export interface CityTrip {
 export interface Results {
   ways: CityWay[] | NoRoute;
   traffic: BusyRoads[];
+  through: Point[];
   trips: CityTrip[];
   match: CleanRide;
   simulate: Fix[];
@@ -90,6 +94,8 @@ async function start(url: string): Promise<Engine> {
   return { router: new Router(net), index, costs, matcher, trafficOf };
 }
 
+const routesOrNone = (found: Route[] | NoRoute) => (Array.isArray(found) ? found : []);
+
 function solve(engine: Engine, task: Task): Results[keyof Results] {
   const { router, index, costs, matcher, trafficOf } = engine;
   const { net } = router;
@@ -103,6 +109,17 @@ function solve(engine: Engine, task: Task): Results[keyof Results] {
       (route): CityWay =>
         traffic?.describe(route, by, hour) ?? { ...route, slow: [], byHour: null, knownShare: 0 },
     );
+  }
+  if (task.kind === 'through') {
+    const line: Point[] = [];
+    for (const [at, to] of task.places.entries()) {
+      const from = task.places[at - 1];
+      if (!from) continue;
+      const [way] = routesOrNone(routesBetween(router, index, costs('car'), from, to, 1));
+      if (!way) return [];
+      line.push(...(line.length > 0 ? way.line.slice(1) : way.line));
+    }
+    return line;
   }
   if (task.kind === 'traffic') return trafficOf(task.traffic).roadsAt(task.hour);
   if (task.kind === 'trips') {

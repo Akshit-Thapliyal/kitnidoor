@@ -24,8 +24,6 @@ import { LiveHub } from './services/hub.ts';
 import { webPushSender } from './services/push.ts';
 import { watchTrips } from './services/watch.ts';
 
-const MAP_HOST = 'https://tiles.openfreemap.org';
-// Draws a line along the roads, when a dispatcher asks for it.
 /**
  * For each address. High, because a whole school or a mobile network can share one. Whatever is
  * worth attacking, such as logging in, has its own low limit.
@@ -41,7 +39,6 @@ const PUBLIC_PAGES = new Set([
   '/r/demo',
   '/robots.txt',
 ]);
-const ROUTING_HOST = 'https://routing.openstreetmap.de';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 
 export async function buildApp(db: Database, config: Config): Promise<FastifyInstance> {
@@ -69,16 +66,15 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        connectSrc: ["'self'", MAP_HOST, ROUTING_HOST],
-        imgSrc: ["'self'", 'data:', 'blob:', MAP_HOST],
-        // MapLibre draws the map in a background worker made from a blob, and sets inline styles.
-        workerSrc: ["'self'", 'blob:'],
+        // The map, its workers and the router are ours, so a page needs no other host.
+        connectSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        workerSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         // Only the live site has HTTPS. Forcing it locally would break testing over Wi-Fi.
         upgradeInsecureRequests: config.NODE_ENV === 'production' ? [] : null,
       },
     },
-    // OpenStreetMap-based tile hosts expect to see which site is asking.
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   });
   await app.register(rateLimit, {

@@ -16,7 +16,7 @@ const FONT_WAIT_MS = 1500;
 const MOST_RESETS = 3;
 
 export type Progress = 'loading' | 'ready' | 'failed';
-type Handlers = Pick<MapOptions, 'onTouch' | 'onPath' | 'onCamera' | 'onTakeOver'>;
+type Handlers = Pick<MapOptions, 'onTap' | 'onTouch' | 'onPath' | 'onCamera' | 'onTakeOver'>;
 interface Wishes extends Partial<Handlers> {
   /** Where to begin, or null for the city from above. */
   opened: ViewPoint | null;
@@ -24,6 +24,8 @@ interface Wishes extends Partial<Handlers> {
   language: Language;
   isSatellite: boolean;
   isLively: boolean;
+  /** Turns slowly around the first view until somebody touches the map. */
+  isOrbiting?: boolean;
 }
 
 /** Starts the map in a box of the page, and starts it again after a reset of the graphics card. */
@@ -66,7 +68,7 @@ export function useMap(box: RefObject<HTMLElement | null>, wishes: Wishes) {
             urlOf,
             from: from ?? { ...OPENING, distanceM: OPENING.distanceM * 2.4 },
             to: from ?? OPENING,
-            isOrbiting: false,
+            isOrbiting: latest.current.isOrbiting ?? false,
             time: latest.current.sun,
             language: latest.current.language,
             isCalm: calm.matches,
@@ -93,6 +95,7 @@ export function useMap(box: RefObject<HTMLElement | null>, wishes: Wishes) {
             },
             onTakeOver: () => latest.current.onTakeOver?.(),
             onCamera: (camera, metresPerPx) => latest.current.onCamera?.(camera, metresPerPx),
+            onTap: (at, px, py) => latest.current.onTap?.(at, px, py) ?? false,
             onTouch: (place) => latest.current.onTouch?.(place),
             onPath: (id) => latest.current.onPath?.(id),
           });
@@ -123,31 +126,46 @@ export function useCovered(
   page: RefObject<HTMLElement | null>,
   map: RefObject<MapView | null>,
   isReady: boolean,
-  /** Anything that adds or removes a panel. */
-  panels: string,
+  attempt: number,
 ): void {
   useEffect(() => {
     const root = page.current;
     if (!isReady || !root) return;
+    let watched: Element[] = [];
     const measure = () => {
       const covered = [...root.querySelectorAll('[data-panel]')];
       map.current?.setCovered(covered.map((panel) => panel.getBoundingClientRect()));
       const sheet = root.querySelector('.city-sheet')?.getBoundingClientRect().height ?? 0;
       root.style.setProperty('--sheet', `${Math.round(sheet)}px`);
     };
-    const observer = new ResizeObserver(measure);
-    observer.observe(root);
-    for (const panel of root.querySelectorAll('[data-panel]')) observer.observe(panel);
-    return () => observer.disconnect();
-  }, [page, map, isReady, panels]);
+    const sizes = new ResizeObserver(measure);
+    /** Panels come and go. Watching each of them again measures right away. */
+    const watch = () => {
+      const found = [root, ...root.querySelectorAll('[data-panel]')];
+      if (found.length === watched.length && found.every((one, at) => one === watched[at])) return;
+      watched = found;
+      sizes.disconnect();
+      for (const panel of found) sizes.observe(panel);
+      measure();
+    };
+    const changes = new MutationObserver(watch);
+    changes.observe(root, { childList: true, subtree: true });
+    watch();
+    return () => {
+      changes.disconnect();
+      sizes.disconnect();
+    };
+  }, [page, map, isReady, attempt]);
 }
 
 /** The part of the page that panels cover, for fitting a line into the rest. */
 export function paddingOf(page: HTMLElement | null): Padding {
-  const side = page?.querySelector('.city-side')?.getBoundingClientRect();
+  const side = page?.querySelector('.city-side > *')?.getBoundingClientRect();
   const sheet = page?.querySelector('.city-sheet')?.getBoundingClientRect();
   if (matchMedia('(max-width: 720px)').matches) {
-    return { left: 30, right: 74, top: 210, bottom: (sheet?.height ?? 0) + 100 };
+    const tops = [...(page?.querySelectorAll('.city-top, .city-views') ?? [])];
+    const top = Math.max(0, ...tops.map((bar) => bar.getBoundingClientRect().bottom)) + 40;
+    return { left: 30, right: 74, top, bottom: (sheet?.height ?? 0) + 100 };
   }
   return { left: (side?.right ?? 0) + 50, right: 110, top: 70, bottom: 80 };
 }

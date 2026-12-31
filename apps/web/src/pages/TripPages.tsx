@@ -49,7 +49,7 @@ export function TripsPage() {
   const timeZone = query.data?.timeZone ?? 'UTC';
   return (
     <div className="page">
-      <Link className="back" to={`/w/${slug}`} viewTransition>
+      <Link className="back" to={`/w/${slug}`}>
         <Icon name="back" />
         Workspace
       </Link>
@@ -62,7 +62,7 @@ export function TripsPage() {
       <ul className="members">
         {query.data?.trips.map((trip) => (
           <li key={trip.id}>
-            <Link className="trip-link" to={`/w/${slug}/trips/${trip.id}`} viewTransition>
+            <Link className="trip-link" to={`/w/${slug}/trips/${trip.id}`}>
               <RouteBadge code={trip.routeCode} color={trip.routeColor} />
               <span>
                 <strong>
@@ -105,7 +105,7 @@ export function TripPage() {
   const time = (at: string | null) => (at ? clock(at, timeZone) : '–');
   return (
     <div className="page">
-      <Link className="back" to={`/w/${slug}/trips`} viewTransition>
+      <Link className="back" to={`/w/${slug}/trips`}>
         <Icon name="back" />
         All trips
       </Link>

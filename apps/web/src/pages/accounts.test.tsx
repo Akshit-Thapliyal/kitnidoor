@@ -2,8 +2,6 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, openApp, signedIn, visitor } from '../testing.tsx';
 
-vi.mock('../components/RouteMap.tsx', () => ({ default: () => <div>map</div> }));
-
 const ME = 'GET /api/auth/me';
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -155,7 +153,7 @@ describe('managing people', () => {
 
   it('asks before removing someone', async () => {
     const remove = `DELETE /api/orgs/campus/members/${member.userId}`;
-    const calls = openApp('/w/campus', { ...answers, [remove]: { status: 204 } });
+    const calls = openApp('/w/campus?view=people', { ...answers, [remove]: { status: 204 } });
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(calls.some((call) => call.name === remove)).toBe(false);
     press('Yes, remove Ravi');
@@ -163,7 +161,7 @@ describe('managing people', () => {
   });
 
   it('shows why a change was refused', async () => {
-    openApp('/w/campus', {
+    openApp('/w/campus?view=people', {
       ...answers,
       [`PATCH /api/orgs/campus/members/${member.userId}`]: apiError(409, 'last_owner'),
     });
@@ -172,7 +170,7 @@ describe('managing people', () => {
   });
 
   it('hides people from a dispatcher', async () => {
-    openApp('/w/campus', {
+    openApp('/w/campus?view=people', {
       ...answers,
       [ME]: { body: signedIn('dispatcher') },
       'GET /api/orgs/campus': { body: { ...org, role: 'dispatcher' } },

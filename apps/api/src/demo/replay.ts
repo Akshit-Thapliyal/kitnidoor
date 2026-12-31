@@ -46,10 +46,8 @@ interface Sample {
   }[];
 }
 
-/** Invented trips on real roads at their usual speeds, made by `npm run demo:delhi`. */
-const sample = JSON.parse(
-  readFileSync(new URL('./delhi-trips.json', import.meta.url), 'utf8'),
-) as Sample;
+/** Invented lines and trips on real roads, made by `npm run demo:make`. */
+const sample = JSON.parse(readFileSync(new URL('./trips.json', import.meta.url), 'utf8')) as Sample;
 const FROM_MS = Date.parse(sample.from);
 const LENGTH_MS = Date.parse(sample.to) - FROM_MS;
 
@@ -227,18 +225,18 @@ interface DemoWorkspace {
   org: RiderHome['org'];
   routes: DemoRoute[];
 }
-const delhiRoutes = sample.routes.map(prepare);
+const demoRoutes = sample.routes.map(prepare);
 
-/** The school is invented. Its one bus route is a route of the Delhi demo under another name. */
+/** The school is invented. Its one bus route is a route of the demo under another name. */
 export const demoWorkspaces = {
   [DEMO_SLUG]: {
     org: {
       slug: DEMO_SLUG,
-      name: 'Sample city buses, Delhi',
+      name: 'Sample buses, Dehradun',
       kind: 'other',
       visibility: 'public',
     },
-    routes: delhiRoutes,
+    routes: demoRoutes,
   },
   [DEMO_SCHOOL_SLUG]: {
     org: {
@@ -247,8 +245,8 @@ export const demoWorkspaces = {
       kind: 'school',
       visibility: 'private',
     },
-    routes: delhiRoutes
-      .filter(({ code }) => code === 'D4')
+    routes: demoRoutes
+      .filter(({ code }) => code === 'K3')
       .map((route) => ({ ...route, code: 'S3', name: 'School bus 3' })),
   },
 } satisfies Record<string, DemoWorkspace>;

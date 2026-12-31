@@ -1,6 +1,5 @@
 import { isDemo, liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shared';
 import { useMutation } from '@tanstack/react-query';
-import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
 import { DEMO_LIVE, endTrip, orgLive } from '../api.ts';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
@@ -11,8 +10,8 @@ import { INCIDENTS } from './incidents.ts';
 import { Icon } from './Icon.tsx';
 import { ActionError, Loading, LoadError } from './QueryState.tsx';
 import { RouteBadge } from './RouteBadge.tsx';
-
-const LiveMap = lazy(() => import('./LiveMap.tsx'));
+import { BusPins } from '../stage/BusPins.tsx';
+import { useNetworkScene } from '../stage/useNetworkScene.ts';
 
 /** What dispatchers look at during the day. */
 export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
@@ -34,11 +33,7 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
     <section className="live-buses">
       <div className="part-heading">
         <h2>On the road now</h2>
-        {!isSample && (
-          <Link to={`/w/${slug}/trips`} viewTransition>
-            All trips
-          </Link>
-        )}
+        {!isSample && <Link to={`/w/${slug}/trips`}>All trips</Link>}
       </div>
       {live.isPending && <Loading />}
       {!live.data && live.isError && (
@@ -54,13 +49,11 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
       )}
       {rows && rows.length > 0 && (
         <div className="live-layout">
-          <Suspense fallback={<div className="map-frame live-map skeleton" />}>
-            <LiveMap
-              slug={slug}
-              buses={rows.map(({ bus }) => bus)}
-              lineIds={[...new Set(rows.map(({ trip }) => trip.lineId))].sort()}
-            />
-          </Suspense>
+          <LiveLines
+            slug={slug}
+            lineIds={[...new Set(rows.map(({ trip }) => trip.lineId))].sort()}
+          />
+          <BusPins buses={rows.map(({ bus }) => bus)} withNames />
           <p role="status" className={troubled === 0 ? 'summary' : 'summary summary-trouble'}>
             {troubled === 0
               ? 'No problems right now.'
@@ -82,6 +75,12 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
       )}
     </section>
   );
+}
+
+/** The routes of the buses that are out, on the map behind the panel. */
+function LiveLines({ slug, lineIds }: { slug: string; lineIds: string[] }) {
+  useNetworkScene(slug, lineIds);
+  return null;
 }
 
 function LiveRow({
@@ -106,7 +105,6 @@ function LiveRow({
         <Link
           className="trip-link"
           to={isDemo(slug) ? `/r/${slug}/routes/${trip.lineId}` : `/w/${slug}/trips/${trip.id}`}
-          viewTransition
         >
           <RouteBadge code={trip.routeCode} color={trip.routeColor} />
           <span>
