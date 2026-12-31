@@ -1,6 +1,7 @@
 import type { Lens } from '../camera.ts';
 import type { MapName, NameKind } from '../format.ts';
 import type { Ground } from '../ground.ts';
+import type { MapMark, MapPath } from '../path.ts';
 import { cssColour, type Light } from './light.ts';
 
 interface Style {
@@ -115,6 +116,10 @@ export class Labels {
   language: 'en' | 'hi' = 'en';
   covered: readonly Box[] = [];
   pin: { x: number; y: number } | null = null;
+  marks: readonly MapMark[] = [];
+  paths: readonly MapPath[] = [];
+  /** Where the notes of paths stand now, to answer touches. */
+  #notes: { id: string; box: Box }[] = [];
   /** Where the reader is. */
   self: { x: number; y: number; accuracyM: number } | null = null;
 
@@ -140,6 +145,14 @@ export class Labels {
     return found?.name ?? null;
   }
 
+  /** The path whose note is here. */
+  pathAt(px: number, py: number): string | null {
+    const found = this.#notes.find(
+      ({ box }) => px >= box.left && px <= box.right && py >= box.top && py <= box.bottom,
+    );
+    return found?.id ?? null;
+  }
+
   /** Returns true while a name is still fading in or out. */
   draw(lens: Lens, light: Light, ratio: number, passedMs: number): boolean {
     const paper = this.#canvas.getContext('2d');
@@ -156,6 +169,8 @@ export class Labels {
 
     this.#shown = [];
     this.#drawSelf(paper, lens);
+    this.#drawMarks(paper, lens, light, taken);
+    this.#drawNotes(paper, lens, isDark, taken);
 
     const [ex, ey, ez] = lens.eye;
     const near = this.#names.filter(({ name, z }) => {
@@ -256,6 +271,92 @@ export class Labels {
     paper.restore();
   }
 
+  #drawMarks(paper: CanvasRenderingContext2D, lens: Lens, light: Light, taken: Box[]): void {
+    for (const { at, kind, colour, label } of this.marks) {
+      const seen = lens.project([at[0], at[1], this.#ground.heightAt(at[0], at[1])]);
+      if (!seen) continue;
+      if (kind === 'end') {
+        this.#pinAt(paper, seen.x, seen.y, colour);
+        taken.push({ left: seen.x - 18, right: seen.x + 18, top: seen.y - 46, bottom: seen.y + 6 });
+        continue;
+      }
+      const radius = kind === 'start' ? 8 : 5.5;
+      paper.beginPath();
+      paper.arc(seen.x, seen.y, radius, 0, 2 * Math.PI);
+      paper.fillStyle = '#ffffff';
+      paper.strokeStyle = colour;
+      paper.lineWidth = kind === 'start' ? 5 : 3.5;
+      paper.fill();
+      paper.stroke();
+      const box = {
+        left: seen.x - radius - 3,
+        right: seen.x + radius + 3,
+        top: seen.y - radius - 3,
+        bottom: seen.y + radius + 3,
+      };
+      taken.push(box);
+      if (label === '') continue;
+      paper.font = '600 13px Mukta, sans-serif';
+      const wide = paper.measureText(label).width;
+      const beside = {
+        left: box.right,
+        right: box.right + wide + 8,
+        top: seen.y - 10,
+        bottom: seen.y + 10,
+      };
+      if (taken.some((other) => other !== box && overlaps(beside, other))) continue;
+      taken.push(beside);
+      paper.textAlign = 'left';
+      paper.strokeStyle = cssColour(light.halo, 0.9);
+      paper.lineWidth = 4;
+      paper.strokeText(label, box.right + 3, seen.y + 1);
+      paper.fillStyle = cssColour(light.ink);
+      paper.fillText(label, box.right + 3, seen.y + 1);
+    }
+  }
+
+  /** Times on the choices. A touch on one chooses it. */
+  #drawNotes(paper: CanvasRenderingContext2D, lens: Lens, isDark: boolean, taken: Box[]): void {
+    this.#notes = [];
+    // The chosen one gets its place first.
+    const order = [...this.paths].sort((a, b) => Number(a.isQuiet) - Number(b.isQuiet));
+    for (const { id, note, isQuiet, colour } of order) {
+      if (!note) continue;
+      const [x, y] = note.at;
+      const seen = lens.project([x, y, this.#ground.heightAt(x, y)]);
+      if (!seen) continue;
+      paper.font = `800 ${isQuiet ? 14 : 16}px Mukta, sans-serif`;
+      const wide = paper.measureText(note.text).width + 22;
+      const high = isQuiet ? 28 : 32;
+      const box = {
+        left: seen.x - wide / 2,
+        right: seen.x + wide / 2,
+        top: seen.y - high - 12,
+        bottom: seen.y - 12,
+      };
+      if (this.#notes.some(({ box: other }) => overlaps(box, other))) continue;
+      this.#notes.push({ id, box });
+      taken.push(box);
+      const fill = isQuiet ? (isDark ? '#12333b' : '#ffffff') : colour;
+      paper.save();
+      paper.shadowColor = 'rgb(0 20 26 / 0.35)';
+      paper.shadowBlur = 10;
+      paper.shadowOffsetY = 2;
+      paper.fillStyle = fill;
+      paper.beginPath();
+      paper.roundRect(box.left, box.top, wide, high, high / 2);
+      paper.moveTo(seen.x - 7, box.bottom - 1);
+      paper.lineTo(seen.x, seen.y - 4);
+      paper.lineTo(seen.x + 7, box.bottom - 1);
+      paper.fill();
+      paper.restore();
+      const isLight = isQuiet ? !isDark : isDark;
+      paper.fillStyle = isLight ? '#06343b' : '#ffffff';
+      paper.textAlign = 'center';
+      paper.fillText(note.text, seen.x, box.top + high / 2 + 1);
+    }
+  }
+
   /** A blue dot, with a circle as large as the device is unsure. */
   #drawSelf(paper: CanvasRenderingContext2D, lens: Lens): void {
     if (!this.self) return;
@@ -298,14 +399,18 @@ export class Labels {
     const { x, y } = this.pin;
     const seen = lens.project([x, y, this.#ground.heightAt(x, y)]);
     if (!seen) return;
+    this.#pinAt(paper, seen.x, seen.y, '#ffbf2f');
+  }
+
+  #pinAt(paper: CanvasRenderingContext2D, px: number, py: number, colour: string): void {
     paper.save();
-    paper.translate(seen.x, seen.y);
+    paper.translate(px, py);
     paper.fillStyle = 'rgb(0 0 0 / 0.28)';
     paper.beginPath();
     paper.ellipse(0, 0, 8, 3.5, 0, 0, 2 * Math.PI);
     paper.fill();
-    paper.fillStyle = '#ffbf2f';
-    paper.strokeStyle = '#06343b';
+    paper.fillStyle = colour;
+    paper.strokeStyle = colour === '#ffbf2f' ? '#06343b' : '#ffffff';
     paper.lineWidth = 2.5;
     paper.beginPath();
     paper.moveTo(0, 0);
@@ -314,7 +419,7 @@ export class Labels {
     paper.bezierCurveTo(14, -17, 5, -12, 0, 0);
     paper.fill();
     paper.stroke();
-    paper.fillStyle = '#06343b';
+    paper.fillStyle = paper.strokeStyle;
     paper.beginPath();
     paper.arc(0, -27, 5, 0, 2 * Math.PI);
     paper.fill();

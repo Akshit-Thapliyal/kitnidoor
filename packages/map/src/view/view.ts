@@ -1,7 +1,8 @@
-import { lensOf, type CameraState, type Lens } from '../camera.ts';
+import { Lens, lensOf, type CameraState, type Vector } from '../camera.ts';
 import type { MapName } from '../format.ts';
 import { Motion } from '../motion.ts';
-import { projectionAt, type Projection } from '../projection.ts';
+import { awayFromLine, fitCamera, type MapMark, type MapPath, type Padding } from '../path.ts';
+import { projectionAt, type Point, type Projection } from '../projection.ts';
 import { sunDirection } from '../sun.ts';
 import { DETAIL_M } from '../tiles.ts';
 import { listen } from './gestures.ts';
@@ -50,6 +51,8 @@ export interface MapOptions {
   /** The first touch of the reader. */
   onTakeOver(): void;
   onTouch(place: TouchedPlace | null): void;
+  /** A path, or the note on it, was touched. */
+  onPath(id: string): void;
 }
 
 /** Clouds, water and cars go on when nobody moves the map, but at half speed to spare the battery. */
@@ -224,6 +227,33 @@ export class MapView {
     return { lng, lat, ...rest };
   }
 
+  /** Ways over the map, such as the choices of a route, and marks at their ends and stops. */
+  setPaths(paths: readonly MapPath[], marks: readonly MapMark[]): void {
+    if (!this.#stage) return;
+    const { scene, labels } = this.#stage;
+    scene.setPaths(paths, performance.now());
+    labels.paths = paths;
+    labels.marks = marks;
+    this.#refresh();
+  }
+
+  /** Flies to where all these places can be seen beside the panels of the page. */
+  fit(places: readonly Point[], padding: Padding): void {
+    if (!this.#stage || places.length === 0) return;
+    const { clientWidth: width, clientHeight: height } = this.#area;
+    const { motion } = this.#stage;
+    const { focalPx } = new Lens(motion.camera, 0, width, height);
+    const pitchDeg = Math.min(55, motion.goal.pitchDeg);
+    motion.fly(fitCamera(places, { width, height, focalPx }, padding, pitchDeg), performance.now());
+    this.#wake();
+  }
+
+  /** Heights above the sea along a line, for a profile. */
+  heightsAlong(line: readonly Point[]): number[] {
+    const ground = this.#stage?.scene.ground;
+    return ground ? line.map(([x, y]) => ground.heightAt(x, y) / STEEPNESS) : [];
+  }
+
   setPin(at: { lng: number; lat: number } | null): void {
     if (!this.#stage) return;
     const [x, y] = at ? this.#projection.toMetres(at.lng, at.lat) : [0, 0];
@@ -357,14 +387,17 @@ export class MapView {
         this.turnBy(bearingDeg, pitchDeg, isSmooth);
       },
       tap: (px, py) => {
+        const isPictureNew = this.#namesCamera === motion.camera;
+        const place = lensNow().onGround(px, py, ground);
+        const path = (isPictureNew && labels.pathAt(px, py)) || this.#pathNear(place);
+        if (path) return this.#options.onPath(path);
         // Names that were drawn for another view stand somewhere else by now.
-        const name = this.#namesCamera === motion.camera ? labels.nameAt(px, py) : null;
+        const name = isPictureNew ? labels.nameAt(px, py) : null;
         if (name) {
           const { lng, lat } = this.whereIs(name);
-          const place = this.describe(lng, lat);
-          return this.#options.onTouch(place && { ...place, near: { name, distanceM: 0 } });
+          const named = this.describe(lng, lat);
+          return this.#options.onTouch(named && { ...named, near: { name, distanceM: 0 } });
         }
-        const place = lensNow().onGround(px, py, ground);
         const isOnMap = place && Math.max(Math.abs(place[0]), Math.abs(place[1])) < DETAIL_M / 2;
         if (!isOnMap) return this.#options.onTouch(null);
         this.#options.onTouch(this.describe(...this.#projection.toLngLat(place[0], place[1])));
@@ -385,6 +418,30 @@ export class MapView {
         this.#wake();
       },
     });
+  }
+
+  /** The path under a finger, the chosen one last: touching it changes nothing. */
+  #pathNear(place: Vector | null): string | null {
+    if (!this.#stage || !place) return null;
+    const { labels, motion } = this.#stage;
+    const lens = lensOf(
+      motion.camera,
+      this.#stage.scene.ground,
+      this.#area.clientWidth,
+      this.#area.clientHeight,
+      motion.baseM,
+    );
+    const depthM = lens.project(place)?.depthM ?? 0;
+    const reachM = (13 * depthM) / lens.focalPx;
+    const near = labels.paths
+      .map(({ id, line, isQuiet }) => ({
+        id,
+        isQuiet,
+        awayM: awayFromLine(line, [place[0], place[1]]),
+      }))
+      .filter(({ awayM }) => awayM < reachM)
+      .sort((a, b) => Number(b.isQuiet) - Number(a.isQuiet) || a.awayM - b.awayM);
+    return near[0]?.id ?? null;
   }
 
   #lightAt({ dayOfYear, hour }: MapOptions['time']): Light {
@@ -442,6 +499,7 @@ export class MapView {
       seconds: this.#seconds,
       passedS: passedMs / 1000,
       hasTraffic: isLively,
+      isCalm: !isLively,
       ratio: this.#ratio,
       steepness: STEEPNESS,
     });

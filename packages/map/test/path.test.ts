@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { awayFromLine, fitCamera, Lens, noteSpot, type Point } from '../src/index.ts';
+
+const straight: Point[] = [
+  [0, 0],
+  [1000, 0],
+];
+
+describe('paths', () => {
+  it('measures the distance to a line, also beyond its ends', () => {
+    expect(awayFromLine(straight, [500, 30])).toBeCloseTo(30);
+    expect(awayFromLine(straight, [1030, 40])).toBeCloseTo(50);
+  });
+  it('writes the note where the choices are apart', () => {
+    const detour: Point[] = [
+      [0, 0],
+      [600, 0],
+      [800, 300],
+      [1000, 0],
+    ];
+    const [x, y] = noteSpot(detour, [straight]);
+    expect(y).toBeGreaterThan(150);
+    expect(x).toBeGreaterThan(600);
+    expect(noteSpot(straight, [])[0]).toBeCloseTo(500, 0);
+  });
+});
+
+describe('fitCamera', () => {
+  const [width, height] = [1200, 800];
+  const focalPx = height / 2 / Math.tan((18 * Math.PI) / 180);
+  it.each([0, 55])('shows every place beside the panels, tilted by %s degrees', (pitchDeg) => {
+    const padding = { left: 440, top: 40, right: 90, bottom: 60 };
+    const places: Point[] = [
+      [-3000, -2000],
+      [4000, 2500],
+      [1000, -2500],
+    ];
+    const lens = new Lens(
+      fitCamera(places, { width, height, focalPx }, padding, pitchDeg),
+      0,
+      width,
+      height,
+    );
+    for (const [x, y] of places) {
+      const seen = lens.project([x, y, 0]);
+      expect(seen?.x).toBeGreaterThan(padding.left);
+      expect(seen?.x).toBeLessThan(width - padding.right);
+      expect(seen?.y).toBeGreaterThan(padding.top);
+      expect(seen?.y).toBeLessThan(height - padding.bottom);
+    }
+  });
+});

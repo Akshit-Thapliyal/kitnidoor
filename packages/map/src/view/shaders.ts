@@ -62,10 +62,11 @@ float noise(vec2 place) {
     mix(random(cell + vec2(0, 1)), random(cell + vec2(1, 1)), share.x), share.y);
 }
 // Shadows of clouds that drift over the valley by day.
+uniform float uCalmSky;
 float cloudShade(vec2 place) {
   vec2 at = place / 5200.0 + vec2(uSeconds * 0.004, uSeconds * 0.0015);
   float cloud = noise(at) * 0.6 + noise(at * 2.3 + 7.0) * 0.4;
-  return 1.0 - smoothstep(0.52, 0.72, cloud) * 0.3 * (1.0 - uDarkness);
+  return 1.0 - smoothstep(0.52, 0.72, cloud) * 0.3 * (1.0 - uDarkness) * uCalmSky;
 }
 vec3 lit(vec3 colour, vec3 direction, float shade) {
   // Level ground is always equally bright, so that colours do not depend on the hour.
@@ -106,6 +107,8 @@ in vec3 vPlace;
 in vec3 vPicture;
 uniform sampler2DArray uPictures;
 uniform vec3 uValley, uForest, uTown;
+// 1 from straight above: a calm street map. It turns into the living picture as the view tilts.
+uniform float uPlain;
 out vec4 colour;
 void main() {
   float edge = max(abs(vPlace.x), abs(vPlace.y));
@@ -137,8 +140,15 @@ void main() {
   // The drawn map: calm colours, but every field, river bed and roof of the picture stays visible.
   vec3 drawn = mix(uValley * (0.62 + bright * 0.62), uForest * (0.72 + bright * 0.8), leaves);
   drawn = mix(drawn, vec3(1.0), smoothstep(0.72, 1.0, bright) * 0.8);
-  vec3 base = mix(mix(drawn, photo, 0.3), photo, uPhoto);
-  base *= 1.0 + relief.z * 0.3;
+  float plain = uPlain * (1.0 - uPhoto) * (1.0 - uDarkness * 0.75);
+  float soft = 1.0 - plain * 0.72;
+  vec3 land = mix(uValley, vec3(0.955, 0.95, 0.925), 0.75 * (1.0 - uDarkness));
+  vec3 park = mix(uForest, vec3(0.74, 0.875, 0.72), 0.85 * (1.0 - uDarkness));
+  land = mix(land, land * vec3(0.955, 0.955, 0.965), smoothstep(0.15, 0.5, glow));
+  drawn = mix(drawn, mix(land, park, leaves * 0.9) * (0.93 + bright * 0.14), plain);
+  vec3 base = mix(mix(drawn, photo, 0.3 * (1.0 - plain)), photo, uPhoto);
+  base *= 1.0 + relief.z * 0.3 * soft;
+  direction = normalize(mix(direction, vec3(0.0, 0.0, 1.0), plain * 0.45));
   float shade = cloudShade(vPlace.xy);
   vec3 result = lit(base, normalize(mix(direction, vec3(0.0, 0.0, 1.0), uPhoto * 0.35)), shade);
   result *= mix(1.0, 0.4, uDarkness);
@@ -248,6 +258,60 @@ void main() {
   }
   base *= mix(1.0, cloudShade(vPlace.xy), 0.7);
   colour = vec4(inAir(base, vPlace), alpha);
+}`,
+};
+
+/** Routes over the map: as wide as a finger can follow at every distance. */
+export const PATHS = {
+  vertex: `${SCENE}
+layout(location = 0) in vec2 aFrom;
+layout(location = 1) in vec2 aTo;
+layout(location = 2) in float aStart;
+uniform float uWidthPx, uCasingPx;
+out vec3 vPlace;
+out vec2 vRibbon;
+out float vLength, vHalf, vStart, vPixelM;
+void main() {
+  bool isEnd = gl_VertexID > 1;
+  float side = gl_VertexID % 2 == 0 ? -1.0 : 1.0;
+  vec2 here = isEnd ? aTo : aFrom;
+  float z = groundAt(here);
+  vPixelM = max(0.01, distance(vec3(here, z), uEye) / uFocal) * uPixel;
+  vHalf = (max(uWidthPx * vPixelM, min(7.0, 16.0 * vPixelM)) + 2.0 * uCasingPx * vPixelM) * 0.5;
+  float reach = vHalf + vPixelM * 1.5;
+  vLength = distance(aFrom, aTo);
+  vec2 along = (aTo - aFrom) / max(vLength, 0.01);
+  vRibbon = vec2(isEnd ? vLength + reach : -reach, side * reach);
+  vStart = aStart;
+  vPlace = vec3(here + along * (isEnd ? reach : -reach) + vec2(-along.y, along.x) * side * reach, z);
+  gl_Position = lifted(vPlace);
+}`,
+  fragment: `${SCENE}
+in vec3 vPlace;
+in vec2 vRibbon;
+in float vLength, vHalf, vStart, vPixelM;
+uniform vec4 uColour;
+uniform float uShownM, uDots, uFlow;
+out vec4 colour;
+void main() {
+  float alongM = vStart + vRibbon.x;
+  if (alongM > uShownM) discard;
+  float outside = max(0.0, max(-vRibbon.x, vRibbon.x - vLength));
+  float away = length(vec2(outside, vRibbon.y));
+  float soft = max(fwidth(vRibbon.y), 0.001);
+  // Dots and pulses keep their distance on the screen: it doubles whenever the reader moves away.
+  float step_ = exp2(floor(log2(vPixelM * 13.0)));
+  if (uDots > 0.0) {
+    float at = (fract(alongM / step_) - 0.5) * step_;
+    away = length(vec2(at, vRibbon.y)) + vHalf - min(vHalf, step_ * 0.36);
+  }
+  float alpha = clamp((vHalf - away) / soft + 0.5, 0.0, 1.0);
+  if (alpha < 0.02) discard;
+  vec3 base = uColour.rgb;
+  float pulse = fract(alongM / (step_ * 16.0) - uSeconds * 0.45);
+  base = mix(base, vec3(1.0), uFlow * 0.55 * smoothstep(0.72, 0.98, pulse) * fall(0.98, 1.0, pulse)
+    * fall(0.35, 0.8, abs(vRibbon.y) / vHalf));
+  colour = vec4(inAir(base, vPlace), alpha * uColour.a);
 }`,
 };
 
@@ -433,10 +497,13 @@ in vec3 vPlace, vFacing;
 in float vUp;
 flat in float vChance;
 uniform vec3 uForest;
+uniform float uPlain;
 out vec4 colour;
 void main() {
   vec3 leaf = mix(vec3(0.2, 0.36, 0.17), vec3(0.4, 0.52, 0.24), vChance);
   leaf = mix(mix(leaf, uForest, 0.45), leaf * 0.86, uPhoto) * mix(0.62, 1.12, vUp);
+  float plain = uPlain * (1.0 - uPhoto) * (1.0 - uDarkness);
+  leaf = mix(leaf, vec3(0.6, 0.79, 0.6) + vChance * 0.05, plain * 0.85);
   vec3 result = lit(leaf, normalize(vFacing), cloudShade(vPlace.xy)) * mix(1.0, 0.36, uDarkness);
   colour = vec4(inAir(result, vPlace), 1.0);
 }`,

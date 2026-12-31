@@ -10,6 +10,7 @@ import {
   type Chunk,
   type LineMesh,
 } from '../mesh.ts';
+import type { MapPath } from '../path.ts';
 import type { Point } from '../projection.ts';
 import {
   BLOCKS_M,
@@ -34,6 +35,7 @@ import {
   CARS,
   GROUND,
   LINES,
+  PATHS,
   SHADOW_FRAGMENT,
   SKY,
   TREE_TRIANGLES,
@@ -107,6 +109,7 @@ export interface Look {
   seconds: number;
   passedS: number;
   hasTraffic: boolean;
+  isCalm: boolean;
   ratio: number;
   steepness: number;
 }
@@ -116,6 +119,21 @@ interface Lines {
   shape: WebGLVertexArrayObject;
   chunks: Chunk[];
 }
+interface DrawnPath {
+  path: MapPath;
+  colour: [number, number, number];
+  buffer: WebGLBuffer;
+  shape: WebGLVertexArrayObject;
+  count: number;
+  lengthM: number;
+  startedAt: number;
+}
+const NUMBERS_PER_PATH_PIECE = 5;
+/** A route draws itself from start to end in this time. */
+const PATH_GROWS_MS = 900;
+/** Longer pieces are cut, so that the path follows the hills. */
+const LONGEST_PATH_PIECE_M = 60;
+
 interface Block {
   origin: Point;
   boxes: { shape: WebGLVertexArrayObject; count: number };
@@ -145,6 +163,7 @@ export class Scene {
   readonly #cornerBuffers: { box: WebGLBuffer; tree: WebGLBuffer };
   /** Lowest and highest ground in a tile. */
   readonly #heights = new Map<string, [low: number, high: number]>();
+  #paths: DrawnPath[] = [];
   #tiles: Tile[] = [];
   #nearTextures: WebGLTexture[] = [];
   #isFine = false;
@@ -158,6 +177,7 @@ export class Scene {
       ground: new Program(gl, GROUND.vertex, GROUND.fragment),
       sky: new Program(gl, SKY.vertex, SKY.fragment),
       lines: new Program(gl, LINES.vertex, LINES.fragment),
+      paths: new Program(gl, PATHS.vertex, PATHS.fragment),
       boxes: new Program(gl, BOXES.vertex, BOXES.fragment),
       buildings: new Program(gl, BUILDINGS.vertex, BUILDINGS.fragment),
       trees: new Program(gl, TREES.vertex, TREES.fragment),
@@ -269,6 +289,39 @@ export class Scene {
       buffers: [box.buffer, tree.buffer, building.buffer, triangles],
       arrivedAt: now,
     };
+  }
+
+  /** Shows these ways instead of the ones before. A way that was there already does not grow again. */
+  setPaths(paths: readonly MapPath[], now: number): void {
+    const gl = this.#gl;
+    const before = new Map(this.#paths.map((drawn) => [drawn.path.line, drawn.startedAt]));
+    for (const { buffer, shape } of this.#paths) {
+      gl.deleteBuffer(buffer);
+      gl.deleteVertexArray(shape);
+    }
+    // The chosen one comes last, on top of the others.
+    const order = [...paths].sort((a, b) => Number(b.isQuiet) - Number(a.isQuiet));
+    this.#paths = order.map((path) => {
+      const { numbers, lengthM } = pathPieces(path.line);
+      const shape = gl.createVertexArray();
+      gl.bindVertexArray(shape);
+      const buffer = bufferOf(gl, gl.ARRAY_BUFFER, numbers);
+      const bytes = NUMBERS_PER_PATH_PIECE * 4;
+      this.#attribute(0, 2, gl.FLOAT, false, bytes, 0, 1);
+      this.#attribute(1, 2, gl.FLOAT, false, bytes, 8, 1);
+      this.#attribute(2, 1, gl.FLOAT, false, bytes, 16, 1);
+      gl.bindVertexArray(null);
+      const value = Number.parseInt(path.colour.slice(1), 16);
+      return {
+        path,
+        colour: [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255],
+        buffer,
+        shape,
+        count: numbers.length / NUMBERS_PER_PATH_PIECE,
+        lengthM,
+        startedAt: before.get(path.line) ?? now,
+      };
+    });
   }
 
   // --- What the picture needs ---
@@ -393,6 +446,8 @@ export class Scene {
     const gl = this.#gl;
     const { light, ratio } = look;
     const { eye } = lens;
+    // How straight the view looks down: 1 up to 12 degrees of tilt, 0 from 45 on.
+    const plain = Math.min(1, Math.max(0, (-lens.forward[2] - 0.707) / (0.978 - 0.707)));
     const eyeUpM = Math.max(1, eye[2] - this.ground.heightAt(eye[0], eye[1]));
     const [sunX, sunY, sunZ] = light.towards;
     const shared: Record<string, Uniform> = {
@@ -415,6 +470,8 @@ export class Scene {
       uTown: light.town,
       uSeconds: look.seconds,
       uSteepness: look.steepness,
+      uPlain: plain,
+      uCalmSky: 1 - plain * (1 - look.photo) * 0.7,
       uPhoto: look.photo,
       uFocal: lens.focalPx * ratio,
       uPixel: ratio,
@@ -447,11 +504,13 @@ export class Scene {
     });
     blocks.sort((a, b) => a.awayM - b.awayM);
     if (light.darkness < 0.9) this.#drawBlocks(shared, blocks, now, true);
+    this.#drawPaths(shared, light, now, look.isCalm, false);
     gl.enable(gl.CULL_FACE);
     this.#drawBlocks(shared, blocks, now, false);
     if (look.hasTraffic) this.#drawCars(shared, lens, eyeUpM, look.passedS);
 
     gl.disable(gl.CULL_FACE);
+    this.#drawPaths(shared, light, now, look.isCalm, true);
     this.#programs.sky.use(shared);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -535,6 +594,53 @@ export class Scene {
     gl.depthMask(true);
   }
 
+  /** Behind houses and hills a path stays visible as a pale trace, or it would seem to end there. */
+  #drawPaths(
+    shared: Record<string, Uniform>,
+    light: Light,
+    now: number,
+    isCalm: boolean,
+    isHidden: boolean,
+  ): void {
+    if (this.#paths.length === 0) return;
+    const gl = this.#gl;
+    const program = this.#programs.paths;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    if (isHidden) {
+      gl.depthFunc(gl.GREATER);
+      gl.enable(gl.STENCIL_TEST);
+      gl.stencilFunc(gl.EQUAL, 0, 2);
+      gl.stencilOp(gl.KEEP, gl.KEEP, gl.INVERT);
+      gl.stencilMask(2);
+      gl.clear(gl.STENCIL_BUFFER_BIT);
+    }
+    program.use(shared);
+    const casing = light.darkness > 0.5 ? [0.02, 0.1, 0.13] : [1, 1, 1];
+    for (const { path, colour, shape, count, lengthM, startedAt } of this.#paths) {
+      const grown = isCalm ? 1 : Math.min(1, (now - startedAt) / PATH_GROWS_MS);
+      const isDots = path.style === 'dots';
+      gl.bindVertexArray(shape);
+      for (const isCasing of isHidden || isDots ? [false] : [true, false]) {
+        program.set({
+          uColour: [...(isCasing ? casing : colour), isHidden ? 0.4 : 1],
+          uWidthPx: path.isQuiet ? 5 : isDots ? 7 : 7.5,
+          uCasingPx: isCasing ? 2 : 0,
+          uShownM: grown === 1 ? 1e9 : lengthM * (1 - (1 - grown) ** 2),
+          uDots: isDots ? 1 : 0,
+          uFlow: isCasing || path.isQuiet || isDots || isCalm || isHidden ? 0 : 1,
+        });
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
+      }
+    }
+    gl.stencilMask(255);
+    gl.disable(gl.STENCIL_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+
   #drawBlocks(
     shared: Record<string, Uniform>,
     blocks: readonly { block: Block; awayM: number }[],
@@ -557,6 +663,9 @@ export class Scene {
       ['buildings', isShadow ? programs.buildingShadows : programs.buildings, housesM],
       ['trees', isShadow ? programs.treeShadows : programs.trees, treesM],
     ] as const) {
+      // On the flat street map trees are only a hint of green.
+      const isPlain = Number(shared['uPlain']) > 0.5 && Number(shared['uPhoto']) < 0.5;
+      if (isShadow && kind === 'trees' && isPlain) continue;
       // Shadows are small, so far away nobody misses them.
       const mostM = isShadow ? Math.min(kind === 'trees' ? 900 : 3200, reachM) : reachM;
       program.use({ ...shared, uReachM: reachM, uIsShadow: isShadow ? 1 : 0 });
@@ -613,8 +722,31 @@ export class Scene {
 
   /** Are parts still growing out of the ground? */
   isGrowing(now: number): boolean {
-    return [...this.#blocks.values()].some(({ arrivedAt }) => now - arrivedAt < 700);
+    return (
+      [...this.#blocks.values()].some(({ arrivedAt }) => now - arrivedAt < 700) ||
+      this.#paths.some(({ startedAt }) => now - startedAt < PATH_GROWS_MS + 50)
+    );
   }
+}
+
+function pathPieces(line: readonly Point[]): { numbers: Float32Array; lengthM: number } {
+  const numbers: number[] = [];
+  let lengthM = 0;
+  for (const [index, to] of line.entries()) {
+    const from = line[index - 1];
+    if (!from) continue;
+    const pieceM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+    const pieces = Math.max(1, Math.ceil(pieceM / LONGEST_PATH_PIECE_M));
+    const at = (share: number): Point => [
+      from[0] + (to[0] - from[0]) * share,
+      from[1] + (to[1] - from[1]) * share,
+    ];
+    for (let piece = 0; piece < pieces; piece++) {
+      numbers.push(...at(piece / pieces), ...at((piece + 1) / pieces), lengthM);
+      lengthM += pieceM / pieces;
+    }
+  }
+  return { numbers: Float32Array.from(numbers), lengthM };
 }
 
 /** Two triangles for each square of a grid. */
