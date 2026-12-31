@@ -13,6 +13,7 @@ import { healthRoutes } from './routes/health.ts';
 import { authRoutes } from './routes/auth.ts';
 import { linkRoutes } from './routes/links.ts';
 import { orgRoutes } from './routes/orgs.ts';
+import { cityRoutes } from './routes/city.ts';
 import { demoRoutes } from './routes/demo.ts';
 import { riderRoutes } from './routes/rider.ts';
 import { TRUSTED_PROXIES } from './security/proxies.ts';
@@ -31,7 +32,15 @@ const MAP_HOST = 'https://tiles.openfreemap.org';
  */
 const MAX_REQUESTS_PER_MINUTE = 3000;
 /** Everything else can lead to a school, so search engines are asked to leave it out. */
-const PUBLIC_PAGES = new Set(['/', '/accuracy', '/dehradun', '/demo', '/r/demo', '/robots.txt']);
+const PUBLIC_PAGES = new Set([
+  '/',
+  '/accuracy',
+  '/dehradun',
+  '/dehradun/ride',
+  '/demo',
+  '/r/demo',
+  '/robots.txt',
+]);
 const ROUTING_HOST = 'https://routing.openstreetmap.de';
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 
@@ -97,6 +106,7 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   });
   authRoutes(app, db, sessions);
   linkRoutes(app, db, sessions);
+  cityRoutes(app, db);
   demoRoutes(app, hub);
   riderRoutes(app, db, sessions, hub, push);
   await orgRoutes(app, db, sessions, hub);

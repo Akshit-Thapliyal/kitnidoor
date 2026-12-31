@@ -3,3 +3,7 @@ export * from './network.ts';
 export * from './search.ts';
 export * from './snap.ts';
 export * from './routes.ts';
+export * from './match.ts';
+export * from './speeds.ts';
+export * from './random.ts';
+export * from './simulate.ts';

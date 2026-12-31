@@ -2,10 +2,9 @@
  * Compares the fast search with plain Dijkstra on random trips across the valley. Both must find
  * the same cost. The random numbers are the same each time.
  */
-import { randomFrom } from './random.ts';
 import { loadRoads } from './roads.ts';
 import type { Point } from '@kitnidoor/map';
-import { costsFor, MODES } from '@kitnidoor/routing';
+import { costsFor, MODES, randomFrom } from '@kitnidoor/routing';
 
 const TRIPS = 60;
 const { net, index, router } = loadRoads();

@@ -64,6 +64,13 @@
       "when": 1798692360751,
       "tag": "0008_old_locations_index",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798744614357,
+      "tag": "0009_city_rides",
+      "breakpoints": true
     }
   ]
 }

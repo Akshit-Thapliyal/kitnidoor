@@ -5,3 +5,4 @@ export * from './trips.ts';
 export * from './schemas.ts';
 export * from './alerts.ts';
 export * from './demo.ts';
+export * from './city.ts';
