@@ -1,6 +1,6 @@
-import { isDemo, liveLineSchema, type Stop } from '@kitnidoor/shared';
+import { DEMO_SCHOOL_SLUG, isDemo, liveLineSchema, type Stop } from '@kitnidoor/shared';
 import { useQuery } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback } from 'react';
+import { lazy, Suspense, useCallback, type CSSProperties } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router';
 import { ApiRequestError, fetchRoute, riderLive } from '../api.ts';
 import { ArrivalTime } from '../components/ArrivalTime.tsx';
@@ -88,7 +88,7 @@ export function RoutePage() {
   const stop = route.stops.find((candidate) => candidate.id === selectedId);
 
   return (
-    <div className="route-page">
+    <div className="route-page" style={{ '--route': route.color } as CSSProperties}>
       <Suspense fallback={<div className="map-frame skeleton" />}>
         <RouteMap
           route={route}
@@ -98,7 +98,6 @@ export function RoutePage() {
         />
       </Suspense>
       <div className="route-panel">
-        {isDemo(slug) && <DemoNotice slug={slug} isShort />}
         <Link className="back" to={`/r/${slug}`} viewTransition>
           <Icon name="back" />
           {home.data?.org.name ?? t('nav.home')}
@@ -142,6 +141,9 @@ export function RoutePage() {
           </StopCard>
         ) : (
           <p className="hint">{t('stop.choose')}</p>
+        )}
+        {isDemo(slug) && (
+          <DemoNotice slug={slug} view={slug === DEMO_SCHOOL_SLUG ? 'parent' : 'rider'} isShort />
         )}
         <h2>{t(departsAt ? 'departure.planned' : 'common.stops')}</h2>
         <RouteStrip

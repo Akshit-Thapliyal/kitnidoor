@@ -16,6 +16,23 @@ function createElement(): HTMLElement {
   return element;
 }
 
+/** Room that a bus's name takes on the map, in pixels. */
+const NAME_WIDTH = 76;
+const NAME_HEIGHT = 26;
+
+/** Hides names that would cover each other. Zooming in brings them back. */
+function separateNames(map: MapLibreMap, markers: Iterable<Shown>): void {
+  const taken: { x: number; y: number }[] = [];
+  for (const { marker } of markers) {
+    const { x, y } = map.project(marker.getLngLat());
+    const isFree = taken.every(
+      (other) => Math.abs(other.x - x) > NAME_WIDTH || Math.abs(other.y - y) > NAME_HEIGHT,
+    );
+    marker.getElement().querySelector('span')?.classList.toggle('is-hidden', !isFree);
+    if (isFree) taken.push({ x, y });
+  }
+}
+
 /** Keeps one marker per bus on the map. Buses glide to their new place. */
 export function useBusMarkers(map: MapLibreMap | null, buses: Bus[], withNames = false): void {
   const shown = useRef(new Map<string, Shown>());
@@ -67,5 +84,15 @@ export function useBusMarkers(map: MapLibreMap | null, buses: Bus[], withNames =
       const name = element.querySelector('span');
       if (name) name.textContent = withNames ? vehicle : '';
     }
+    if (withNames) separateNames(map, markers.values());
   }, [map, key, withNames]);
+
+  useEffect(() => {
+    if (!map || !withNames) return;
+    const separate = () => separateNames(map, shown.current.values());
+    map.on('move', separate);
+    return () => {
+      map.off('move', separate);
+    };
+  }, [map, withNames]);
 }

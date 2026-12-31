@@ -1,10 +1,9 @@
 import { Link } from 'react-router';
-import { DepartureBoard } from '../components/DepartureBoard.tsx';
-import { Icon } from '../components/Icon.tsx';
 import { Loading, LoadError } from '../components/QueryState.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { roleName } from '../roles.ts';
 import { canDrive, canManage, useMe } from '../session.ts';
+import { LandingPage } from './LandingPage.tsx';
 
 export function HomePage() {
   const { t } = useI18n();
@@ -13,48 +12,7 @@ export function HomePage() {
   if (me.isError) return <LoadError error={me.error} onRetry={() => void me.refetch()} />;
 
   const { user, orgs } = me.data;
-  if (!user) {
-    return (
-      <div className="page landing">
-        <div className="hero">
-          <h1>{t('landing.title')}</h1>
-          <p className="lead">{t('home.intro')}</p>
-          <div className="actions">
-            <Link className="button primary" to="/demo" viewTransition>
-              {t('demo.try')}
-            </Link>
-            <Link className="button" to="/signup" viewTransition>
-              {t('home.create')}
-            </Link>
-            <Link className="button" to="/login" viewTransition>
-              {t('nav.login')}
-            </Link>
-          </div>
-        </div>
-        <DepartureBoard />
-        <p className="hint">{t('home.findBus')}</p>
-        <p>
-          <Link to="/accuracy" viewTransition>
-            {t('accuracy.title')}
-          </Link>
-        </p>
-        <ul className="points">
-          <li>
-            <Icon name="lock" />
-            {t('landing.schools')}
-          </li>
-          <li>
-            <Icon name="bus" />
-            {t('landing.phone')}
-          </li>
-          <li>
-            <Icon name="view" />
-            {t('landing.language')}
-          </li>
-        </ul>
-      </div>
-    );
-  }
+  if (!user) return <LandingPage />;
   return (
     <div className="page">
       <h1>{t('home.workspaces')}</h1>

@@ -6,6 +6,7 @@ import { useI18n } from '../i18n/index.tsx';
 import { minutesOf } from '../live/buses.ts';
 import { useLive } from '../live/useLive.ts';
 import { useNow } from '../useNow.ts';
+import { Rolling } from './Rolling.tsx';
 import { RouteBadge } from './RouteBadge.tsx';
 
 /** The product itself in place of a picture of it: a station sign, fed by the replay. */
@@ -25,7 +26,7 @@ export function DepartureBoard() {
     <section className="board" aria-label={t('demo.next')} aria-busy={board.isPending}>
       <header>
         <h2>{board.data?.stop ?? t('demo.next')}</h2>
-        <span className="muted">{t('demo.replay')}</span>
+        <span className="muted">{t('demo.simulated')}</span>
       </header>
       <ol>
         {board.data?.rows.map(({ tripId, lineId, stopId, code, color, to, etaS, plannedAt }) => (
@@ -34,7 +35,7 @@ export function DepartureBoard() {
               <RouteBadge code={code} color={color} />
               <span className="to">{to}</span>
               <span className={etaS === null ? 'due' : 'due due-live'}>
-                {due(etaS, plannedAt, board.data.timeZone)}
+                <Rolling text={due(etaS, plannedAt, board.data.timeZone)} />
                 {etaS !== null && <span className="visually-hidden"> {t('home.live')}</span>}
               </span>
             </Link>
@@ -47,7 +48,7 @@ export function DepartureBoard() {
         )}
       </ol>
       <footer>
-        {t('demo.credit')}. {t('demo.notOfficial')}
+        {t('demo.credit.simulated')}. {t('demo.notOfficial')}
       </footer>
     </section>
   );

@@ -2,7 +2,7 @@ import type { Coordinates } from '@kitnidoor/shared';
 import type { Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { useI18n } from '../i18n/index.tsx';
-import { addRouteLayers, createMap, setLabelLanguage } from './baseMap.ts';
+import { addRouteLayers, calmColours, createMap, setLabelLanguage } from './baseMap.ts';
 
 interface MapState {
   container: RefObject<HTMLDivElement | null>;
@@ -35,6 +35,9 @@ export function useMap(path: Coordinates[], shareScrolling: boolean, resetKey = 
       setFailed(true);
       return;
     }
+    const frame = container.current.parentElement;
+    frame?.classList.add('map-loading');
+    void created.once('idle', () => frame?.classList.remove('map-loading'));
     let isLoaded = false;
     created.on('error', () => {
       // A single missing tile is not worth a message. A map that never starts is.
@@ -42,6 +45,7 @@ export function useMap(path: Coordinates[], shareScrolling: boolean, resetKey = 
     });
     created.on('load', () => {
       isLoaded = true;
+      calmColours(created);
       addRouteLayers(created);
       setFailed(false);
       setMap(created);

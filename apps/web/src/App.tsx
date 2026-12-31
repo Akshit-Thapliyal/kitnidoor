@@ -26,6 +26,7 @@ export function App() {
       </a>
       <header className="site-header">
         <Link to="/" className="brand">
+          <img src="/icon.svg" alt="" width="30" height="30" />
           {APP_NAME}
         </Link>
         <nav>

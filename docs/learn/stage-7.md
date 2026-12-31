@@ -1,5 +1,16 @@
 # Stage 7: how it works
 
+## Two cities
+
+The owner wanted Delhi. Delhi's live positions are open to read, but nothing says that they may be recorded and shown again. So the demo has two parts:
+
+- **Delhi, the default: simulated.** `npm run demo:delhi` invents trips. The roads are real (OpenStreetMap), and so are the usual bus speeds for each road and hour (reclaim.city, CC BY 4.0). Where no speed is known, it uses a typical one. Chance adds the delays, always from the same seed, so the file can be made again.
+- **Visakhapatnam: recorded.** Real trips, whose licence allows it.
+
+The accuracy figures come **only** from real trips. The Delhi demo proves nothing about accuracy: a simulator would only be marking its own work.
+
+Both files have the same form, so the rest of this page is true for both.
+
 ## The demo is a function of the time
 
 `apps/api/src/demo/recorded-trips.json` holds one real morning: 52 trips on four routes in Visakhapatnam, 8 to 11 am on 9 November 2026. It also holds the trips of the days before, to learn from.
@@ -20,9 +31,9 @@ So there is no process that moves buses and no stored state. That gives three th
 
 ## Honest labels
 
-- "Replay of recorded trips" stands on every page of the demo, and on the board.
+- "Simulated buses" or "Replay of recorded trips" stands on every page of the demo, and on the board.
 - Recorded are the times **at stops**. The position between two stops is calculated, and the text says so.
-- The school is invented, and its name says so. Its bus repeats a recorded city route.
+- The school is invented, and its name says so. Its bus is one of the simulated Delhi routes.
 - Route codes and colours are ours. The archive has none.
 - The road between the stops comes from a bicycle router. The car router made U-turns to reach stops on the other side of divided roads.
 

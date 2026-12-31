@@ -46,6 +46,7 @@ npm run build
 npm run load           # measure the server under load
 npm run drive          # drive an invented bus on the local sample route
 npm run record         # save the public vehicle feed to data/
+npm run demo:delhi     # make the simulated Delhi trips
 npm run demo:sample    # cut the demo's trips out of the archive
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
@@ -90,6 +91,7 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 ## Design
 
 - Map: OpenStreetMap only. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
-- Transit signage style. Arrival time is the largest element. See SPEC section 10.
+- Peacock green and marigold, white cards, soft shadows. Arrival time is the largest element, and visible on a phone without scrolling. See SPEC section 10.
 - Yellow is for the main action and live state only. Route colours only identify routes.
+- Use the variables at the top of `styles.css`, not new colours. Motion must stop with the reduced-motion setting.
 - Never show status by colour alone, or old positions as live.

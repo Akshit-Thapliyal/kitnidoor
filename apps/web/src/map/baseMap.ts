@@ -57,6 +57,18 @@ export function setLabelLanguage(map: maplibregl.Map, language: Language): void 
   }
 }
 
+/** Roads in the original style are orange and yellow, which hides our yellow buses. */
+export function calmColours(map: maplibregl.Map): void {
+  for (const { id, type } of map.getStyle().layers) {
+    if (id === 'background') map.setPaintProperty(id, 'background-color', '#eef4f2');
+    if (id === 'water') map.setPaintProperty(id, 'fill-color', '#a9d9dc');
+    if (id === 'park') map.setPaintProperty(id, 'fill-color', '#cfe8d3');
+    if (type !== 'line' || !/^(road|bridge|tunnel)_/.test(id)) continue;
+    if (!/motorway|trunk|primary|secondary|tertiary|link/.test(id)) continue;
+    map.setPaintProperty(id, 'line-color', id.endsWith('casing') ? '#b9cfce' : '#ffffff');
+  }
+}
+
 const EMPTY = { type: 'FeatureCollection', features: [] } as const;
 
 function arrowImage(): ImageData | null {
@@ -66,7 +78,7 @@ function arrowImage(): ImageData | null {
   canvas.height = size;
   const context = canvas.getContext('2d');
   if (!context) return null;
-  context.strokeStyle = '#fafaf7';
+  context.strokeStyle = '#f3fbfa';
   context.lineWidth = 4;
   context.lineCap = 'round';
   context.lineJoin = 'round';
@@ -97,7 +109,7 @@ export function addRouteLayers(map: maplibregl.Map): void {
     type: 'line',
     source: 'route',
     layout,
-    paint: { 'line-color': '#fafaf7', 'line-width': width(8) },
+    paint: { 'line-color': '#f3fbfa', 'line-width': width(8) },
   });
   map.addLayer({
     id: 'route',
@@ -130,8 +142,8 @@ export function addRouteLayers(map: maplibregl.Map): void {
     source: 'stops',
     paint: {
       'circle-radius': ['case', ['get', 'selected'], 10, 6],
-      'circle-color': '#fafaf7',
-      'circle-stroke-color': '#16181a',
+      'circle-color': '#f3fbfa',
+      'circle-stroke-color': '#06343b',
       'circle-stroke-width': ['case', ['get', 'selected'], 5, 3],
       'circle-radius-transition': { duration: 200 },
     },
@@ -178,8 +190,15 @@ export function showStops(
   });
 }
 
+/** Positions come about every 5 seconds, so a bus keeps moving until the next one. */
+const GLIDE_MS = 5000;
+
 /** Glides a marker to a new place, so that a bus moves instead of jumping. Returns a stop function. */
-export function glide(marker: maplibregl.Marker, to: Coordinates, durationMs = 1500): () => void {
+export function glide(
+  marker: maplibregl.Marker,
+  to: Coordinates,
+  durationMs = GLIDE_MS,
+): () => void {
   const from = marker.getLngLat();
   const jumpDegrees = Math.hypot(to[0] - from.lng, to[1] - from.lat);
   // Gliding across a large gap would show the bus driving through buildings.
@@ -190,10 +209,9 @@ export function glide(marker: maplibregl.Marker, to: Coordinates, durationMs = 1
   const startedAt = performance.now();
   let frame = requestAnimationFrame(function step(now) {
     const share = Math.min(1, (now - startedAt) / durationMs);
-    const eased = 1 - (1 - share) ** 3;
     marker.setLngLat([
-      from.lng + (to[0] - from.lng) * eased,
-      from.lat + (to[1] - from.lat) * eased,
+      from.lng + (to[0] - from.lng) * share,
+      from.lat + (to[1] - from.lat) * share,
     ]);
     if (share < 1) frame = requestAnimationFrame(step);
   });

@@ -13,6 +13,8 @@ const PATHS = {
   phone: 'M8 3h8v18H8zM11 18h2',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4',
   warning: 'M12 4l9 16H3zM12 10v4M12 17h.01',
+  forward: 'M5 12h14M13 6l6 6-6 6',
+  chart: 'M4 19h16M7 15l4-5 3 3 5-7',
   back: 'M19 12H5M11 6l-6 6 6 6',
 } as const;
 

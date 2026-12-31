@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sign">#16181a</color>
-    <color name="colorPrimary">#16181a</color>
-    <color name="colorPrimaryDark">#16181a</color>
-    <color name="colorAccent">#ffc72c</color>
+    <color name="sign">#0a7a78</color>
+    <color name="colorPrimary">#06343b</color>
+    <color name="colorPrimaryDark">#06343b</color>
+    <color name="colorAccent">#ffbf2f</color>
 </resources>

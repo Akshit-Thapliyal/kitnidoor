@@ -2,6 +2,7 @@ import { RELIABLE_TRIPS } from '@kitnidoor/eta';
 import type { LiveLine } from '@kitnidoor/shared';
 import { Link } from 'react-router';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
+import { Rolling } from './Rolling.tsx';
 import { arrivalsAt, busNow, hasPassed, minutesOf } from '../live/buses.ts';
 
 interface Props {
@@ -38,7 +39,7 @@ export function ArrivalTime({ live, sinceS, stopId, plannedAt }: Props) {
   return (
     <>
       <p className={`eta ${next.isLive ? 'eta-live' : ''}`} role="status">
-        {minutes < 1 ? t('eta.now') : t('eta.minutes', { n: minutes })}
+        <Rolling text={minutes < 1 ? t('eta.now') : t('eta.minutes', { n: minutes })} />
       </p>
       <p>{from < 1 ? t('eta.upTo', { to }) : t('eta.range', { from, to })}</p>
       <p className="muted">

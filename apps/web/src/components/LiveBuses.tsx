@@ -1,8 +1,8 @@
-import { DEMO_SLUG, liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shared';
+import { isDemo, liveOrgSchema, type Incident, type Trip } from '@kitnidoor/shared';
 import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
 import { Link } from 'react-router';
-import { DEMO_LIVE, endTrip, orgLive } from '../api.ts';
+import { demoLive, endTrip, orgLive } from '../api.ts';
 import { formatAgo, useI18n } from '../i18n/index.tsx';
 import { busNow, type Bus } from '../live/buses.ts';
 import { useLive } from '../live/useLive.ts';
@@ -18,8 +18,8 @@ const LiveMap = lazy(() => import('./LiveMap.tsx'));
 export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
   const now = useNow();
   // The demo has no trip history and nothing to change.
-  const isDemo = slug === DEMO_SLUG;
-  const live = useLive(isDemo ? DEMO_LIVE : orgLive(slug), liveOrgSchema);
+  const isSample = isDemo(slug);
+  const live = useLive(isSample ? demoLive(slug) : orgLive(slug), liveOrgSchema);
   const sinceS = Math.max(0, (now - live.dataUpdatedAt) / 1000);
   const rows = live.data?.trips
     .map((entry) => ({
@@ -31,10 +31,10 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
     .sort((a, b) => Number(b.incidents.length > 0) - Number(a.incidents.length > 0));
   const troubled = rows?.filter(({ incidents }) => incidents.length > 0).length ?? 0;
   return (
-    <section>
+    <section className="live-buses">
       <div className="part-heading">
         <h2>On the road now</h2>
-        {!isDemo && (
+        {!isSample && (
           <Link to={`/w/${slug}/trips`} viewTransition>
             All trips
           </Link>
@@ -53,7 +53,7 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
         <p className="muted">No bus is out. Buses appear here when a driver starts a trip.</p>
       )}
       {rows && rows.length > 0 && (
-        <>
+        <div className="live-layout">
           <Suspense fallback={<div className="map-frame live-map skeleton" />}>
             <LiveMap
               slug={slug}
@@ -61,7 +61,7 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
               lineIds={[...new Set(rows.map(({ trip }) => trip.lineId))].sort()}
             />
           </Suspense>
-          <p role="status">
+          <p role="status" className={troubled === 0 ? 'summary' : 'summary summary-trouble'}>
             {troubled === 0
               ? 'No problems right now.'
               : `${troubled} of ${rows.length} ${rows.length === 1 ? 'bus needs' : 'buses need'} attention.`}
@@ -78,7 +78,7 @@ export function LiveBuses({ slug, canEnd }: { slug: string; canEnd: boolean }) {
               />
             ))}
           </ul>
-        </>
+        </div>
       )}
     </section>
   );
@@ -105,9 +105,7 @@ function LiveRow({
       <div className="part-heading">
         <Link
           className="trip-link"
-          to={
-            slug === DEMO_SLUG ? `/r/${slug}/routes/${trip.lineId}` : `/w/${slug}/trips/${trip.id}`
-          }
+          to={isDemo(slug) ? `/r/${slug}/routes/${trip.lineId}` : `/w/${slug}/trips/${trip.id}`}
           viewTransition
         >
           <RouteBadge code={trip.routeCode} color={trip.routeColor} />

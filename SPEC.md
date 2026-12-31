@@ -119,7 +119,7 @@ Roles: **owner** (everything), **dispatcher** (routes, vehicles, trips), **drive
 ### F7. Public demo
 
 - F7.1 "Try the demo" opens a read-only dispatcher view and a rider page without sign-up.
-- F7.2 The demo replays **real recorded trips** with shifted times, under a permanent "Replay of recorded trips" label naming the source. It uses Delhi recordings only if their licence allows republishing. Otherwise it uses trips you recorded with the driver app.
+- F7.2 The demo shows Delhi first: **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data. A second city, Visakhapatnam, replays **real recorded trips** with shifted times. Every page carries a permanent label, "Simulated buses" or "Replay of recorded trips", naming the source. Recorded Delhi buses are used only if their licence allows republishing.
 - F7.3 The replay runs only while someone is watching, to stay within free limits.
 - F7.4 It uses no logo of DTC or any Delhi government body and does not present itself as an official service.
 - F7.5 The demo includes a sample school workspace seen as a parent, clearly marked as invented.
@@ -300,10 +300,11 @@ The WebSocket sends a full snapshot on subscribe, then updates. After a reconnec
 - **Idea:** a good station sign, readable at arm's length, outdoors, in a hurry. The arrival time is the largest thing on the page.
 - **Type:** Mukta, an open typeface drawn for both Devanagari and Latin, so Hindi and English look like one sign. Fixed-width numerals so times do not jump.
 - **Local cues:** bilingual signs in the style of Indian stations, IST and 12-hour times, Indian place names in examples.
-- **Colour:** near-black `#16181A`, sign white `#FAFAF7`, signal yellow `#FFC72C` for the main action and live state only. Route colours identify routes and nothing else.
+- **Colour (changed 2026-12-31, the owner found the first version too plain):** peacock green `#0A6E6D` for links, choices and headers, on a pale green page `#F1F7F6` with white cards. Marigold `#FFBF2F` for the main action and live state only. Route colours identify routes and nothing else.
 - **Signature element:** the route strip, a vertical line of stops with the vehicle moving along it. Riders, drivers and dispatchers all see the same strip.
-- **Shape:** flat panels, firm rules, small corner radius. No gradients, glass effects or emoji icons.
-- **Motion:** vehicle position and changing minutes only. Respects reduced-motion settings.
+- **Shape:** white cards with a 20 px radius and soft shadows. One dark green gradient, on the front page and behind the arrival time. No glass effects or emoji icons.
+- **Motion:** buses glide between positions, numbers roll when they change, pages and cards slide in once. Nothing needed to understand the page is shown by motion alone. All of it stops with the reduced-motion setting.
+- **Phones:** the arrival time is visible without scrolling.
 - **Driver page:** one main action per screen, targets at least 64 px, dark by default.
 - **Accessibility:** WCAG 2.2 AA. Status always has an icon or word as well as colour. Light and dark themes.
 
