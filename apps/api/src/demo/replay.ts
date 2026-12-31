@@ -14,6 +14,7 @@ import {
   type StopTimes,
 } from '@kitnidoor/eta';
 import {
+  DEMO_RECORDED_SLUG,
   DEMO_SCHOOL_SLUG,
   DEMO_SLUG,
   type Board,
@@ -27,8 +28,6 @@ import {
 import { predictTrip } from '../services/predictions.ts';
 
 const TIME_ZONE = 'Asia/Kolkata';
-/** All four routes stop here, so the sign on the landing page shows this stop. */
-const BOARD_STOP = 'RTC Complex';
 const BOARD_ROWS = 5;
 
 interface RecordedTrip {
@@ -48,11 +47,18 @@ interface Sample {
   }[];
 }
 
-const sample = JSON.parse(
-  readFileSync(new URL('./recorded-trips.json', import.meta.url), 'utf8'),
-) as Sample;
-const FROM_MS = Date.parse(sample.from);
-const LENGTH_MS = Date.parse(sample.to) - FROM_MS;
+const readSample = (file: string) =>
+  JSON.parse(readFileSync(new URL(file, import.meta.url), 'utf8')) as Sample;
+/** Real trips, cut out of an archive by `npm run demo:sample`. */
+const recorded = readSample('./recorded-trips.json');
+/** Invented trips on real roads at their usual speeds, made by `npm run demo:delhi`. */
+const delhi = readSample('./delhi-trips.json');
+// Both files hold the same three hours, so one clock is enough.
+const FROM_MS = Date.parse(recorded.from);
+const LENGTH_MS = Date.parse(recorded.to) - FROM_MS;
+if (delhi.from !== recorded.from || delhi.to !== recorded.to) {
+  throw new Error('The two demo files must cover the same hours');
+}
 
 /** The same name always gives the same ID, so links to the demo stay valid. */
 function idOf(name: string): string {
@@ -74,13 +80,13 @@ const toTimes = ({ plannedStart, times }: RecordedTrip): StopTimes[] => {
 const firstSeenMs = (times: readonly StopTimes[]) =>
   times.map(({ arrivedMs, departedMs }) => arrivedMs ?? departedMs).find((at) => at !== null);
 
-const routes = sample.routes.map(({ code, color, path, stops, past, replayed }) => {
+const prepare = ({ code, color, path, stops, past, replayed }: Sample['routes'][number]) => {
   const line = measureLine(path);
   const placed = placeStops(
     line,
     stops.map(({ location }) => location),
   );
-  if (!placed.ok) throw new Error(`The recorded route ${code} does not fit its road`);
+  if (!placed.ok) throw new Error(`The demo route ${code} does not fit its road`);
   const measured = stops.map((stop, seq) => ({
     ...stop,
     id: idOf(`${code} stop ${seq}`),
@@ -122,8 +128,8 @@ const routes = sample.routes.map(({ code, color, path, stops, past, replayed }) 
       };
     }),
   };
-});
-type DemoRoute = (typeof routes)[number];
+};
+type DemoRoute = ReturnType<typeof prepare>;
 type DemoTrip = DemoRoute['trips'][number];
 
 /** The recorded morning repeats all day. Times are shown as if it happened now. */
@@ -228,18 +234,28 @@ interface DemoWorkspace {
   org: RiderHome['org'];
   routes: DemoRoute[];
 }
-const byCode = (code: string) => routes.filter((route) => route.code === code);
+const recordedRoutes = recorded.routes.map(prepare);
+const delhiRoutes = delhi.routes.map(prepare);
 
-/** The school is invented. Its one bus route repeats a recorded city route under another name. */
-export const demoWorkspaces: Record<string, DemoWorkspace> = {
+/** The school is invented. Its one bus route is a route of the Delhi demo under another name. */
+export const demoWorkspaces = {
   [DEMO_SLUG]: {
     org: {
       slug: DEMO_SLUG,
+      name: 'Sample city buses, Delhi',
+      kind: 'other',
+      visibility: 'public',
+    },
+    routes: delhiRoutes,
+  },
+  [DEMO_RECORDED_SLUG]: {
+    org: {
+      slug: DEMO_RECORDED_SLUG,
       name: 'City buses, Visakhapatnam',
       kind: 'other',
       visibility: 'public',
     },
-    routes,
+    routes: recordedRoutes,
   },
   [DEMO_SCHOOL_SLUG]: {
     org: {
@@ -248,9 +264,11 @@ export const demoWorkspaces: Record<string, DemoWorkspace> = {
       kind: 'school',
       visibility: 'private',
     },
-    routes: byCode('V3').map((route) => ({ ...route, code: 'S3', name: 'School bus 3' })),
+    routes: delhiRoutes
+      .filter(({ code }) => code === 'D4')
+      .map((route) => ({ ...route, code: 'S3', name: 'School bus 3' })),
   },
-};
+} satisfies Record<string, DemoWorkspace>;
 
 export const demoHome = ({ org, routes: own }: DemoWorkspace, now: Date): RiderHome => ({
   org,
@@ -285,7 +303,7 @@ export const demoLine = (route: DemoRoute, now: Date): LiveLine => ({
   trips: liveTrips(route, now),
 });
 
-export function demoOrg(now: Date): LiveOrg {
+export function demoOrg({ routes }: DemoWorkspace, now: Date): LiveOrg {
   const { recordedMs, shown } = clockAt(now);
   return {
     trips: routes.flatMap((route) =>
@@ -311,10 +329,11 @@ export function demoOrg(now: Date): LiveOrg {
   };
 }
 
-export function demoBoard(now: Date): Board {
+/** The sign for one stop where several routes meet. */
+export function demoBoard({ routes }: DemoWorkspace, stopName: string, now: Date): Board {
   const { recordedMs, shown } = clockAt(now);
   const rows = routes.flatMap((route) => {
-    const stop = route.stops.find(({ name }) => name === BOARD_STOP);
+    const stop = route.stops.find(({ name }) => name === stopName);
     // Nobody waits for a bus at its last stop.
     if (!stop || stop === route.stops.at(-1)) return [];
     const live = liveTrips(route, now);
@@ -342,7 +361,7 @@ export function demoBoard(now: Date): Board {
     });
   });
   return {
-    stop: BOARD_STOP,
+    stop: stopName,
     timeZone: TIME_ZONE,
     rows: rows
       .sort((a, b) => a.inS - b.inS)

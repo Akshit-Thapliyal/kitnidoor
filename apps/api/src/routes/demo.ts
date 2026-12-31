@@ -1,4 +1,4 @@
-import { DEMO_SLUG } from '@kitnidoor/shared';
+import { DEMO_RECORDED_SLUG, DEMO_SLUG } from '@kitnidoor/shared';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
@@ -13,6 +13,8 @@ import { notFound } from '../errors.ts';
 import type { LiveHub } from '../services/hub.ts';
 
 const TICK_MS = 5000;
+/** All four routes stop here, so the sign on the landing page shows this stop. */
+const BOARD_STOP = 'India Gate';
 const params = z.object({ routeId: z.uuid() });
 
 /**
@@ -73,14 +75,16 @@ export function demoRoutes(app: FastifyInstance, hub: LiveHub, tickMs = TICK_MS)
       return { group: slug, lineId: route.id, read: () => demoLine(route, new Date()) };
     });
   }
-  live('/api/demo/live', () => ({
-    group: DEMO_SLUG,
-    lineId: 'all',
-    read: () => demoOrg(new Date()),
-  }));
+  for (const slug of [DEMO_SLUG, DEMO_RECORDED_SLUG] as const) {
+    live(`/api/demo/${slug}/live`, () => ({
+      group: slug,
+      lineId: 'all',
+      read: () => demoOrg(demoWorkspaces[slug], new Date()),
+    }));
+  }
   live('/api/demo/board', () => ({
     group: DEMO_SLUG,
     lineId: 'board',
-    read: () => demoBoard(new Date()),
+    read: () => demoBoard(demoWorkspaces[DEMO_SLUG], BOARD_STOP, new Date()),
   }));
 }
