@@ -16,8 +16,10 @@ A running record, so work can resume after an interruption.
 | 6 | Built. A real push message reached Chrome through Google's push service. Not tried on a phone |
 | 7 | Built: simulated buses on real Delhi roads. A first version replayed recorded trips from Visakhapatnam, and the owner wanted only Delhi. Not yet tried by 3 people who have never seen it |
 | 8 | Built. Load, accessibility and security results are in docs. The screen reader pass and restoring a backup wait for the owner |
+| 9 | Built on branch `map-engine`, not live. Own map file, WebGL engine and page `/dehradun`. Measured on an Intel UHD laptop at desktop and phone screen size. Not tried on a real phone |
 
 ## Decisions
+- 2026-12-31: new direction. Dehradun, no API keys, own map, routing, matching and discovery. The owner chose the order and wants a completely new, far richer look.
 - Local and test database is PGlite with PostGIS (nothing to install). CI also runs against a real PostGIS server.
 - Node runs the TypeScript API directly, so the server has no build step.
 - Sample route is invented for testing and labelled so. Its road line comes from OpenStreetMap.

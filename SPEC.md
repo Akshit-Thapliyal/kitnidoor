@@ -2,6 +2,26 @@
 
 Status: approved 2026-12-31. The name KitniDoor means "how far?" in Hindi. It is kept in one config value (`APP_NAME`). On 2026-12-30 it had no matches on GitHub or India's App Store; the Play Store and trademarks are unchecked.
 
+## 0. New direction (2026-12-31)
+
+This section wins wherever the rest disagrees. The rest describes the Delhi version, which stays live until the new one is better.
+
+**The idea:** Dehradun's city buses and Vikrams have no open route map: OpenStreetMap lists 28 bus stops and no bus route. KitniDoor finds the network by itself. People carry phones on buses, and from raw GPS the system works out the routes, the real stops and the usual times, then predicts arrivals.
+
+**Everything that thinks is our own code:** map engine, routing, map matching, network discovery, prediction. No API key and no outside service while the app runs.
+
+**What is not ours, and we say so:** the map data (© OpenStreetMap contributors, ODbL), the heights (Copernicus GLO-30) and general tools (React, Fastify, PostgreSQL). Finding routes from GPS has been researched before (EasyTracker, 2011). We say "built and measured", never "first".
+
+| Part | Must do |
+|---|---|
+| M1 Map engine | Draw Dehradun in 3D from our own files under 2 MB, without another site. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion |
+| M2 Routing | Shortest way by time between two places on Dehradun's roads, with one-way streets, in under 50 ms. Compared with a plain Dijkstra search on random pairs: always the same cost |
+| M3 Map matching | Raw GPS to the roads driven. Measured on simulated noise, then on real rides |
+| M4 Discovery | Routes and stops from many rides without names. Measured against routes and stops written down by hand |
+| M5 Arrivals | The tested prediction code, learning from discovered routes, with a live score |
+
+**Data rule:** until real rides exist, trips are simulated and every page says so. Accuracy on simulated trips is never shown as accuracy in the city. Riders who record agree first, and only rides are stored, not who rode.
+
 ## 1. Summary
 
 KitniDoor is built for Indian cities, with Delhi as the first. Any organisation that runs fixed-route buses or shuttles (a school, company, campus, hospital or housing society) can publish live arrival times. Drivers share location from an Android phone, even with the screen off. Riders and parents see when the bus reaches their stop, and dispatchers see which trips need attention.

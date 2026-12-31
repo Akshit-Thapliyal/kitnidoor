@@ -19,6 +19,21 @@ On 2026-12-31 the owner approved building stage after stage overnight, without s
 
 If time runs short, cut in this order: dark theme for the dispatcher, incident kinds beyond late and silent. Do not cut Stage 5 testing, isolation tests or the screen-off tests.
 
+## Dehradun: stages 9 to 14
+
+Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delhi version stays live until stage 14.
+
+| Stage | You can see | Status |
+|---|---|---|
+| 9. Map engine | Dehradun in 3D on our own map, at `/dehradun` | Built, on branch `map-engine` |
+| 10. Routing engine | Tap two places and see the way between them appear | Next |
+| 11. Map matching | A messy GPS trace snaps to the roads it drove | |
+| 12. Network discovery | Routes and stops appear by themselves as rides are added | |
+| 13. Arrivals | Times at discovered stops, with a live score | |
+| 14. One new app | Every page in the new look on the own map, Delhi and MapLibre removed, live | |
+
+**Biggest risk: real rides.** Stages 11 to 13 can be built and tested on simulated trips, but the claim needs real ones. Target: 3 routes, about 20 rides each, recorded by the owner and friends who agree. Recording should start during stage 11.
+
 ---
 
 ## Stage 1: Walking skeleton
