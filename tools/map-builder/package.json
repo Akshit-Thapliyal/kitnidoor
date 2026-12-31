@@ -7,9 +7,11 @@
     "fetch": "node src/fetch-osm.ts && node src/fetch-buildings.ts",
     "build": "node src/build.ts",
     "typecheck": "tsc --noEmit",
+    "roads": "node src/roads.ts",
     "pictures": "node src/pictures.ts"
   },
   "dependencies": {
-    "@kitnidoor/map": "*"
+    "@kitnidoor/map": "*",
+    "@kitnidoor/routing": "*"
   }
 }

@@ -6,9 +6,12 @@
   "scripts": {
     "delhi": "node src/delhi.ts",
     "evaluate": "node src/run.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "search": "node src/measure-search.ts"
   },
   "dependencies": {
-    "@kitnidoor/eta": "*"
+    "@kitnidoor/eta": "*",
+    "@kitnidoor/map": "*",
+    "@kitnidoor/routing": "*"
   }
 }

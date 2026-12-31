@@ -330,15 +330,28 @@ const capitalized = (name: string) =>
   );
 /** Notes that people typed into the name field of a landmark. */
 const isNote = (name: string) => /^#|proposed|^(children|aeroplane|yes|shop)$/i.test(name);
-const placeNames = read('places').flatMap(({ tags = {}, lat, lon, center }): MapName[] => {
+/** Mistakes in the source that every reader would see. */
+const SPELLING: Record<string, string> = { 'Clowk Tower': 'Clock Tower' };
+const everyPlaceName = read('places').flatMap(({ tags = {}, lat, lon, center }): MapName[] => {
   const kind = nameKindOf(tags);
   const place = center ?? (lat !== undefined && lon !== undefined ? { lat, lon } : null);
   if (!kind || !place) return [];
   const at = toMetres(place.lon, place.lat);
-  const name = capitalized(tags['name:en'] ?? tags.name ?? '');
+  const written = capitalized(tags['name:en'] ?? tags.name ?? '');
+  const name = SPELLING[written] ?? written;
   if (!isOnMap(at) || name === '' || isNote(name)) return [];
   return [{ kind, at, name, nameHi: tags['name:hi'] ?? '', angleDeg: 0 }];
 });
+/** Some landmarks were drawn twice, as a point and as an outline. */
+const placeNames = everyPlaceName.filter(
+  ({ name, at }, index) =>
+    !everyPlaceName
+      .slice(0, index)
+      .some(
+        (other) =>
+          other.name === name && Math.hypot(other.at[0] - at[0], other.at[1] - at[1]) < 150,
+      ),
+);
 /** One name for each 1.5 km of a road or river, in the middle of a straight piece. */
 function namesAlong(
   elements: Element[],
