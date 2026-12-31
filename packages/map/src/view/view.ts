@@ -1,7 +1,14 @@
 import { Lens, lensOf, type CameraState, type Vector } from '../camera.ts';
 import type { MapName } from '../format.ts';
 import { Motion } from '../motion.ts';
-import { awayFromLine, fitCamera, type MapMark, type MapPath, type Padding } from '../path.ts';
+import {
+  awayFromLine,
+  fitCamera,
+  type MapFlow,
+  type MapMark,
+  type MapPath,
+  type Padding,
+} from '../path.ts';
 import { projectionAt, type Point, type Projection } from '../projection.ts';
 import { sunDirection } from '../sun.ts';
 import { DETAIL_M } from '../tiles.ts';
@@ -88,6 +95,8 @@ export class MapView {
   #seconds = 40;
   #photo = 0;
   #wantedPhoto = 0;
+  #quiet = 0;
+  #wantedQuiet = 0;
   /** Names are drawn again only when something about them changed. */
   #areNamesStale = true;
   /** The camera for which they were drawn. */
@@ -184,6 +193,13 @@ export class MapView {
     this.#wake();
   }
 
+  /** Dims the map, so that lines on it stand out. */
+  setQuiet(isQuiet: boolean): void {
+    this.#wantedQuiet = isQuiet ? 1 : 0;
+    if (this.#isCalm) this.#quiet = this.#wantedQuiet;
+    this.#refresh();
+  }
+
   flyTo(point: Partial<ViewPoint>, lastsMs?: number): void {
     if (!this.#stage) return;
     const { motion } = this.#stage;
@@ -234,6 +250,12 @@ export class MapView {
     scene.setPaths(paths, performance.now());
     labels.paths = paths;
     labels.marks = marks;
+    this.#refresh();
+  }
+
+  /** Usual traffic, or the slow parts of one way. */
+  setFlows(flows: readonly MapFlow[]): void {
+    this.#stage?.scene.setFlows(flows);
     this.#refresh();
   }
 
@@ -473,16 +495,18 @@ export class MapView {
 
     const isMoving = motion.step(now, passedMs);
     const isCameraNew = isMoving || this.#namesCamera !== motion.camera;
-    const isFadingPhoto = this.#photo !== this.#wantedPhoto;
-    const isBusy = isCameraNew || this.#areNamesStale || isFadingPhoto || scene.isGrowing(now);
+    const isFading = this.#photo !== this.#wantedPhoto || this.#quiet !== this.#wantedQuiet;
+    const isBusy = isCameraNew || this.#areNamesStale || isFading || scene.isGrowing(now);
     if (!isBusy && isLively && sinceLast < RESTING_FRAME_MS) return this.#wake();
     this.#lastFrameAt = now;
     if (isMoving && !wasResting) this.#keepSmooth(passedMs);
     if (isLively) this.#seconds += passedMs / 1000;
-    if (isFadingPhoto) {
-      const way = this.#wantedPhoto - this.#photo;
+    if (isFading) {
       const most = passedMs / 450;
-      this.#photo += Math.sign(way) * Math.min(Math.abs(way), most);
+      const towards = (from: number, to: number) =>
+        from + Math.sign(to - from) * Math.min(Math.abs(to - from), most);
+      this.#photo = towards(this.#photo, this.#wantedPhoto);
+      this.#quiet = towards(this.#quiet, this.#wantedQuiet);
     }
 
     const lens = lensOf(motion.camera, scene.ground, width, height, motion.baseM);
@@ -500,12 +524,13 @@ export class MapView {
       passedS: passedMs / 1000,
       hasTraffic: isLively,
       isCalm: !isLively,
+      quiet: this.#quiet,
       ratio: this.#ratio,
       steepness: STEEPNESS,
     });
     if (isCameraNew || this.#areNamesStale) {
-      const isFading = labels.draw(lens, this.#light, Math.min(2, devicePixelRatio), passedMs);
-      this.#areNamesStale = isFading;
+      const pixelRatio = Math.min(2, devicePixelRatio);
+      this.#areNamesStale = labels.draw(lens, this.#light, pixelRatio, passedMs);
       this.#namesCamera = motion.camera;
       this.#options.onCamera(motion.camera, motion.camera.distanceM / lens.focalPx);
     }

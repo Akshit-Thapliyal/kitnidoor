@@ -17,12 +17,13 @@ import {
   type Fix,
   type Mode,
   type NoRoute,
-  type Route,
 } from '@kitnidoor/routing';
 import { Planner, type Leg, type PlanRoute } from '@kitnidoor/transit';
+import { UsualTraffic, type BusyRoads, type CityWay, type TrafficText } from './usualTraffic.ts';
 
 export type Task =
-  | { kind: 'ways'; from: Point; to: Point; by: Mode }
+  | { kind: 'ways'; from: Point; to: Point; by: Mode; hour: number; traffic: TrafficText | null }
+  | { kind: 'traffic'; hour: number; traffic: TrafficText }
   /** Trips by bus and Vikram. `routes` are the ones that are shown on the map. */
   | { kind: 'trips'; from: Point; to: Point; nowS: number; routes: PlanRoute[] }
   | { kind: 'match'; fixes: Fix[] }
@@ -44,7 +45,8 @@ export interface CityTrip {
   arriveS: number;
 }
 export interface Results {
-  ways: Route[] | NoRoute;
+  ways: CityWay[] | NoRoute;
+  traffic: BusyRoads[];
   trips: CityTrip[];
   match: CleanRide;
   simulate: Fix[];
@@ -62,6 +64,8 @@ interface Engine {
   index: RoadIndex;
   costs: (mode: Mode) => Costs;
   matcher: Matcher;
+  /** Kept while the content stays the same, because its costs are worked out once. */
+  trafficOf: (text: TrafficText) => UsualTraffic;
 }
 let engine: Promise<Engine> | null = null;
 
@@ -77,14 +81,30 @@ async function start(url: string): Promise<Engine> {
     known.set(mode, found);
     return found;
   };
-  return { router: new Router(net), index, costs, matcher: new Matcher(net, index, costs('car')) };
+  let traffic: UsualTraffic | null = null;
+  const trafficOf = (text: TrafficText) => {
+    if (traffic?.key !== text.key) traffic = new UsualTraffic(net, text);
+    return traffic;
+  };
+  const matcher = new Matcher(net, index, costs('car'));
+  return { router: new Router(net), index, costs, matcher, trafficOf };
 }
 
-function solve({ router, index, costs, matcher }: Engine, task: Task): Results[keyof Results] {
+function solve(engine: Engine, task: Task): Results[keyof Results] {
+  const { router, index, costs, matcher, trafficOf } = engine;
   const { net } = router;
   if (task.kind === 'ways') {
-    return routesBetween(router, index, costs(task.by), task.from, task.to);
+    const { by, from, to, hour } = task;
+    const traffic = task.traffic && trafficOf(task.traffic);
+    const now = traffic && by !== 'foot' ? traffic.costsAt(by, hour) : costs(by);
+    const routes = routesBetween(router, index, now, from, to);
+    if (!Array.isArray(routes)) return routes;
+    return routes.map(
+      (route): CityWay =>
+        traffic?.describe(route, by, hour) ?? { ...route, slow: [], byHour: null, knownShare: 0 },
+    );
   }
+  if (task.kind === 'traffic') return trafficOf(task.traffic).roadsAt(task.hour);
   if (task.kind === 'trips') {
     const found = new Planner(task.routes).trips(task.from, task.to, task.nowS);
     // The planner guesses walks from straight lines. The chosen ones are looked up on the streets.

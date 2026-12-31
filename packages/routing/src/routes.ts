@@ -28,6 +28,8 @@ export interface Step {
   at: Point;
 }
 export interface Route {
+  /** The roads themselves, to look at the same way at another hour. */
+  path: Path;
   line: Point[];
   lengthM: number;
   seconds: number;
@@ -147,6 +149,7 @@ function describe(net: Network, costs: Costs, path: Path, via: number): Route {
     dropM += (way & 1 ? up : down) * part;
   }
   return {
+    path,
     line: lineOf(net, path),
     lengthM: lengthOf(net, path),
     seconds: path.seconds,

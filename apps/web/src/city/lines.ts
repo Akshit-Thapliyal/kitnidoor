@@ -34,6 +34,8 @@ export interface CityLine {
   waitS: number;
   isWaitGuessed: boolean;
   seenS: [number, number];
+  /** Slower and quicker hours of the day. */
+  paceByHour: number[];
   stops: CityStop[];
 }
 
@@ -107,6 +109,7 @@ export function linesOf(routes: readonly CityRoute[], names: readonly MapName[])
       waitS: route.waitS ?? GUESSED_WAIT_S[route.kind],
       isWaitGuessed: route.waitS === null,
       seenS: route.seenS,
+      paceByHour: route.paceByHour,
       stops: stops.map((stop, index) => ({
         ...stop,
         ...(found[index] ?? { name: '', nameHi: '' }),
@@ -115,8 +118,12 @@ export function linesOf(routes: readonly CityRoute[], names: readonly MapName[])
   });
 }
 
-export const planRouteOf = ({ stops, waitS, seenS }: CityLine): PlanRoute => ({
-  stops: stops.map(({ at, afterS }) => ({ at, afterS })),
+/** A line as it usually runs at this hour. */
+export const planRouteOf = (
+  { stops, waitS, seenS, paceByHour }: CityLine,
+  hour: number,
+): PlanRoute => ({
+  stops: stops.map(({ at, afterS }) => ({ at, afterS: afterS * (paceByHour[hour] ?? 1) })),
   waitS,
   seenS,
 });

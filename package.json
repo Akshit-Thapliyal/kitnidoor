@@ -33,6 +33,7 @@
     "map:build": "npm run build -w @kitnidoor/map-builder",
     "map:roads": "npm run roads -w @kitnidoor/map-builder",
     "city:example": "npm run sample-network -w @kitnidoor/evaluate",
+    "traffic:measure": "npm run traffic -w @kitnidoor/evaluate",
     "city:measure": "npm run discovery -w @kitnidoor/evaluate",
     "rides:measure": "npm run matching -w @kitnidoor/evaluate",
     "routes:measure": "npm run search -w @kitnidoor/evaluate",

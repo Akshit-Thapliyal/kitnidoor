@@ -10,7 +10,7 @@ import {
   type Chunk,
   type LineMesh,
 } from '../mesh.ts';
-import type { MapPath } from '../path.ts';
+import type { MapFlow, MapPath } from '../path.ts';
 import type { Point } from '../projection.ts';
 import {
   BLOCKS_M,
@@ -40,6 +40,7 @@ import {
   SKY,
   TREE_TRIANGLES,
   TREES,
+  VEIL,
 } from './shaders.ts';
 import type { BasePart, BlockPart, FinePart, Part, Request } from './worker.ts';
 
@@ -110,6 +111,8 @@ export interface Look {
   passedS: number;
   hasTraffic: boolean;
   isCalm: boolean;
+  /** 0 to 1: how quiet the map is under the lines on it. */
+  quiet: number;
   ratio: number;
   steepness: number;
 }
@@ -127,6 +130,13 @@ interface DrawnPath {
   count: number;
   lengthM: number;
   startedAt: number;
+}
+interface DrawnFlow {
+  colour: [number, number, number];
+  widthPx: number;
+  buffer: WebGLBuffer;
+  shape: WebGLVertexArrayObject;
+  count: number;
 }
 const NUMBERS_PER_PATH_PIECE = 5;
 /** A route draws itself from start to end in this time. */
@@ -164,6 +174,7 @@ export class Scene {
   /** Lowest and highest ground in a tile. */
   readonly #heights = new Map<string, [low: number, high: number]>();
   #paths: DrawnPath[] = [];
+  #flows: DrawnFlow[] = [];
   #tiles: Tile[] = [];
   #nearTextures: WebGLTexture[] = [];
   #isFine = false;
@@ -176,6 +187,7 @@ export class Scene {
     this.#programs = {
       ground: new Program(gl, GROUND.vertex, GROUND.fragment),
       sky: new Program(gl, SKY.vertex, SKY.fragment),
+      veil: new Program(gl, VEIL.vertex, VEIL.fragment),
       lines: new Program(gl, LINES.vertex, LINES.fragment),
       paths: new Program(gl, PATHS.vertex, PATHS.fragment),
       boxes: new Program(gl, BOXES.vertex, BOXES.fragment),
@@ -303,25 +315,44 @@ export class Scene {
     const order = [...paths].sort((a, b) => Number(b.isQuiet) - Number(a.isQuiet));
     this.#paths = order.map((path) => {
       const { numbers, lengthM } = pathPieces(path.line);
-      const shape = gl.createVertexArray();
-      gl.bindVertexArray(shape);
-      const buffer = bufferOf(gl, gl.ARRAY_BUFFER, numbers);
-      const bytes = NUMBERS_PER_PATH_PIECE * 4;
-      this.#attribute(0, 2, gl.FLOAT, false, bytes, 0, 1);
-      this.#attribute(1, 2, gl.FLOAT, false, bytes, 8, 1);
-      this.#attribute(2, 1, gl.FLOAT, false, bytes, 16, 1);
-      gl.bindVertexArray(null);
-      const value = Number.parseInt(path.colour.slice(1), 16);
       return {
         path,
-        colour: [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255],
-        buffer,
-        shape,
-        count: numbers.length / NUMBERS_PER_PATH_PIECE,
+        colour: colourOf(path.colour),
+        ...this.#shapeOfPieces(numbers),
         lengthM,
         startedAt: path.isLive ? now - 60_000 : (before.get(path.line) ?? now),
       };
     });
+  }
+
+  setFlows(flows: readonly MapFlow[]): void {
+    for (const { buffer, shape } of this.#flows) {
+      this.#gl.deleteBuffer(buffer);
+      this.#gl.deleteVertexArray(shape);
+    }
+    this.#flows = flows.map(({ colour, widthPx, lines }) => {
+      const parts = lines.map((line) => pathPieces(line).numbers);
+      const numbers = new Float32Array(parts.reduce((sum, { length }) => sum + length, 0));
+      let at = 0;
+      for (const part of parts) {
+        numbers.set(part, at);
+        at += part.length;
+      }
+      return { colour: colourOf(colour), widthPx, ...this.#shapeOfPieces(numbers) };
+    });
+  }
+
+  #shapeOfPieces(numbers: Float32Array): Pick<DrawnFlow, 'buffer' | 'shape' | 'count'> {
+    const gl = this.#gl;
+    const shape = gl.createVertexArray();
+    gl.bindVertexArray(shape);
+    const buffer = bufferOf(gl, gl.ARRAY_BUFFER, numbers);
+    const bytes = NUMBERS_PER_PATH_PIECE * 4;
+    this.#attribute(0, 2, gl.FLOAT, false, bytes, 0, 1);
+    this.#attribute(1, 2, gl.FLOAT, false, bytes, 8, 1);
+    this.#attribute(2, 1, gl.FLOAT, false, bytes, 16, 1);
+    gl.bindVertexArray(null);
+    return { buffer, shape, count: numbers.length / NUMBERS_PER_PATH_PIECE };
   }
 
   // --- What the picture needs ---
@@ -504,6 +535,7 @@ export class Scene {
     });
     blocks.sort((a, b) => a.awayM - b.awayM);
     if (light.darkness < 0.9) this.#drawBlocks(shared, blocks, now, true);
+    if (look.quiet > 0) this.#drawVeil(light, look.quiet);
     this.#drawPaths(shared, light, now, look.isCalm, false);
     gl.enable(gl.CULL_FACE);
     this.#drawBlocks(shared, blocks, now, false);
@@ -595,6 +627,19 @@ export class Scene {
   }
 
   /** Behind houses and hills a path stays visible as a pale trace, or it would seem to end there. */
+  #drawVeil(light: Light, quiet: number): void {
+    const gl = this.#gl;
+    const isDark = light.darkness > 0.5;
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    const colour = isDark ? [0.02, 0.09, 0.12] : [0.95, 0.96, 0.94];
+    this.#programs.veil.use({ uColour: [...colour, quiet * (isDark ? 0.68 : 0.42)] });
+    gl.bindVertexArray(null);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.BLEND);
+    gl.enable(gl.DEPTH_TEST);
+  }
+
   #drawPaths(
     shared: Record<string, Uniform>,
     light: Light,
@@ -602,7 +647,7 @@ export class Scene {
     isCalm: boolean,
     isHidden: boolean,
   ): void {
-    if (this.#paths.length === 0) return;
+    if (this.#paths.length + this.#flows.length === 0) return;
     const gl = this.#gl;
     const program = this.#programs.paths;
     gl.enable(gl.BLEND);
@@ -633,6 +678,18 @@ export class Scene {
         });
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
       }
+    }
+    for (const { colour, widthPx, shape, count } of isHidden ? [] : this.#flows) {
+      gl.bindVertexArray(shape);
+      program.set({
+        uColour: [...colour, 1],
+        uWidthPx: widthPx,
+        uCasingPx: 0,
+        uShownM: 1e9,
+        uDots: 0,
+        uFlow: 0,
+      });
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
     }
     gl.stencilMask(255);
     gl.disable(gl.STENCIL_TEST);
@@ -727,6 +784,11 @@ export class Scene {
       this.#paths.some(({ startedAt }) => now - startedAt < PATH_GROWS_MS + 50)
     );
   }
+}
+
+function colourOf(hex: string): [number, number, number] {
+  const value = Number.parseInt(hex.slice(1), 16);
+  return [(value >> 16) / 255, ((value >> 8) & 255) / 255, (value & 255) / 255];
 }
 
 function pathPieces(line: readonly Point[]): { numbers: Float32Array; lengthM: number } {

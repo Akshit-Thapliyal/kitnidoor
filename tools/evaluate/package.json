@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit",
     "search": "node src/measure-search.ts",
     "matching": "node src/measure-matching.ts",
+    "traffic": "node src/measure-traffic.ts",
     "discovery": "node src/measure-discovery.ts",
     "sample-network": "node src/make-sample-network.ts"
   },

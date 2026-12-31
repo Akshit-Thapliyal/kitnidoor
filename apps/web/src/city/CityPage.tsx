@@ -16,12 +16,13 @@ import { AT_PLACE_M, DayPanel, LookSwitch, PlaceCard, type MapLook } from './pan
 import { PlaceField } from './PlaceField.tsx';
 import { MapCredit } from './MapCredit.tsx';
 import { MapWait } from './MapWait.tsx';
+import { TrafficPanel } from './TrafficPanel.tsx';
 import { TripResults } from './TripResults.tsx';
 import { useLines } from './useLines.ts';
 import { useCovered, useMap } from './useMap.ts';
 import { useDrawing } from './useDrawing.ts';
 import { useSun } from './useSun.ts';
-import { useRoutes, useTrips } from './useRoutes.ts';
+import { useBusyRoads, useRoutes, useTrips } from './useRoutes.ts';
 import './city.css';
 
 const HINT_KEY = 'kitnidoor.map-hint';
@@ -53,7 +54,11 @@ export function CityPage() {
   const [ends, setEnds] = useState<Ends>({ from: null, to: null });
   const [by, setBy] = useState<By>(opened.by ?? 'car');
   const [chosen, setChosen] = useState(0);
-  const [hasLines, setHasLines] = useState(opened.hasLines);
+  const [browsing, setBrowsing] = useState<'lines' | 'traffic' | null>(
+    opened.hasTraffic ? 'traffic' : opened.hasLines ? 'lines' : null,
+  );
+  const hasLines = browsing === 'lines';
+  const hasTraffic = browsing === 'traffic';
   const [lineId, setLineId] = useState<string | null>(null);
   const [isTall, setIsTall] = useState(false);
   const sun = useSun();
@@ -61,8 +66,6 @@ export function CityPage() {
 
   const inMetres = (spot: Spot | null) => spot && projection.toMetres(spot.lng, spot.lat);
   const [start, goal] = useMemo(() => [inMetres(ends.from), inMetres(ends.to)], [ends]);
-  const ways = useRoutes(isPlanning ? start : null, isPlanning ? goal : null, by);
-  const routes = Array.isArray(ways.data) ? ways.data : null;
 
   useEffect(() => {
     document.title = `${t('city.title')} · ${APP_NAME}`;
@@ -78,7 +81,7 @@ export function CityPage() {
 
   /** What a touch on the map does depends on what is open. */
   const touch = (found: TouchedPlace | null) => {
-    if (hasLines && !isPlanning) return;
+    if (browsing && !isPlanning) return;
     if (!isPlanning) {
       setPlace(found);
       map.current?.setPin(found);
@@ -115,11 +118,20 @@ export function CityPage() {
     },
   });
   useEffect(() => () => clearTimeout(saveSoon.current), []);
-  useCovered(page, map, isReady, [attempt, isPlanning, place !== null, hasDay, hasLines].join());
+  useCovered(page, map, isReady, [attempt, isPlanning, place !== null, hasDay, browsing].join());
 
   const isTransit = isPlanning && by === 'transit';
-  const lines = useLines(isReady && (isTransit || hasLines), names);
+  const lines = useLines(isReady && (isPlanning || browsing !== null), names);
   const line = lines.lines.find(({ id }) => id === lineId) ?? null;
+  const ways = useRoutes(
+    isPlanning ? start : null,
+    isPlanning ? goal : null,
+    by,
+    lines.traffic,
+    sun.clockHour,
+  );
+  const routes = Array.isArray(ways.data) ? ways.data : null;
+  const busyRoads = useBusyRoads(hasTraffic && !isPlanning ? lines.traffic : null, sun.hour);
   const trips = useTrips(
     isTransit ? start : null,
     isTransit ? goal : null,
@@ -129,25 +141,26 @@ export function CityPage() {
   const trip = isTransit ? (trips.data?.[chosen] ?? null) : null;
 
   /** Saves the view and the chosen way in the page address. */
-  const saved = useRef({ isPlanning, ends, by, hasLines });
+  const saved = useRef({ isPlanning, ends, by, browsing });
   const save = useCallback(() => {
     const view = map.current?.viewPoint;
     if (!view) return;
-    const { isPlanning, ends, by, hasLines } = saved.current;
+    const { isPlanning, ends, by, browsing } = saved.current;
     const hash = toHash({
       view,
       from: isPlanning ? ends.from : null,
       to: isPlanning ? ends.to : null,
       by: isPlanning ? by : null,
-      hasLines: hasLines && !isPlanning,
+      hasLines: browsing === 'lines' && !isPlanning,
+      hasTraffic: browsing === 'traffic' && !isPlanning,
     });
     // The router keeps its own state in the same history entry.
     window.history.replaceState(window.history.state, '', hash);
   }, [map]);
   useEffect(() => {
-    saved.current = { isPlanning, ends, by, hasLines };
+    saved.current = { isPlanning, ends, by, browsing };
     save();
-  }, [isPlanning, ends, by, hasLines, save]);
+  }, [isPlanning, ends, by, browsing, save]);
 
   // A shared address has places without names. The map knows what is there.
   useEffect(() => {
@@ -162,7 +175,7 @@ export function CityPage() {
   useDrawing(map, page, {
     isReady,
     attempt,
-    showing: isTransit ? 'trip' : isPlanning ? 'ways' : hasLines ? 'lines' : null,
+    showing: isTransit ? 'trip' : isPlanning ? 'ways' : browsing,
     tone: isDark ? 'dark' : 'light',
     start: isPlanning ? start : null,
     goal: isPlanning ? goal : null,
@@ -172,6 +185,7 @@ export function CityPage() {
     trip,
     lines: lines.lines,
     line,
+    busyRoads: busyRoads.data,
   });
   useEffect(() => setChosen(0), [routes, start, goal, by]);
 
@@ -194,7 +208,7 @@ export function CityPage() {
   const plan = (end?: End) => {
     if (end && place) setEnds({ from: null, to: null, [end]: spotOf(place) });
     closePlace();
-    setHasLines(false);
+    setBrowsing(null);
     setIsPlanning(true);
     setHasHint(false);
   };
@@ -233,8 +247,8 @@ export function CityPage() {
     map.current?.flyTo({ lng, lat, distanceM });
   };
   const chooseLine = (next: CityLine | null) => setLineId(next?.id ?? null);
-  const closeLines = () => {
-    setHasLines(false);
+  const stopBrowsing = () => {
+    setBrowsing(null);
     setLineId(null);
     setIsTall(false);
   };
@@ -308,9 +322,9 @@ export function CityPage() {
             </div>
           )}
         </header>
-        {isReady && (isPlanning || place || hasLines) && (
+        {isReady && (isPlanning || place || browsing) && (
           <div className="city-sheet" data-panel>
-            {(isPlanning || hasLines) && (
+            {(isPlanning || browsing) && (
               <button
                 type="button"
                 className="city-handle"
@@ -339,6 +353,7 @@ export function CityPage() {
                   isLoading={ways.isPending}
                   hasFailed={ways.isError}
                   result={ways.data}
+                  state={lines}
                   chosen={chosen}
                   hour={sun.clockHour}
                   heightsOf={heightsOf}
@@ -353,7 +368,16 @@ export function CityPage() {
                 chosen={line}
                 onChoose={chooseLine}
                 onStop={({ at }) => goTo(at)}
-                onClose={closeLines}
+                onClose={stopBrowsing}
+              />
+            ) : hasTraffic ? (
+              <TrafficPanel
+                state={lines}
+                clock={sun}
+                roads={busyRoads.data?.reduce((sum, { lines }) => sum + lines.length, 0)}
+                hasFailed={busyRoads.isError}
+                onRetry={() => void busyRoads.refetch()}
+                onClose={stopBrowsing}
               />
             ) : (
               place && (
@@ -369,18 +393,30 @@ export function CityPage() {
         )}
       </div>
 
-      {isReady && !isPlanning && !place && !hasLines && (
+      {isReady && !isPlanning && !place && !browsing && (
         <nav className="city-views" data-panel aria-label={t('city.places')}>
           <button
             type="button"
             className="city-lines-open"
             onClick={() => {
-              setHasLines(true);
+              setBrowsing('lines');
               setHasHint(false);
             }}
           >
             <Icon name="bus" />
             {t('line.title')}
+          </button>
+          <button
+            type="button"
+            className="city-lines-open"
+            onClick={() => {
+              setBrowsing('traffic');
+              setHasDay(false);
+              setHasHint(false);
+            }}
+          >
+            <Icon name="car" />
+            {t('busy.title')}
           </button>
           <Link to="/dehradun/ride" className="city-record">
             <i aria-hidden="true" />
@@ -449,23 +485,15 @@ export function CityPage() {
               <Icon name="minus" />
             </button>
           </div>
-          {hasDay && (
+          {hasDay && !hasTraffic && (
             <div className="city-day-place" data-panel>
-              <DayPanel
-                hour={sun.hour}
-                isNow={sun.isNow}
-                isPlaying={sun.isPlaying}
-                isLively={isLively}
-                onHour={sun.setHour}
-                onPlay={sun.play}
-                onLively={() => setIsLively(!isLively)}
-              />
+              <DayPanel clock={sun} isLively={isLively} onLively={() => setIsLively(!isLively)} />
             </div>
           )}
           <div className="city-layers" data-panel>
             <LookSwitch look={look} onLook={setLook} />
           </div>
-          {(notice ?? (hasHint && !place && !isPlanning && !hasLines)) && (
+          {(notice ?? (hasHint && !place && !isPlanning && !browsing)) && (
             <p className="city-hint" role="status">
               {notice ? (
                 t(notice)

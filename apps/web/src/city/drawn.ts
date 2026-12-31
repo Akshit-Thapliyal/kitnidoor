@@ -1,8 +1,9 @@
-import { noteSpot, type MapMark, type MapPath, type Point } from '@kitnidoor/map';
+import { noteSpot, type MapFlow, type MapMark, type MapPath, type Point } from '@kitnidoor/map';
 import type { Route } from '@kitnidoor/routing';
 import type { Language, Translate } from '../i18n/index.tsx';
 import { KIND_COLOURS, type CityLine } from './lines.ts';
 import type { CityTrip } from './router.worker.ts';
+import type { Busy, BusyRoads } from './usualTraffic.ts';
 import { formatDuration, stopName } from './wording.ts';
 
 /** What the map shows over its streets. */
@@ -15,6 +16,15 @@ const PATH_COLOURS = {
   dark: { chosen: '#45e0d0', other: '#5b8088' },
 } as const;
 export type Tone = 'light' | 'dark';
+
+/** Slower is also wider, so that the colours are not needed to see it. The same as in city.css. */
+const BUSY: Record<Busy, { colour: string; widthPx: number }> = {
+  0: { colour: '#1c9c74', widthPx: 3 },
+  1: { colour: '#f0a020', widthPx: 4.5 },
+  2: { colour: '#d03a2b', widthPx: 6 },
+};
+export const drawBusy = (roads: readonly BusyRoads[]): MapFlow[] =>
+  roads.map(({ busy, lines }) => ({ ...BUSY[busy], lines }));
 
 /** Where the reader starts and wants to go. */
 export function drawEnds(start: Point | null, goal: Point | null, tone: Tone): MapMark[] {

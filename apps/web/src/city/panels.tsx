@@ -1,4 +1,5 @@
 import type { TouchedPlace } from '@kitnidoor/map/view';
+import { useId } from 'react';
 import { Icon } from '../components/Icon.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import type { MessageKey } from '../i18n/en.ts';
@@ -67,46 +68,58 @@ export function LookSwitch({ look, onLook }: { look: MapLook; onLook: (look: Map
   );
 }
 
-interface DayProps {
+/** The time of day that the map shows, for its sun and its usual traffic. */
+export interface Clock {
   hour: number;
   isNow: boolean;
   isPlaying: boolean;
+  setHour: (hour: number | null) => void;
+  play: () => void;
+}
+export function TimeSlider({ clock }: { clock: Clock }) {
+  const { hour, isNow, isPlaying, setHour, play } = clock;
+  const { t, language } = useI18n();
+  const id = useId();
+  return (
+    <div className="city-time">
+      <button
+        type="button"
+        className="city-play"
+        aria-label={t(isPlaying ? 'city.pause' : 'city.play')}
+        onClick={play}
+      >
+        <Icon name={isPlaying ? 'pause' : 'play'} />
+      </button>
+      <label htmlFor={id}>{t('city.time')}</label>
+      <output htmlFor={id}>{formatHour(hour, language)}</output>
+      <button type="button" disabled={isNow} onClick={() => setHour(null)}>
+        {t('city.now')}
+      </button>
+      <input
+        id={id}
+        type="range"
+        min="0"
+        max="24"
+        step="0.25"
+        value={hour}
+        aria-valuetext={formatHour(hour, language)}
+        onChange={(event) => setHour(Number(event.target.value))}
+      />
+    </div>
+  );
+}
+
+interface DayProps {
+  clock: Clock;
   isLively: boolean;
-  onHour: (hour: number | null) => void;
-  onPlay: () => void;
   onLively: () => void;
 }
 /** Moves the sun, and switches everything that moves by itself on or off. */
-export function DayPanel(props: DayProps) {
-  const { hour, isNow, isPlaying, isLively, onHour, onPlay, onLively } = props;
-  const { t, language } = useI18n();
+export function DayPanel({ clock, isLively, onLively }: DayProps) {
+  const { t } = useI18n();
   return (
     <section id="city-day" className="city-day" aria-label={t('city.day')}>
-      <div className="city-time">
-        <button
-          type="button"
-          className="city-play"
-          aria-label={t(isPlaying ? 'city.pause' : 'city.play')}
-          onClick={onPlay}
-        >
-          <Icon name={isPlaying ? 'pause' : 'play'} />
-        </button>
-        <label htmlFor="city-hour">{t('city.time')}</label>
-        <output htmlFor="city-hour">{formatHour(hour, language)}</output>
-        <button type="button" disabled={isNow} onClick={() => onHour(null)}>
-          {t('city.now')}
-        </button>
-        <input
-          id="city-hour"
-          type="range"
-          min="0"
-          max="24"
-          step="0.25"
-          value={hour}
-          aria-valuetext={formatHour(hour, language)}
-          onChange={(event) => onHour(Number(event.target.value))}
-        />
-      </div>
+      <TimeSlider clock={clock} />
       <label className="city-lively">
         <input type="checkbox" role="switch" checked={isLively} onChange={onLively} />
         <span>{t('city.livelyLabel')}</span>

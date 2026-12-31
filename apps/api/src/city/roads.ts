@@ -5,9 +5,12 @@ import { gunzip } from 'node:zlib';
 import { projectionAt } from '@kitnidoor/map';
 import { costsFor, Matcher, Network, RoadIndex, Router, type Fix } from '@kitnidoor/routing';
 import { CITY_CENTER, type RidePoint } from '@kitnidoor/shared';
+import roadsFile from '../../../web/src/city/roads-version.json' with { type: 'json' };
 
 const FILE = path.resolve(import.meta.dirname, '../../../web/public/map/roads.kdr');
 
+/** Phones must have the same road file to understand numbers of roads. */
+export const ROADS_VERSION = roadsFile.version;
 export const projection = projectionAt(CITY_CENTER.lng, CITY_CENTER.lat);
 
 /** The phone sends places on roads, so they must lie on roads here too. */

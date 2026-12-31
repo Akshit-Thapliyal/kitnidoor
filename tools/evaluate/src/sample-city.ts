@@ -10,6 +10,7 @@ import {
   Matcher,
   normalFrom,
   rideAlong,
+  type Costs,
   type Fix,
   type Halt,
   type Matched,
@@ -21,7 +22,7 @@ import { loadRoads } from './roads.ts';
 const { net, index, router } = loadRoads();
 const costs = costsFor(net, 'car');
 const matcher = new Matcher(net, index, costs);
-export { net };
+export { costs, net };
 export const projection = projectionAt(78.04, 30.33);
 
 const PLACES = {
@@ -156,9 +157,36 @@ function asSent(pieces: readonly Matched[]): Fix[] {
   );
 }
 
+/** Mornings are worst at half past nine, evenings at six. */
+const rush = (hour: number) =>
+  Math.exp(-(((hour - 9.5) / 1.3) ** 2)) + 1.15 * Math.exp(-(((hour - 18) / 1.6) ** 2));
+/** INVENTED traffic: town roads are slow in both rushes, and each part of the city differs. */
+export function trafficOn(way: number, hour: number): number {
+  const [x, y] = net.shapeOf(way)[0]!;
+  // Neighbouring roads are alike. The numbers have no meaning but to differ from place to place.
+  const place = 0.5 + 0.5 * Math.sin(x / 900 + 1.3) * Math.cos(y / 1100 - 0.4);
+  const town = (net.town[way >> 1] ?? 0) / 15;
+  return (0.85 + 0.35 * place) * (1 + rush(hour) * (0.15 + 1.1 * town * place));
+}
+const slowCosts = new Map<number, Costs>();
+/** The same roads at one hour of the invented traffic. */
+export function costsAt(hour: number): Costs {
+  const quarter = Math.floor(hour * 4) / 4;
+  const known = slowCosts.get(quarter);
+  if (known) return known;
+  const pace = Float32Array.from(costs.ways, (_, way) => trafficOn(way, quarter));
+  const slow = costsFor(net, 'car', pace);
+  slowCosts.set(quarter, slow);
+  return slow;
+}
+
 let rides = 0;
 /** Somebody waits, gets on at one stop and off at a later one, with an average phone. */
-export function rideOn(route: TrueRoute, random: () => number, tellsName = 0.5): Ride {
+export function rideOn(
+  route: TrueRoute,
+  random: () => number,
+  { tellsName = 0.5, hasTraffic = false } = {},
+): Ride {
   const { stops, lights, lengthM, path, kind } = route;
   let [on, off] = [0, 0];
   // Short hops are rare: people walk them.
@@ -178,12 +206,14 @@ export function rideOn(route: TrueRoute, random: () => number, tellsName = 0.5):
     }
   }
   const phone = { everyS: 4 + Math.floor(random() * 5), errorM: 4 + random() * 11, silent: 0.02 };
-  const { fixes } = rideAlong(net, costs, cut(path, fromM, toM), phone, random, { halts });
+  const startS = Math.round((7 + random() * 13) * 3600);
+  const speeds = hasTraffic ? costsAt(startS / 3600) : costs;
+  const { fixes } = rideAlong(net, speeds, cut(path, fromM, toM), phone, random, { halts });
   return {
     id: `simulated-${String(++rides).padStart(5, '0')}`,
     kind,
     line: random() < tellsName ? route.name : '',
-    startS: Math.round((7 + random() * 13) * 3600),
+    startS,
     waitS: random() < 0.6 ? Math.round((random() * route.gapS) / 60) * 60 : null,
     pieces: matcher.match(asSent(matcher.match(fixes))),
   };

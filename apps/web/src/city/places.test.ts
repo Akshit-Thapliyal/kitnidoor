@@ -19,6 +19,16 @@ const NAMES = [
 const found = (query: string) => findPlaces(NAMES, query).map(({ name }) => name);
 
 describe('finding a place', () => {
+  it('means the one in the city when a name repeats in the hills', () => {
+    const at = (kind: NameKind, x: number, name = 'Rajpur'): MapName => ({
+      ...place(kind, name),
+      at: [x, 0],
+    });
+    const names = [at('village', 60_000), at('road', 9000, 'Rajpur Road'), at('city', 70_000)];
+    const order = (all: MapName[]) => findPlaces(all, 'rajpur').map((name) => name.at[0]);
+    expect(order(names)).toEqual([70_000, 9000, 60_000]);
+    expect(order([at('village', 60_000), at('village', 8000)])).toEqual([8000]);
+  });
   it('puts the closest name first and lists a road once', () => {
     expect(found('rajpur')).toEqual(['Rajpur', 'Rajpur Road', 'Old Rajpur Road']);
   });

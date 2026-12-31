@@ -105,7 +105,12 @@ describe('sharing a ride', () => {
       return cityNetworkSchema.parse(response.json());
     };
     await context.db.delete(cityRides);
-    expect(await network()).toEqual({ isSimulated: false, rides: 0, routes: [] });
+    expect(await network()).toMatchObject({
+      isSimulated: false,
+      rides: 0,
+      routes: [],
+      traffic: { ways: [] },
+    });
 
     const startedAt = new Date(Date.now() - 3600_000).toISOString();
     const rides = [];
@@ -116,17 +121,20 @@ describe('sharing a ride', () => {
     }
     // A second app has no memory of the first one.
     const fresh = new CityNetworks(context.db);
-    const { routes, rides: count } = cityNetworkSchema.parse(await fresh.now());
+    const { routes, traffic, rides: count } = cityNetworkSchema.parse(await fresh.now());
     expect(count).toBe(3);
     expect(routes).toHaveLength(1);
     expect(routes[0]).toMatchObject({ kind: 'vikram', name: '7', rides: 3, waitS: 300 });
     expect(Math.abs(routes[0]!.lengthM - lengthOf(roads.net, path))).toBeLessThan(250);
+    expect(traffic.ways.length).toBeGreaterThan(20);
     // Nothing leads back to a ride.
-    expect(JSON.stringify(routes)).not.toMatch(new RegExp(rides.map(({ id }) => id).join('|')));
+    expect(JSON.stringify({ routes, traffic })).not.toMatch(
+      new RegExp(rides.map(({ id }) => id).join('|')),
+    );
 
     await withdrawRide(context.db, rides[0]!.id, rides[0]!.deleteCode);
     fresh.removed(rides[0]!.id);
-    expect((await fresh.now()).routes).toEqual([]);
+    expect(await fresh.now()).toMatchObject({ routes: [], traffic: { ways: [] } });
   });
 
   it('stops whoever sends too many', async () => {

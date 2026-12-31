@@ -5,20 +5,36 @@
  */
 import { randomFrom } from '@kitnidoor/routing';
 import { cityNetworkSchema } from '@kitnidoor/shared';
-import { discover, publish } from '@kitnidoor/transit';
+import { discover, learnTraffic, paceToText, publish } from '@kitnidoor/transit';
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { net, projection, rideOn, trueRoutes } from './sample-city.ts';
+import roads from '../../../apps/web/src/city/roads-version.json' with { type: 'json' };
+import { costs, net, projection, rideOn, trueRoutes } from './sample-city.ts';
 
 const RIDES_EACH = 45;
-const random = randomFrom(9);
+// Picked for a tidy picture, unlike the seeds of the measurements.
+const random = randomFrom(5);
 const rides = trueRoutes(random).flatMap((route) =>
-  Array.from({ length: RIDES_EACH }, () => rideOn(route, random, 0.6)),
+  Array.from({ length: RIDES_EACH }, () =>
+    rideOn(route, random, { tellsName: 0.6, hasTraffic: true }),
+  ),
 );
-const routes = publish(net, discover(net, rides), (x, y) => projection.toLngLat(x, y)).map(
-  (route) => ({ ...route, name: route.name.toUpperCase() }),
-);
-const network = cityNetworkSchema.parse({ isSimulated: true, rides: rides.length, routes });
+const paces = learnTraffic(net, costs, rides);
+const toLngLat = (x: number, y: number) => projection.toLngLat(x, y);
+const routes = publish(net, discover(net, rides), toLngLat, costs, paces).map((route) => ({
+  ...route,
+  name: route.name.toUpperCase(),
+}));
+const traffic = {
+  roadsVersion: roads.version,
+  ways: paces.map((pace): [number, string] => [pace.way, paceToText(pace)]),
+};
+const network = cityNetworkSchema.parse({
+  isSimulated: true,
+  rides: rides.length,
+  routes,
+  traffic,
+});
 const file = path.resolve(import.meta.dirname, '../../../apps/web/src/city/example-network.json');
 writeFileSync(file, JSON.stringify(network));
 for (const { kind, name, lengthM, stops, waitS } of routes) {

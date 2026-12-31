@@ -1,16 +1,38 @@
 import type { Point } from '@kitnidoor/map';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import type { By } from './address.ts';
 import { askRoads } from './askRoads.ts';
 import { planRouteOf, type CityLine } from './lines.ts';
+import type { TrafficText } from './usualTraffic.ts';
 
-/** The ways between two places. Asked again only when a place or the vehicle changes. */
-export function useRoutes(from: Point | null, to: Point | null, by: By) {
+/** The ways between two places, in the usual traffic of this hour. */
+export function useRoutes(
+  from: Point | null,
+  to: Point | null,
+  by: By,
+  traffic: TrafficText | null,
+  clockHour: number,
+) {
+  const hour = Math.floor(clockHour) % 24;
   return useQuery({
-    queryKey: ['ways', from, to, by],
-    queryFn: () => (from && to && by !== 'transit' ? askRoads({ kind: 'ways', from, to, by }) : []),
+    queryKey: ['ways', from, to, by, traffic && `${traffic.key} ${hour}`],
+    queryFn: () =>
+      from && to && by !== 'transit' ? askRoads({ kind: 'ways', from, to, by, hour, traffic }) : [],
     enabled: from !== null && to !== null && by !== 'transit',
+    staleTime: Infinity,
+    retry: 1,
+  });
+}
+
+/** Every road that rides have shown, as busy as it usually is at this hour. */
+export function useBusyRoads(traffic: TrafficText | null, shownHour: number) {
+  const hour = Math.floor(shownHour) % 24;
+  return useQuery({
+    queryKey: ['traffic', traffic?.key, hour],
+    queryFn: () => (traffic ? askRoads({ kind: 'traffic', hour, traffic }) : []),
+    enabled: traffic !== null,
+    placeholderData: keepPreviousData,
     staleTime: Infinity,
     retry: 1,
   });
@@ -23,8 +45,12 @@ export function useTrips(
   lines: readonly CityLine[],
   hour: number,
 ) {
-  const routes = useMemo(() => lines.map(planRouteOf), [lines]);
   const nowS = Math.floor(hour * 30) * 120;
+  const wholeHour = Math.floor(hour) % 24;
+  const routes = useMemo(
+    () => lines.map((line) => planRouteOf(line, wholeHour)),
+    [lines, wholeHour],
+  );
   return useQuery({
     queryKey: ['trips', from, to, nowS, lines.map(({ id }) => id).join()],
     queryFn: () => (from && to ? askRoads({ kind: 'trips', from, to, nowS, routes }) : []),

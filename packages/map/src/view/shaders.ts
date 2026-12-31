@@ -192,6 +192,20 @@ void main() {
 }`,
 };
 
+/** Quietens the map under coloured lines that matter more than it. */
+export const VEIL = {
+  vertex: `
+void main() {
+  gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
+}`,
+  fragment: `
+uniform vec4 uColour;
+out vec4 colour;
+void main() {
+  colour = uColour;
+}`,
+};
+
 /** Roads and rivers: flat ribbons on the ground, at least a little wider than a pixel. */
 export const LINES = {
   vertex: `${SCENE}

@@ -87,7 +87,8 @@ function judge(found: FoundRoute[]) {
 const rides: Ride[][] = truth.map(() => []);
 const results = COUNTS.map((count) => {
   for (const [index, route] of truth.entries()) {
-    while (rides[index]!.length < count) rides[index]!.push(rideOn(route, random, NAMED));
+    while (rides[index]!.length < count)
+      rides[index]!.push(rideOn(route, random, { tellsName: NAMED }));
   }
   const started = performance.now();
   const found = discover(net, rides.flat());

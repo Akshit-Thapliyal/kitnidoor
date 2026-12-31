@@ -26,8 +26,29 @@ export function LineSign({ line }: { line: CityLine }) {
   );
 }
 
-/** What is shown instead of lines: waiting, a problem, or an empty city. */
-export function LinesState({ state, children }: { state: Lines; children: ReactNode }) {
+/** Marks everything that comes from the invented example. */
+export function ExampleNote({ state }: { state: Lines }) {
+  const { t } = useI18n();
+  if (!state.isExample) return null;
+  return (
+    <p className="city-example">
+      <span className="city-badge">{t('ride.simulated')}</span>
+      <span>{t('line.exampleHint')}</span>
+      <button type="button" onClick={() => state.setIsExample(false)}>
+        {t('line.exampleOff')}
+      </button>
+    </p>
+  );
+}
+
+interface StateProps {
+  state: Lines;
+  /** Rides show the traffic of a road before they show a whole route, so either can be missing. */
+  needs?: 'lines' | 'traffic';
+  children: ReactNode;
+}
+/** What is shown instead of lines or traffic: waiting, a problem, or an empty city. */
+export function LinesState({ state, needs = 'lines', children }: StateProps) {
   const { t } = useI18n();
   if (state.isError) {
     return (
@@ -48,11 +69,11 @@ export function LinesState({ state, children }: { state: Lines; children: ReactN
       </div>
     );
   }
-  if (state.lines.length === 0) {
+  if (needs === 'lines' ? state.lines.length === 0 : state.traffic === null) {
     return (
       <div className="city-note">
-        <h2>{t('line.empty')}</h2>
-        <p>{t('line.emptyHint')}</p>
+        <h2>{t(needs === 'lines' ? 'line.empty' : 'busy.empty')}</h2>
+        <p>{t(needs === 'lines' ? 'line.emptyHint' : 'busy.emptyHint')}</p>
         <div className="city-actions">
           <Link to="/dehradun/ride" className="city-main">
             {t('ride.title')}
@@ -66,15 +87,7 @@ export function LinesState({ state, children }: { state: Lines; children: ReactN
   }
   return (
     <>
-      {state.isExample && (
-        <p className="city-example">
-          <span className="city-badge">{t('ride.simulated')}</span>
-          <span>{t('line.exampleHint')}</span>
-          <button type="button" onClick={() => state.setIsExample(false)}>
-            {t('line.exampleOff')}
-          </button>
-        </p>
-      )}
+      <ExampleNote state={state} />
       {children}
     </>
   );

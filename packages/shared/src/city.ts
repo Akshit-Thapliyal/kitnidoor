@@ -60,6 +60,8 @@ export const cityRouteSchema = z.object({
   waitS: z.number().nullable(),
   /** The times of day between which it was seen. */
   seenS: z.tuple([secondsOfDaySchema, secondsOfDaySchema]),
+  /** How long a ride takes in each hour of the day, against its usual time. */
+  paceByHour: z.array(z.number().positive()).length(24),
   stops: z
     .array(
       z.object({
@@ -76,11 +78,22 @@ export const cityRouteSchema = z.object({
     .min(2),
 });
 export type CityRoute = z.infer<typeof cityRouteSchema>;
+/**
+ * Usual traffic, learned from the same rides. Each road has one sign for its calm hours and one for
+ * each hour of the day (see packages/transit/src/traffic.ts).
+ */
+export const cityTrafficSchema = z.object({
+  /** Roads are numbers in one version of our road file. */
+  roadsVersion: z.string(),
+  ways: z.array(z.tuple([z.number().int().min(0), z.string().length(25)])),
+});
+export type CityTraffic = z.infer<typeof cityTrafficSchema>;
 export const cityNetworkSchema = z.object({
   /** True for the invented example. Then every page that shows it must say so. */
   isSimulated: z.boolean(),
   /** All rides that were looked at. */
   rides: z.number().int(),
   routes: z.array(cityRouteSchema),
+  traffic: cityTrafficSchema,
 });
 export type CityNetwork = z.infer<typeof cityNetworkSchema>;

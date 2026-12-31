@@ -1,7 +1,7 @@
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import type { CityNetwork } from '@kitnidoor/shared';
-import { discover, publish, type Ride } from '@kitnidoor/transit';
-import { cityRoads, fixesOf, projection } from '../city/roads.ts';
+import { discover, learnTraffic, paceToText, publish, type Ride } from '@kitnidoor/transit';
+import { cityRoads, fixesOf, projection, ROADS_VERSION } from '../city/roads.ts';
 import type { Database } from '../db/client.ts';
 import { findRides, listRideIds } from '../repositories/city-rides.ts';
 
@@ -61,10 +61,12 @@ export class CityNetworks {
     const ids = await listRideIds(this.#db, since, MOST_RIDES);
     const wanted = new Set(ids);
     for (const id of this.#rides.keys()) if (!wanted.has(id)) this.#rides.delete(id);
-    if (ids.length === 0)
-      return this.#keep({ isSimulated: false, rides: 0, routes: [] }, nowMs, before);
+    if (ids.length === 0) {
+      const traffic = { roadsVersion: ROADS_VERSION, ways: [] };
+      return this.#keep({ isSimulated: false, rides: 0, routes: [], traffic }, nowMs, before);
+    }
 
-    const { net, matcher } = await cityRoads();
+    const { net, costs, matcher } = await cityRoads();
     const missing = ids.filter((id) => !this.#rides.has(id));
     for (let at = 0; at < missing.length; at += AT_ONCE) {
       const batch = await findRides(this.#db, missing.slice(at, at + AT_ONCE));
@@ -76,8 +78,14 @@ export class CityNetworks {
     }
     // A ride may have been deleted meanwhile.
     const rides = ids.flatMap((id) => this.#rides.get(id) ?? []);
-    const routes = publish(net, discover(net, rides), (x, y) => projection.toLngLat(x, y));
-    return this.#keep({ isSimulated: false, rides: rides.length, routes }, nowMs, before);
+    const paces = learnTraffic(net, costs, rides);
+    const toLngLat = (x: number, y: number) => projection.toLngLat(x, y);
+    const routes = publish(net, discover(net, rides), toLngLat, costs, paces);
+    const traffic = {
+      roadsVersion: ROADS_VERSION,
+      ways: paces.map((pace): [number, string] => [pace.way, paceToText(pace)]),
+    };
+    return this.#keep({ isSimulated: false, rides: rides.length, routes, traffic }, nowMs, before);
   }
 
   #keep(network: CityNetwork, atMs: number, deletions: number): CityNetwork {

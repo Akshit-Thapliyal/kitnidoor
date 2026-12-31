@@ -2,6 +2,10 @@ import type { MapName } from '@kitnidoor/map';
 import type { NoRoute, Route, Step } from '@kitnidoor/routing';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../components/Icon.tsx';
+import { BestHour } from './BestHour.tsx';
+import { ExampleNote } from './LinesPanel.tsx';
+import type { Lines } from './useLines.ts';
+import type { CityWay } from './usualTraffic.ts';
 import type { MessageKey } from '../i18n/en.ts';
 import { useI18n } from '../i18n/index.tsx';
 import { WAYS_TO_GO, type By } from './address.ts';
@@ -109,7 +113,8 @@ interface ResultsProps {
   isComplete: boolean;
   isLoading: boolean;
   hasFailed: boolean;
-  result: Route[] | NoRoute | undefined;
+  result: CityWay[] | NoRoute | undefined;
+  state: Lines;
   chosen: number;
   /** Hour of the day now, to tell when the reader arrives. */
   hour: number;
@@ -126,7 +131,7 @@ const REASONS: Record<NoRoute, MessageKey> = {
 };
 
 export function DirectionsResults(props: ResultsProps) {
-  const { names, isComplete, isLoading, hasFailed, result, chosen, hour } = props;
+  const { names, isComplete, isLoading, hasFailed, result, state, chosen, hour } = props;
   const { heightsOf, onChoose, onStep, onRetry } = props;
   const { t, language } = useI18n();
   if (!isComplete) return <p className="city-note">{t('way.empty')}</p>;
@@ -158,8 +163,10 @@ export function DirectionsResults(props: ResultsProps) {
   }
   const route = result[chosen];
   const fastest = result[0]?.seconds ?? 0;
+  const hasTraffic = (route?.knownShare ?? 0) > 0;
   return (
     <>
+      <ExampleNote state={state} />
       <ol className="city-routes" aria-label={t('way.choices')}>
         {result.map(({ seconds, lengthM, via }, index) => (
           <li key={index}>
@@ -179,13 +186,14 @@ export function DirectionsResults(props: ResultsProps) {
           </li>
         ))}
       </ol>
-      <p className="city-fine">{t('way.estimate')}</p>
+      <p className="city-fine">{t(hasTraffic ? 'busy.included' : 'way.estimate')}</p>
       {route && (
         <RouteDetails
           key={`${chosen}-${route.seconds}`}
           route={route}
           names={names}
           heights={heightsOf(route)}
+          hour={hour}
           onStep={onStep}
         />
       )}
@@ -197,11 +205,13 @@ function RouteDetails({
   route,
   names,
   heights,
+  hour,
   onStep,
 }: {
-  route: Route;
+  route: CityWay;
   names: readonly MapName[];
   heights: number[];
+  hour: number;
   onStep: (step: Step) => void;
 }) {
   const { t, language } = useI18n();
@@ -209,6 +219,7 @@ function RouteDetails({
   const isHilly = route.climbM > 60 || route.dropM > 60;
   return (
     <div className="city-details">
+      {route.byHour && <BestHour byHour={route.byHour} now={hour} />}
       {isHilly && <Profile heights={heights} climbM={route.climbM} dropM={route.dropM} />}
       <button
         type="button"

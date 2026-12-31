@@ -17,9 +17,18 @@ export interface Address {
   by: By | null;
   /** True while the list of buses and Vikrams is open. */
   hasLines: boolean;
+  /** True while the usual traffic is shown. */
+  hasTraffic: boolean;
 }
 
-const NOTHING: Address = { view: null, from: null, to: null, by: null, hasLines: false };
+const NOTHING: Address = {
+  view: null,
+  from: null,
+  to: null,
+  by: null,
+  hasLines: false,
+  hasTraffic: false,
+};
 const isInside = ({ lat, lng }: Place) =>
   Math.abs(lat - 30.33) < 0.3 && Math.abs(lng - 78.04) < 0.35;
 
@@ -27,7 +36,7 @@ const isInside = ({ lat, lng }: Place) =>
  * The view as the end of the page address, such as `#30.3246,78.0419,1700m,12,62`, and after it
  * the chosen way. Browsers never send this part to a server.
  */
-export function toHash({ view, from, to, by, hasLines }: Address): string {
+export function toHash({ view, from, to, by, hasLines, hasTraffic }: Address): string {
   const place = ({ lat, lng }: Place) => `${lat.toFixed(5)},${lng.toFixed(5)}`;
   const parts = [
     view &&
@@ -36,6 +45,7 @@ export function toHash({ view, from, to, by, hasLines }: Address): string {
     to && `to=${place(to)}`,
     by && `by=${by}`,
     hasLines && 'lines',
+    hasTraffic && 'traffic',
   ];
   return `#${parts.filter(Boolean).join('&')}`;
 }
@@ -58,6 +68,7 @@ export function fromHash(hash: string): Address {
     to: place('to'),
     by,
     hasLines: more.has('lines'),
+    hasTraffic: more.has('traffic'),
   };
 }
 

@@ -5,7 +5,7 @@ export type Mode = (typeof MODES)[number];
 
 /**
  * Usual speeds in km/h: in open country, and in the densest part of the city. These are estimates.
- * Recorded rides replace them road by road (see `Costs.from`).
+ * Recorded rides correct them road by road and hour by hour (see `costsFor`).
  */
 const CAR_KMH: Record<RoadKind, [open: number, dense: number]> = {
   motorway: [80, 60],
@@ -64,11 +64,8 @@ function secondsFor(net: Network, road: number, mode: Mode, climbM: number, drop
   return (lengthM / kmh) * 3.6;
 }
 
-/**
- * Seconds for every way. `slower` holds a factor for each way, at least 1, from recorded rides at
- * the chosen hour.
- */
-export function costsFor(net: Network, mode: Mode, slower?: Float32Array): Costs {
+/** Seconds for every way. `pace` holds a factor for each way, from recorded rides at one hour. */
+export function costsFor(net: Network, mode: Mode, pace?: Float32Array): Costs {
   const ways = new Float32Array(net.roadCount * 2);
   for (let road = 0; road < net.roadCount; road++) {
     const allows = net.allows[road] ?? 0;
@@ -79,7 +76,7 @@ export function costsFor(net: Network, mode: Mode, slower?: Float32Array): Costs
       [road * 2 + 1, ALLOWS.wheelsBackward, drop, climb],
     ] as const) {
       const isOpen = (allows & (isFoot ? ALLOWS.foot : bit)) !== 0;
-      const factor = isFoot ? 1 : Math.max(1, slower?.[way] ?? 1);
+      const factor = isFoot ? 1 : (pace?.[way] ?? 1);
       ways[way] = isOpen ? secondsFor(net, road, mode, climbM, dropM) * factor : Infinity;
     }
   }

@@ -5,3 +5,4 @@ export * from './trace.ts';
 export * from './line.ts';
 export * from './plan.ts';
 export * from './publish.ts';
+export * from './traffic.ts';

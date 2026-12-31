@@ -15,6 +15,12 @@ export interface MapPath {
   /** Written on the path, such as "18 min", and where. */
   note?: { text: string; at: Point };
 }
+/** Many short lines of one colour, such as all slow roads. Drawn over the paths. */
+export interface MapFlow {
+  colour: string;
+  lines: readonly (readonly Point[])[];
+  widthPx: number;
+}
 export interface MapMark {
   at: Point;
   kind: 'start' | 'end' | 'stop';

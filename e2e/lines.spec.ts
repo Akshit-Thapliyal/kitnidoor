@@ -22,7 +22,7 @@ test('says honestly that no routes are known, and invites to record', async ({ p
 test('shows the example only when asked, and always marked as invented', async ({ page }) => {
   await open(page, '#lines');
   await example(page).click();
-  await expect(page.getByText('Invented routes. Do not travel by them.')).toBeVisible();
+  await expect(page.getByText('Invented routes and traffic. Do not travel by them.')).toBeVisible();
   const lines = page.getByRole('region', { name: 'Buses and Vikrams' });
   await expect(lines.getByRole('listitem')).toHaveCount(14);
 
