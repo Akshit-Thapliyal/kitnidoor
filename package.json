@@ -29,6 +29,7 @@
     "load": "npm run load -w @kitnidoor/simulator --",
     "demo:delhi": "npm run delhi -w @kitnidoor/evaluate",
     "map:fetch": "npm run fetch -w @kitnidoor/map-builder --",
+    "map:pictures": "npm run pictures -w @kitnidoor/map-builder",
     "map:build": "npm run build -w @kitnidoor/map-builder",
     "eta:evaluate": "npm run evaluate -w @kitnidoor/evaluate --",
     "owner:reset": "npm run owner:reset -w @kitnidoor/api --"

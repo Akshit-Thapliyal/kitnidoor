@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "fetch": "node src/fetch-osm.ts",
+    "fetch": "node src/fetch-osm.ts && node src/fetch-buildings.ts",
     "build": "node src/build.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "pictures": "node src/pictures.ts"
   },
   "dependencies": {
     "@kitnidoor/map": "*"

@@ -4,7 +4,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { AREA } from './area.ts';
+import { boxOf, DETAIL_HALF_M } from './area.ts';
 
 const FOLDER = path.resolve(import.meta.dirname, '../../../data/map-raw');
 const SERVERS = [
@@ -16,13 +16,12 @@ const PARTS = {
   rails: 'way[railway=rail];way[aeroway=runway];way[aeroway=taxiway];',
   buildings: 'way[building];',
   areas:
-    'way[landuse];way[natural];way[leisure~"park|pitch|garden|golf_course"];way[waterway];' +
-    'relation[type=multipolygon][landuse];relation[type=multipolygon][natural];',
+    'way[waterway~"^(river|stream|canal|drain)$"];way[natural=water];way[landuse~"^(forest|reservoir)$"];' +
+    'way[leisure~"^(park|pitch|garden|golf_course|stadium)$"];relation[type=multipolygon][natural=water];',
   places:
-    'node[place][name];node[amenity~"^(hospital|university|college|bus_station|marketplace)$"][name];' +
-    'way[amenity~"^(hospital|university|college|bus_station)$"][name];node[railway=station][name];' +
-    'node[tourism~"attraction|museum"][name];node[historic][name];node[natural=peak][name];' +
-    'node[highway=bus_stop];way[historic][name];way[tourism~"attraction|museum|zoo"][name];',
+    'nwr[place][name];nwr[amenity][name];nwr[shop][name];nwr[tourism][name];nwr[historic][name];' +
+    'nwr[leisure~"^(park|stadium|garden|sports_centre)$"][name];nwr[office][name];' +
+    'node[natural=peak][name];node[railway=station][name];node[highway=bus_stop];nwr[aeroway=aerodrome][name];',
 };
 
 async function ask(query: string): Promise<string> {
@@ -50,12 +49,14 @@ async function ask(query: string): Promise<string> {
 }
 
 mkdirSync(FOLDER, { recursive: true });
-const { south, west, north, east } = AREA;
+const { south, west, north, east } = boxOf(DETAIL_HALF_M);
 const wanted = process.argv.slice(2);
 for (const [name, selection] of Object.entries(PARTS)) {
   if (wanted.length > 0 && !wanted.includes(name)) continue;
   const settings = `[out:json][timeout:90][bbox:${south},${west},${north},${east}]`;
-  const text = await ask(`${settings};(${selection});out geom;`);
+  const text = await ask(
+    `${settings};(${selection});out ${name === 'places' ? 'center' : 'geom'};`,
+  );
   writeFileSync(path.join(FOLDER, `${name}.json`), text);
   const { elements } = JSON.parse(text) as { elements: unknown[] };
   console.log(`${name}: ${elements.length} objects, ${(text.length / 1e6).toFixed(1)} MB`);
