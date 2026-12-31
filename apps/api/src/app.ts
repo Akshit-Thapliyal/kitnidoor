@@ -106,8 +106,11 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     await app.register(fastifyStatic, {
       root: webDist,
       setHeaders: (reply, file) => {
-        // The name of a built file changes with its content, so a browser may keep it for good.
-        const isBuilt = path.basename(path.dirname(file)) === 'assets';
+        // The address of a built file changes with its content, so a browser may keep it for good.
+        // Map files are always asked for with their version.
+        const isBuilt = ['assets', 'map'].includes(
+          path.relative(webDist, file).split(path.sep)[0] ?? '',
+        );
         reply.header('cache-control', isBuilt ? 'public, max-age=31536000, immutable' : 'no-cache');
       },
     });

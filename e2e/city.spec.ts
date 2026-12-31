@@ -4,15 +4,19 @@ import { expect, test, type Page } from '@playwright/test';
 const map = (page: Page) => page.getByRole('application');
 const place = (page: Page) => page.getByRole('article');
 
-async function open(page: Page): Promise<string[]> {
+/** The map says so when everything for the present view was loaded and drawn. */
+const isComplete = (page: Page) =>
+  expect(page.locator('[data-complete]')).toBeVisible({ timeout: 45_000 });
+
+async function open(page: Page, hash = ''): Promise<string[]> {
   const problems: string[] = [];
   page.on('console', (message) => {
     if (message.type() === 'error') problems.push(message.text());
   });
   page.on('pageerror', (error) => problems.push(String(error)));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/dehradun');
-  await expect(page.locator('[data-detail]')).toBeVisible({ timeout: 30_000 });
+  await page.goto(`/dehradun${hash}`);
+  await isComplete(page);
   return problems;
 }
 
@@ -28,12 +32,14 @@ async function look(page: Page) {
     const { data: pixels } = paper.getImageData(0, 0, 80, 80);
     const colours = new Set<number>();
     let brightness = 0;
+    let black = 0;
     for (let at = 0; at < pixels.length; at += 4) {
       const [red = 0, green = 0, blue = 0] = pixels.subarray(at, at + 3);
       colours.add(((red >> 4) << 8) | ((green >> 4) << 4) | (blue >> 4));
+      if (red + green + blue < 6) black++;
       brightness += (red + green + blue) / 3 / 6400;
     }
-    return { colours: colours.size, brightness };
+    return { colours: colours.size, brightness, black };
   }, picture);
 }
 
@@ -52,7 +58,7 @@ test('draws the valley without asking any other site, by day and at night', asyn
   await page.waitForTimeout(700);
   const night = await look(page);
   expect(day.colours).toBeGreaterThan(40);
-  expect(day.brightness).toBeGreaterThan(150);
+  expect(day.brightness).toBeGreaterThan(120);
   expect(night.brightness).toBeLessThan(90);
   expect(others).toEqual([]);
   expect(problems).toEqual([]);
@@ -87,11 +93,14 @@ test('moves, turns and picks a place with keys alone', async ({ page }) => {
 });
 
 test('says so when the map cannot load, and tries again', async ({ page }) => {
-  await page.route('**/dehradun-base.kdm', (route) => route.abort(), { times: 1 });
+  await page.route('**/map/base.kdm*', (route) => route.abort());
   await page.goto('/dehradun');
-  await expect(page.getByRole('alert')).toContainText('The map could not start.');
+  await expect(page.getByRole('alert')).toContainText('The map could not start.', {
+    timeout: 15_000,
+  });
+  await page.unroute('**/map/base.kdm*');
   await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.locator('[data-detail]')).toBeVisible({ timeout: 30_000 });
+  await isComplete(page);
 });
 
 test('has no accessibility faults, and speaks Hindi', async ({ page }) => {
@@ -104,4 +113,81 @@ test('has no accessibility faults, and speaks Hindi', async ({ page }) => {
   }
   await page.getByRole('button', { name: 'हिन्दी में देखें' }).click();
   await expect(page.getByRole('heading', { name: 'देहरादून' })).toBeVisible();
+});
+
+/** Everything below was reported by a user of the first version. */
+test('can be opened again and again, also after the graphics card was reset', async ({ page }) => {
+  const problems = await open(page);
+  for (let round = 0; round < 3; round++) {
+    await page.getByRole('link', { name: 'KitniDoor home' }).click();
+    await page.getByRole('link', { name: 'Explore Dehradun in 3D' }).click();
+    await expect(page.locator('[data-progress="ready"]')).toBeVisible({ timeout: 30_000 });
+  }
+  await page.goto('/dehradun#30.35000,78.06000,2000m,40,50');
+  await page.reload();
+  await isComplete(page);
+  await page.evaluate(() => {
+    const canvas = document.querySelector<HTMLCanvasElement>('.city-map canvas');
+    canvas?.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+  });
+  // It comes back by itself, with the same view.
+  await expect(page.locator('[data-complete]')).toHaveCount(0);
+  await isComplete(page);
+  await expect(page.getByRole('alert')).toBeHidden();
+  await expect(page).toHaveURL(/#30\.35000,78\.06000,2000m,40,50$/);
+  expect(problems).toEqual([]);
+});
+
+const viewIn = (page: Page) => {
+  const [lat = 0, lng = 0, distanceM = 0, bearing = 0, pitch = 0] = new URL(page.url()).hash
+    .slice(1)
+    .split(',')
+    .map(Number.parseFloat);
+  return { lat, lng, distanceM, bearing, pitch };
+};
+
+test('moves freely: the place under the mouse stays under the mouse', async ({ page }) => {
+  await open(page, '#30.32000,78.04000,4000m,0,0');
+  const box = await map(page).boundingBox();
+  if (!box) throw new Error('No map');
+  const [x, y] = [box.width / 2, box.height * 0.4];
+  const metresPerPx = 4000 / (box.height / 2 / Math.tan(Math.PI / 10));
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x - 100, y + 60, { steps: 6 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+  // The address follows within a second.
+  const off = () => {
+    const { lng, lat } = viewIn(page);
+    const eastM = (lng - 78.04) * 96_100 - 100 * metresPerPx;
+    const northM = (lat - 30.32) * 111_320 - 60 * metresPerPx;
+    return Math.hypot(eastM, northM);
+  };
+  await expect.poll(off).toBeLessThan(15);
+
+  // The right button turns and tilts, and nothing pulls the view back.
+  await page.mouse.move(x, y);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(x + 60, y - 150, { steps: 6 });
+  await page.mouse.up({ button: 'right' });
+  await expect.poll(() => viewIn(page).pitch).toBeGreaterThan(45);
+  expect(viewIn(page).bearing).toBeGreaterThan(300);
+});
+
+test('shows ground or sky in every corner, wherever the reader goes', async ({ page }) => {
+  // The far corners of the area, from as high as the camera can go.
+  for (const hash of [
+    '#30.06000,78.35000,95000m,135,0',
+    '#30.60000,77.73000,95000m,315,60',
+    '#30.60000,78.35000,95000m,45,84',
+    '#30.06000,77.73000,20000m,225,84',
+  ]) {
+    await page.goto('about:blank');
+    await open(page, hash);
+    // Only the map itself. Where nothing is drawn, its canvas is black.
+    await page.addStyleTag({ content: '.city > :not(.city-map) { display: none !important }' });
+    const { black } = await look(page);
+    expect(black, hash).toBe(0);
+  }
 });

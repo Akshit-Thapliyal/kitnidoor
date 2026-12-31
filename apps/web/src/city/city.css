@@ -8,6 +8,7 @@
   --on-glass: #06343b;
   --on-glass-soft: #3d5b60;
   --press: rgb(6 52 59 / 9%);
+  --on-ink: #fff;
   --lift: 0 1px 2px rgb(6 52 59 / 10%), 0 12px 34px rgb(6 52 59 / 18%);
   --edge: max(16px, env(safe-area-inset-left));
   position: fixed;
@@ -23,6 +24,7 @@
   --on-glass: #eaf7f5;
   --on-glass-soft: #a5c5c6;
   --press: rgb(255 255 255 / 10%);
+  --on-ink: #06343b;
   --lift: 0 1px 2px rgb(0 0 0 / 40%), 0 14px 40px rgb(0 0 0 / 45%);
   background: #061a22;
   color-scheme: dark;
@@ -70,6 +72,8 @@
 .city-tools,
 .city-place,
 .city-time,
+.city-hint,
+.city-layers,
 .city-views button,
 .city-credit details > div {
   background: var(--glass);
@@ -177,7 +181,9 @@
   left: calc(var(--edge) + 4px);
   top: 92px;
   pointer-events: none;
-  text-shadow: 0 0 28px rgb(255 255 255 / 85%);
+  text-shadow:
+    0 0 6px rgb(255 255 255 / 70%),
+    0 0 28px rgb(255 255 255 / 85%);
   transition:
     color 500ms,
     opacity 400ms,
@@ -243,6 +249,67 @@
   background: linear-gradient(#e4572e 50%, currentcolor 50%);
 }
 
+/* --- Map or satellite --- */
+.city-layers {
+  position: absolute;
+  left: var(--edge);
+  bottom: 42px;
+  display: flex;
+  padding: 4px;
+  border-radius: 26px;
+}
+.city .city-layers button {
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 22px;
+  font-weight: 600;
+}
+.city .city-layers button:hover {
+  background: var(--press);
+}
+.city .city-layers button[aria-pressed='true'] {
+  background: var(--on-glass);
+  color: var(--on-ink);
+}
+.city .city-layers .city-lively[aria-pressed] {
+  position: relative;
+  padding-left: 32px;
+  background: none;
+  color: inherit;
+}
+.city-lively::before {
+  content: '';
+  position: absolute;
+  left: 14px;
+  top: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  border: 2px solid currentcolor;
+  border-radius: 50%;
+}
+.city-lively[aria-pressed='true']::before {
+  background: var(--signal);
+}
+.city-hint {
+  justify-self: center;
+  padding: 10px 20px;
+  border-radius: 22px;
+  font-weight: 600;
+  text-align: center;
+  animation: city-rise 420ms var(--spring);
+}
+.city-hint-touch {
+  display: none;
+}
+@media (pointer: coarse) {
+  .city-hint-touch {
+    display: inline;
+  }
+  .city-hint-mouse {
+    display: none;
+  }
+}
+
 /* --- Bottom --- */
 .city-dock {
   position: absolute;
@@ -273,10 +340,10 @@
 }
 .city-time {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto auto 1fr auto;
   align-items: center;
   gap: 0 14px;
-  padding: 12px 12px 12px 20px;
+  padding: 10px;
   border-radius: 28px;
 }
 .city-time label {
@@ -354,6 +421,13 @@
   color: var(--on-signal);
   font-weight: 600;
   transition: opacity 200ms;
+}
+.city .city-time .city-play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  border-radius: 50%;
 }
 .city .city-time button:disabled {
   background: var(--press);
@@ -451,6 +525,15 @@
   cursor: pointer;
   pointer-events: auto;
 }
+.city-scale {
+  align-self: end;
+  margin-inline: auto 0;
+  border: solid currentcolor;
+  border-width: 0 2px 2px;
+  text-align: center;
+  line-height: 1.2;
+  white-space: nowrap;
+}
 .city-credit details {
   position: relative;
 }
@@ -495,7 +578,35 @@
     justify-content: start;
   }
   .city-tools {
-    top: 44%;
+    top: 42%;
+  }
+  .city-layers {
+    top: calc(max(14px, env(safe-area-inset-top)) + 62px);
+    bottom: auto;
+  }
+  .city .city-layers button {
+    min-height: 40px;
+    padding-inline: 13px;
+  }
+  .city-heading {
+    top: 142px;
+  }
+  .city-scale {
+    display: none;
+  }
+  /* The slider needs the space more than a button that does nothing. */
+  .city .city-time button:disabled {
+    display: none;
+  }
+  .city-time {
+    gap: 0 8px;
+  }
+  .city-time output {
+    min-width: 4.4em;
+    font-size: 1rem;
+  }
+  .city .city-time button {
+    padding: 0 14px;
   }
   .city-dock {
     gap: 6px;

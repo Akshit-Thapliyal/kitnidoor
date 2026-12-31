@@ -31,6 +31,9 @@ export function LandingPage() {
               {t('demo.try')}
               <Icon name="forward" />
             </Link>
+            <Link className="button" to="/dehradun">
+              {t('landing.map')}
+            </Link>
             <Link className="button" to="/signup" viewTransition>
               {t('home.create')}
             </Link>

@@ -44,6 +44,7 @@ export function App() {
           {APP_NAME}
         </Link>
         <nav>
+          <NavLink to="/dehradun">{t('nav.map')}</NavLink>
           <AccountLink />
         </nav>
         <button

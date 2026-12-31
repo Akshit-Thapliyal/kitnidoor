@@ -11,7 +11,8 @@ const plain = (text: string) =>
 /** Between equal matches, the place that more people look for comes first. */
 const ORDER: NameKind[] = [
   ...(['city', 'suburb', 'station', 'busStation', 'road', 'sight', 'college', 'hospital'] as const),
-  ...(['village', 'peak', 'busStop', 'river'] as const),
+  ...(['village', 'peak', 'river', 'park', 'temple', 'school', 'hotel', 'food'] as const),
+  ...(['shop', 'office', 'fuel', 'bank', 'busStop'] as const),
 ];
 
 /** Finds places in the map file itself. No search service is asked. */
