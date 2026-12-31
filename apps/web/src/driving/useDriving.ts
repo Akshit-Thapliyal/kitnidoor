@@ -102,7 +102,7 @@ export function useDriving(
   useEffect(() => {
     let isOver = false;
     const tick = async () => {
-      const outcome = await tools.sender.flush();
+      const outcome = await tools.sender.flush(tripId);
       const waiting = await tools.store.count();
       if (isOver) return;
       change({ waiting, isOffline: outcome.kind === 'offline' });

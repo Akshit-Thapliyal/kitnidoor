@@ -11,7 +11,7 @@ import {
 import { eq } from 'drizzle-orm';
 import WebSocket from 'ws';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { positionPings, trips } from '../src/db/schema.ts';
+import { positionPings, stopEvents, trips } from '../src/db/schema.ts';
 import { LiveHub } from '../src/services/hub.ts';
 import { tidyUp } from '../src/services/housekeeping.ts';
 import {
@@ -175,6 +175,25 @@ describe('sending points', () => {
     expect((await readLive()).trips[0]?.distanceM).toBeCloseTo(500, 0);
   });
 
+  it('works out the stops again when Android sent the newest point before the older ones', async () => {
+    await startedAgo(300);
+    const drive = [0, 200, 400, 600, 800, 1000, 1200].map((metres, step) =>
+      testPoint(metres, { recordedAt: secondsAgo(200 - step * 30) }),
+    );
+    // The first and the last arrive by themselves. The rest was recorded without signal.
+    await send(drive.slice(0, 1));
+    await send(drive.slice(-1));
+    expect((await send(drive.slice(1, -1))).json()).toMatchObject({ used: 5 });
+    const gaps = await context.db.select().from(stopEvents).where(eq(stopEvents.tripId, tripId));
+    expect(gaps.length).toBeGreaterThan(1);
+    expect(Math.max(...gaps.map(({ gapS }) => gapS))).toBeLessThanOrEqual(31);
+    const pings = await context.db
+      .select()
+      .from(positionPings)
+      .where(eq(positionPings.tripId, tripId));
+    expect(pings.map(({ rejectedReason }) => rejectedReason)).toEqual(drive.map(() => null));
+  });
+
   it('says when every point was too inexact', async () => {
     const weak = await send([testPoint(0, { accuracyM: 500 })]);
     expect(weak.json()).toEqual({ used: 0, isWeak: true });
@@ -229,6 +248,33 @@ describe('forgotten trips and old places', () => {
     expect(await readTrip()).toMatchObject({ endReason: 'silent' });
     expect((await send([testPoint(200)])).statusCode).toBe(200);
     expect(await readTrip()).toMatchObject({ endReason: null, endedAt: null });
+  });
+
+  it('goes on after 40 minutes without signal, although the oldest points come first', async () => {
+    await context.db
+      .update(trips)
+      .set({
+        startedAt: new Date(Date.now() - 50 * 60_000),
+        lastHeardAt: new Date(Date.now() - 40 * 60_000),
+        endedAt: new Date(Date.now() - 20 * 60_000),
+        endReason: 'silent',
+      })
+      .where(eq(trips.id, tripId));
+    expect((await send([testPoint(0, { recordedAt: secondsAgo(39 * 60) })])).statusCode).toBe(200);
+    expect(await readTrip()).toMatchObject({ endReason: null, endedAt: null });
+  });
+
+  it('stays ended when the phone comes back after more than 2 hours', async () => {
+    await context.db
+      .update(trips)
+      .set({
+        startedAt: new Date(Date.now() - 200 * 60_000),
+        lastHeardAt: new Date(Date.now() - 121 * 60_000),
+        endedAt: new Date(Date.now() - 100 * 60_000),
+        endReason: 'silent',
+      })
+      .where(eq(trips.id, tripId));
+    expect((await send([testPoint(0)])).json()).toMatchObject({ error: { code: 'trip_ended' } });
   });
 
   it('forgets where a bus was after 14 days, but not when it reached its stops', async () => {

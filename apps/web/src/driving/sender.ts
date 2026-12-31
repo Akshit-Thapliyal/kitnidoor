@@ -34,15 +34,15 @@ export class PointSender {
     this.#send = send;
   }
 
-  /** Only one sending runs at a time, so batches cannot overtake each other. */
-  flush(): Promise<SendOutcome> {
-    this.#running ??= this.#sendAll().finally(() => {
+  /** Sends what is waiting, also from earlier trips. Only one sending runs at a time, so batches cannot overtake each other. */
+  flush(currentTripId: string): Promise<SendOutcome> {
+    this.#running ??= this.#sendAll(currentTripId).finally(() => {
       this.#running = null;
     });
     return this.#running;
   }
 
-  async #sendAll(): Promise<SendOutcome> {
+  async #sendAll(currentTripId: string): Promise<SendOutcome> {
     let outcome: SendOutcome = { kind: 'idle' };
     for (;;) {
       const waiting = await this.#store.oldest(MAX_POINTS_PER_BATCH);
@@ -60,10 +60,13 @@ export class PointSender {
         if (!(error instanceof ApiRequestError) || isTemporary(error)) return { kind: 'offline' };
         if (needsLogin(error)) return { kind: 'refused', error };
         // Keeping points that the server will never take would block every later one.
-        outcome = { kind: 'refused', error };
+        if (error.code === 'trip_ended') await this.#store.removeTrip(tripId);
+        else await this.#store.remove(keys);
+        // What happened to an earlier trip must not disturb this one.
+        if (tripId === currentTripId) return { kind: 'refused', error };
+        continue;
       }
       await this.#store.remove(keys);
-      if (outcome.kind === 'refused') return outcome;
     }
   }
 }

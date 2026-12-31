@@ -150,6 +150,15 @@ describe('roads that are used twice', () => {
     ]);
   });
 
+  it('finds the way back when a trip starts on it', () => {
+    const outAndBack = measureLine([at(0), at(5000), at(0)]);
+    // From 6 km to 9.5 km along the route, which is from 4 km back to 0.5 km on the map.
+    const fixes = Array.from({ length: 71 }, (_, step) => fix(step * 5, at(4000 - step * 50)));
+    const { distances } = drive(fixes, outAndBack, [0, 5000, 10_000]);
+    expect(distances.slice(10).every((distance) => (distance ?? 0) > 6000)).toBe(true);
+    expect(distances.at(-1)).toBeGreaterThan(9450);
+  });
+
   it('starts a loop at its beginning, not at its end', () => {
     const loop = measureLine([at(0), at(500), at(500, 500), at(0, 500), at(0)]);
     const { distances } = drive(

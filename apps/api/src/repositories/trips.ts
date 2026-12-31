@@ -2,6 +2,7 @@ import type { StopEvent, TripProgress } from '@kitnidoor/eta';
 import type { Coordinates, EndReason, Trip } from '@kitnidoor/shared';
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../db/client.ts';
+import { readPoint } from '../db/geo.ts';
 import { positionPings, routes, stopEvents, trips, users, vehicles } from '../db/schema.ts';
 
 const columns = {
@@ -185,6 +186,39 @@ export async function listKnownPings(
         ),
       ),
     );
+}
+
+/** Every stored point of a trip, to work its way out again from the start. */
+export const listPings = (db: Database, tripId: string): Promise<PingRow[]> =>
+  db
+    .select({
+      id: positionPings.id,
+      location: readPoint(positionPings.location),
+      accuracyM: positionPings.accuracyM,
+      recordedAt: positionPings.recordedAt,
+      distanceM: positionPings.distanceM,
+      rejectedReason: positionPings.rejectedReason,
+    })
+    .from(positionPings)
+    .where(eq(positionPings.tripId, tripId))
+    .orderBy(asc(positionPings.recordedAt));
+
+/** Forgets what was worked out from a trip's points, and corrects the points themselves. */
+export async function correctPings(db: Database, tripId: string, pings: PingRow[]): Promise<void> {
+  await db.delete(stopEvents).where(eq(stopEvents.tripId, tripId));
+  for (let start = 0; start < pings.length; start += 1000) {
+    await db
+      .insert(positionPings)
+      .values(
+        pings
+          .slice(start, start + 1000)
+          .map((ping) => ({ ...ping, tripId, receivedAt: ping.recordedAt })),
+      )
+      .onConflictDoUpdate({
+        target: positionPings.id,
+        set: { distanceM: sql`excluded.distance_m`, rejectedReason: sql`excluded.rejected_reason` },
+      });
+  }
 }
 
 /** Stores a batch and what it meant, in one transaction with the caller's lock on the trip. */

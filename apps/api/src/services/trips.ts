@@ -37,7 +37,9 @@ import {
   findConflict,
   findTrip,
   insertTrip,
+  correctPings,
   listKnownPings,
+  listPings,
   listStopEvents,
   listTrips,
   lockTrip,
@@ -234,11 +236,10 @@ export async function recordPoints(
     const trip = await lockTrip(tx, orgId, tripId);
     if (!trip || trip.driverId !== driverId) throw notFound('This trip');
     if (trip.endedAt) {
-      // A phone without signal looks silent. If it comes back in time, the trip goes on.
+      // A phone without signal looks silent. If it comes back in time, the trip goes on. Its oldest
+      // points come first, so their age says nothing.
       const canRevive =
-        trip.endReason === 'silent' &&
-        newestMs > now.getTime() - SILENT_TRIP_MS &&
-        now.getTime() - trip.lastHeardAt.getTime() < MAX_REVIVAL_MS;
+        trip.endReason === 'silent' && now.getTime() - trip.lastHeardAt.getTime() < MAX_REVIVAL_MS;
       const conflict =
         canRevive && (await findConflict(tx, orgId, trip.vehicleId, driverId)) !== null;
       if (!canRevive || conflict) {
@@ -257,26 +258,44 @@ export async function recordPoints(
     const knownKeys = new Set(known.flatMap((ping) => [ping.id, ping.recordedAt.getTime()]));
     const fresh = points
       .filter(({ id, recordedAt }) => !knownKeys.has(id) && !knownKeys.has(Date.parse(recordedAt)))
-      .sort((a, b) => Date.parse(a.recordedAt) - Date.parse(b.recordedAt));
-    let { progress } = trip;
-    const pings: PingRow[] = [];
-    const events: StopEvent[] = [];
-    for (const { id, location, accuracyM, recordedAt } of fresh) {
-      const atMs = Date.parse(recordedAt);
       // Location from before the driver pressed Start is none of our business.
-      if (atMs < trip.startedAt.getTime() - MAX_CLOCK_LEAD_MS) continue;
-      const step = advanceTrip(route.line, stopsM, progress, { location, accuracyM, atMs });
+      .filter(
+        ({ recordedAt }) => Date.parse(recordedAt) >= trip.startedAt.getTime() - MAX_CLOCK_LEAD_MS,
+      )
+      .map((point): PingRow => ({
+        ...point,
+        recordedAt: new Date(point.recordedAt),
+        distanceM: null,
+        rejectedReason: null,
+      }));
+
+    const lastMs = trip.progress.lastFix?.atMs ?? -Infinity;
+    // After a time without signal, Android may send where the bus is now before where it was. Then
+    // the trip is worked out again from its start, or the stops in between would be lost.
+    const isLate = fresh.some(({ recordedAt }) => recordedAt.getTime() < lastMs);
+    const earlier = isLate ? await listPings(tx, tripId) : [];
+    let progress = isLate ? newTrip() : trip.progress;
+    const events: StopEvent[] = [];
+    const inOrder = [...earlier, ...fresh].sort((x, y) => +x.recordedAt - +y.recordedAt);
+    const changed = new Set<PingRow>();
+    for (const ping of inOrder) {
+      const { location, accuracyM, recordedAt } = ping;
+      const fix = { location, accuracyM, atMs: recordedAt.getTime() };
+      const step = advanceTrip(route.line, stopsM, progress, fix);
       progress = step.progress;
       events.push(...step.events);
-      pings.push({
-        id,
-        location,
-        accuracyM,
-        recordedAt: new Date(atMs),
-        distanceM: step.rejected ? null : progress.distanceM,
-        rejectedReason: step.rejected,
-      });
+      const distanceM = step.rejected ? null : progress.distanceM;
+      if (ping.distanceM !== distanceM || ping.rejectedReason !== step.rejected) changed.add(ping);
+      ping.distanceM = distanceM;
+      ping.rejectedReason = step.rejected;
     }
+    if (isLate)
+      await correctPings(
+        tx,
+        tripId,
+        earlier.filter((ping) => changed.has(ping)),
+      );
+    const pings = fresh;
     await saveProgress(tx, tripId, { progress, pings, events, heardAt: now });
     return {
       lineId: route.lineId,

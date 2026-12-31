@@ -11,6 +11,8 @@ export interface PointStore {
   add(tripId: string, point: NewPosition): Promise<void>;
   oldest(limit: number): Promise<StoredPoint[]>;
   remove(keys: number[]): Promise<void>;
+  /** Drops everything that waits for one trip. */
+  removeTrip(tripId: string): Promise<void>;
   count(): Promise<number>;
 }
 
@@ -41,6 +43,12 @@ function databaseStore(database: IDBDatabase): PointStore {
       const points = store('readwrite');
       await Promise.all(keys.map((key) => finished(points.delete(key))));
     },
+    async removeTrip(tripId) {
+      const points = store('readwrite');
+      const all = (await finished(points.getAll())) as StoredPoint[];
+      const old = all.filter((stored) => stored.tripId === tripId);
+      await Promise.all(old.map(({ key }) => finished(points.delete(key))));
+    },
     count: () => finished(store('readonly').count()),
   };
 }
@@ -55,6 +63,7 @@ export function openPointStore(): PointStore {
     add: async (tripId, point) => (await chosen).add(tripId, point),
     oldest: async (limit) => (await chosen).oldest(limit),
     remove: async (keys) => (await chosen).remove(keys),
+    removeTrip: async (tripId) => (await chosen).removeTrip(tripId),
     count: async () => (await chosen).count(),
   };
 }
@@ -71,6 +80,10 @@ export function memoryPointStore(): PointStore {
     oldest: (limit) => Promise.resolve(points.slice(0, limit)),
     remove(keys) {
       points = points.filter(({ key }) => !keys.includes(key));
+      return Promise.resolve();
+    },
+    removeTrip(tripId) {
+      points = points.filter((stored) => stored.tripId !== tripId);
       return Promise.resolve();
     },
     count: () => Promise.resolve(points.length),

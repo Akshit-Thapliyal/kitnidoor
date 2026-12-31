@@ -38,6 +38,8 @@ export interface TripProgress {
   distanceAtMs: number | null;
   offRouteSinceMs: number | null;
   misses: number;
+  /** The first of these points. It shows which way the bus drives. Missing in older trips. */
+  firstMiss?: Fix | null;
   /** Where and when the bus last got clearly further. Missing in trips from before this existed. */
   still?: { distanceM: number; sinceMs: number } | null;
 }
@@ -66,6 +68,7 @@ export const newTrip = (): TripProgress => ({
   distanceAtMs: null,
   offRouteSinceMs: null,
   misses: 0,
+  firstMiss: null,
   still: null,
 });
 
@@ -100,6 +103,35 @@ function choosePlace(
     }
   }
   return best;
+}
+
+/**
+ * Where to start again. A road that is driven out and back has two places here, and the way the
+ * bus came since `earlier` tells them apart: only one of them is that much further along.
+ */
+function chooseNewPlace(
+  line: Line,
+  places: readonly PlaceOnLine[],
+  earlier: Fix | null,
+  fix: Fix,
+): PlaceOnLine | null {
+  const before = earlier ? placesOnLine(line, earlier.location, MAX_ROUTE_OFFSET_M) : [];
+  const movedM = earlier ? distanceBetweenM(earlier.location, fix.location) : 0;
+  if (before.length > 0 && movedM > 2 * STOP_RADIUS_M) {
+    let best: PlaceOnLine | null = null;
+    let bestCost = Infinity;
+    for (const place of places) {
+      for (const { distanceM } of before) {
+        const cost = Math.abs(place.distanceM - distanceM - movedM) + place.offsetM;
+        if (place.distanceM > distanceM && cost < bestCost) {
+          best = place;
+          bestCost = cost;
+        }
+      }
+    }
+    if (best) return best;
+  }
+  return choosePlace(places, newTrip(), fix.atMs);
 }
 
 /** Arrivals and departures between two places, with the times spread evenly over the distance. */
@@ -162,15 +194,18 @@ export function advanceTrip(
   const place = choosePlace(places, progress, fix.atMs);
   if (!place) {
     next.misses += 1;
+    if (next.misses === 1) next.firstMiss = fix;
     if (next.misses < MISSES_BEFORE_RESTART) return { progress: next, events: [], rejected: null };
-    const restarted = choosePlace(places, newTrip(), fix.atMs);
+    const restarted = chooseNewPlace(line, places, next.firstMiss ?? null, fix);
     next.distanceM = restarted?.distanceM ?? null;
     next.distanceAtMs = fix.atMs;
     next.misses = 0;
+    next.firstMiss = null;
     next.still = null;
     return { progress: next, events: [], rejected: null };
   }
   next.misses = 0;
+  next.firstMiss = null;
   next.distanceM = Math.max(progress.distanceM ?? 0, place.distanceM);
   next.distanceAtMs = fix.atMs;
   if (!progress.still || next.distanceM >= progress.still.distanceM + STILL_M) {
