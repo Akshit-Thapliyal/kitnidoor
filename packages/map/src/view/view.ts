@@ -64,7 +64,7 @@ export interface MapOptions {
   onPath(id: string): void;
 }
 
-/** Clouds, water and cars go on when nobody moves the map, but at half speed to spare the battery. */
+/** Water and light go on when nobody moves the map, but at half speed to spare the battery. */
 const RESTING_FRAME_MS = 30;
 const REQUEST_EVERY_MS = 140;
 
@@ -191,7 +191,7 @@ export class MapView {
     this.#wake();
   }
 
-  /** Cars, drifting clouds and flowing water. */
+  /** Flowing water, and light that runs along a route. */
   setLively(isLively: boolean): void {
     this.#isLively = isLively;
     this.#wake();
@@ -360,7 +360,7 @@ export class MapView {
     const power = powerOf(this.#gl);
     if (power === WEAK) this.#ratio = 0.6;
     const scene = new Scene(this.#gl, base, STEEPNESS, power);
-    const labels = new Labels(this.#paper, base.names, scene.ground);
+    const labels = new Labels(this.#paper, base.names, base.ways, scene.ground);
     labels.language = language;
     const [x, y] = this.#projection.toMetres(from.lng, from.lat);
     const motion = new Motion({ ...from, x, y }, scene.ground, this.#isCalm);
@@ -548,8 +548,6 @@ export class MapView {
       light: this.#light,
       photo: this.#photo,
       seconds: this.#seconds,
-      passedS: passedMs / 1000,
-      hasTraffic: isLively,
       isCalm: !isLively,
       quiet: this.#quiet,
       ratio: this.#ratio,
@@ -564,7 +562,12 @@ export class MapView {
 
     if (now - this.#requestedAt > REQUEST_EVERY_MS) {
       this.#requestedAt = now;
-      const wanted = scene.wanted(lens, now, this.#options.urlOf);
+      const wanted = scene.wanted(
+        lens,
+        now,
+        this.#photo + this.#wantedPhoto > 0,
+        this.#options.urlOf,
+      );
       this.#loader.want(wanted);
       if (!this.#isComplete && wanted.length === 0 && this.#loader.isResting) {
         this.#isComplete = true;

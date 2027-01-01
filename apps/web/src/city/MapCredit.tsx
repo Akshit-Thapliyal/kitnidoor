@@ -22,6 +22,11 @@ export function MapCredit({ children }: { children?: ReactNode }) {
             and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all
             rights reserved.
           </p>
+          <p lang="en">
+            Woods and towns: © ESA WorldCover project 2021, contains modified Copernicus Sentinel
+            data (2021) processed by the ESA WorldCover consortium,{' '}
+            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
+          </p>
         </div>
       </details>
       {children}

@@ -12,6 +12,7 @@ const named = (name: string, kind: MapName['kind'], x: number): MapName => ({
   kind,
   at: [x, 0],
   angleDeg: 0,
+  fame: 0,
 });
 
 describe('words for a way', () => {

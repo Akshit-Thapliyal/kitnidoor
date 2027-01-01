@@ -119,3 +119,62 @@ export function heightsOf(
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
   return texture;
 }
+
+/** Puts a picture of any size in one of the places that programs read from. Smooth, without copies. */
+export function imageOf(
+  gl: WebGL2RenderingContext,
+  unit: number,
+  image: ImageBitmap | null,
+): WebGLTexture {
+  const texture = startTexture(gl, unit);
+  if (image) {
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+  } else {
+    gl.texImage2D(
+      gl.TEXTURE_2D,
+      0,
+      gl.RGBA8,
+      1,
+      1,
+      0,
+      gl.RGBA,
+      gl.UNSIGNED_BYTE,
+      new Uint8Array(4),
+    );
+  }
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  return texture;
+}
+
+/** A hidden picture of how far everything is from the sun. Programs ask it what lies in the shade. */
+export class Shade {
+  readonly size: number;
+  readonly #gl: WebGL2RenderingContext;
+  readonly #frame: WebGLFramebuffer;
+
+  constructor(gl: WebGL2RenderingContext, unit: number, size: number) {
+    this.#gl = gl;
+    this.size = size;
+    const texture = startTexture(gl, unit);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    this.#frame = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#frame);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, texture, 0);
+    gl.drawBuffers([gl.NONE]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+
+  draw(things: () => void): void {
+    const gl = this.#gl;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.#frame);
+    gl.viewport(0, 0, this.size, this.size);
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    things();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    // Asking the card for the old size would wait for it, and after a reset it knows nothing.
+    gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
+  }
+}

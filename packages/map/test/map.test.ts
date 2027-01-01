@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ByteReader, ByteWriter } from '../src/bytes.ts';
 import { bitAt, bitsOf, decodePart, emptyPart, encodePart, type MapPart } from '../src/format.ts';
-import { signedArea, simplify, triangulate } from '../src/polygon.ts';
+import { joinHoles, signedArea, simplify, triangulate } from '../src/polygon.ts';
 import { projectionAt, type Point } from '../src/projection.ts';
 
 const PART: MapPart = {
@@ -19,6 +19,8 @@ const PART: MapPart = {
   lines: [
     {
       kind: 'trunk',
+      isOneWay: true,
+      isBridge: false,
       points: [
         [-14_000, 9000.5],
         [-13_990, 9001],
@@ -27,9 +29,40 @@ const PART: MapPart = {
     },
     {
       kind: 'rail',
+      isOneWay: false,
+      isBridge: true,
       points: [
         [0, 0],
         [1.5, -1.5],
+      ],
+    },
+  ],
+  areas: [
+    {
+      kind: 'water',
+      rings: [
+        [
+          [0, 0],
+          [90, 0],
+          [90, 90.5],
+        ],
+        [
+          [60, 20],
+          [80, 20],
+          [80, 40],
+        ],
+      ],
+    },
+  ],
+  ways: [
+    {
+      kind: 'primary',
+      name: 'Rajpur Road',
+      nameHi: 'राजपुर रोड',
+      ref: 'NH7',
+      points: [
+        [0, 0],
+        [400, 900.5],
       ],
     },
   ],
@@ -50,8 +83,8 @@ const PART: MapPart = {
   ],
   trees: bitsOf(3, (column) => column === 1),
   names: [
-    { kind: 'suburb', at: [5, -5], name: 'Rajpur', nameHi: 'राजपुर', angleDeg: 0 },
-    { kind: 'road', at: [50, 5], name: 'Haridwar Road', nameHi: '', angleDeg: -42 },
+    { kind: 'suburb', at: [5, -5], name: 'Rajpur', nameHi: 'राजपुर', angleDeg: 0, fame: 7 },
+    { kind: 'road', at: [50, 5], name: 'Haridwar Road', nameHi: '', angleDeg: -42, fame: 0 },
   ],
 };
 
@@ -107,6 +140,19 @@ describe('the projection', () => {
 });
 
 describe('shapes', () => {
+  it('with a hole keep the hole', () => {
+    const square = (from: number, to: number): Point[] => [
+      [from, from],
+      [to, from],
+      [to, to],
+      [from, to],
+    ];
+    // Both turn the same way, as they often do in the source.
+    const ring = joinHoles([square(0, 100), square(40, 60), square(10, 20)]);
+    expect(Math.abs(signedArea(ring))).toBeCloseTo(100 * 100 - 20 * 20 - 10 * 10);
+    expect(areaOf(ring, triangulate(ring))).toBeCloseTo(100 * 100 - 20 * 20 - 10 * 10);
+  });
+
   const areaOf = (ring: Point[], triangles: number[]) => {
     let sum = 0;
     for (let at = 0; at < triangles.length; at += 3) {

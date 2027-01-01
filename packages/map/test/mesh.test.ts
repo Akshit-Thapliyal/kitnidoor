@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { bitsOf, type Building, type MapLine } from '../src/format.ts';
+import { bitsOf, type Area, type Building, type MapLine } from '../src/format.ts';
 import {
+  areaMesh,
   boxMesh,
   buildingMesh,
   BYTES_PER_BOX,
   BYTES_PER_TREE,
   lineMesh,
+  NUMBERS_PER_AREA_CORNER,
   NUMBERS_PER_CORNER,
   NUMBERS_PER_SEGMENT,
   reliefPicture,
   treeMesh,
 } from '../src/mesh.ts';
+import { signedArea } from '../src/polygon.ts';
 import { sunDirection } from '../src/sun.ts';
 import { lightFor } from '../src/view/light.ts';
 import { overlaps } from '../src/view/labels.ts';
@@ -67,6 +70,43 @@ describe('roads', () => {
   });
 });
 
+describe('land', () => {
+  it('is cut into small triangles that cover the same ground', () => {
+    const lake: Area = {
+      kind: 'water',
+      rings: [
+        [
+          [0, 0],
+          [400, 0],
+          [400, 300],
+          [0, 300],
+        ],
+        [
+          [100, 100],
+          [200, 100],
+          [200, 200],
+        ],
+      ],
+    };
+    const { corners: numbers, chunks } = areaMesh([lake]);
+    expect(chunks.reduce((sum, { count }) => sum + count, 0) * 3).toBe(numbers.length);
+    let covered = 0;
+    for (let at = 0; at < numbers.length; at += 3 * NUMBERS_PER_AREA_CORNER) {
+      const corner = (index: number) => {
+        const from = at + index * NUMBERS_PER_AREA_CORNER;
+        return [numbers[from] ?? 0, numbers[from + 1] ?? 0] as const;
+      };
+      const triangle = [corner(0), corner(1), corner(2)];
+      covered += Math.abs(signedArea(triangle));
+      for (const [index, [x, y]] of triangle.entries()) {
+        const [toX, toY] = triangle[(index + 1) % 3]!;
+        expect(Math.hypot(toX - x, toY - y)).toBeLessThanOrEqual(100);
+      }
+    }
+    expect(covered).toBeCloseTo(400 * 300 - 5000, 0);
+  });
+});
+
 describe('buildings', () => {
   const house: Building = {
     heightM: 6,
@@ -78,12 +118,13 @@ describe('buildings', () => {
     ],
   };
   it('have four walls and a roof that all face outwards', () => {
-    const { corners, triangles } = buildingMesh([house], [100, 0]);
-    expect(corners).toHaveLength(8 * NUMBERS_PER_CORNER);
-    expect(triangles).toHaveLength(4 * 6 + 2 * 3);
+    const { corners, roofCorners } = buildingMesh([house], [100, 0]);
+    const count = corners.length / NUMBERS_PER_CORNER;
+    expect(roofCorners).toBe(2 * 3);
+    expect(count).toBe(roofCorners + 4 * 6);
     const cornerAt = (index: number) =>
-      [0, 1, 2].map((part) => corners[(triangles[index] ?? 0) * NUMBERS_PER_CORNER + part] ?? 0);
-    for (let at = 0; at < triangles.length; at += 3) {
+      [0, 1, 2].map((part) => corners[index * NUMBERS_PER_CORNER + part] ?? 0);
+    for (let at = 0; at < count; at += 3) {
       const [a, b, c] = [cornerAt(at), cornerAt(at + 1), cornerAt(at + 2)];
       const [u, v] = [a, a].map((from, side) =>
         from.map((value, part) => ((side === 0 ? b : c)[part] ?? 0) - value),
@@ -94,7 +135,17 @@ describe('buildings', () => {
       const outwards = [5, 5, 3].map((middle, part) => (a[part] ?? 0) - middle);
       const share = facing.reduce((sum, value, part) => sum + value * (outwards[part] ?? 0), 0);
       expect(share).toBeGreaterThan(0);
+      // The written direction agrees with the corners.
+      const written = [6, 7].map((part) => corners[at * NUMBERS_PER_CORNER + part] ?? 0);
+      const length = Math.hypot(...facing);
+      for (const part of [0, 1]) expect(written[part]).toBeCloseTo((facing[part] ?? 0) / length);
     }
+  });
+  it('draw the sides of the house, and not the cut across its roof', () => {
+    const { corners } = buildingMesh([house], [100, 0]);
+    const masks = [0, 3].map((corner) => corners[corner * NUMBERS_PER_CORNER + 8] ?? 0);
+    const sides = masks.map((mask) => [1, 2, 4].filter((side) => (mask & side) > 0).length);
+    expect(sides).toEqual([2, 2]);
   });
   it('fit into twelve bytes as boxes', () => {
     const box = { at: [960, 480] as const, lengthM: 12.5, widthM: 8, angleDeg: 90, heightM: 9.6 };

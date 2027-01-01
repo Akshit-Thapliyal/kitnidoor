@@ -12,6 +12,7 @@ const name = (kind: MapName['kind'], text: string, x: number, nameHi = ''): MapN
   name: text,
   nameHi,
   angleDeg: 0,
+  fame: 0,
 });
 const stop = (x: number) => ({ at: [x, 0] as const }) as { at: [number, number] };
 

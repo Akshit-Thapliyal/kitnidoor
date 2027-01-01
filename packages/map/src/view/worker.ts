@@ -4,24 +4,27 @@ import {
   type Bits,
   type Grey,
   type Heights,
-  type MapLine,
   type MapName,
+  type NamedWay,
 } from '../format.ts';
 import {
+  areaMesh,
   boxMesh,
   buildingMesh,
   lineMesh,
   reliefPicture,
   treeMesh,
+  type AreaMesh,
   type BuildingMesh,
   type LineMesh,
 } from '../mesh.ts';
+import { boxAround } from '../polygon.ts';
 import type { Point } from '../projection.ts';
 import { BLOCKS_M } from '../tiles.ts';
 
 export type Wanted =
   | { kind: 'base' | 'fine'; steepness: number }
-  | { kind: 'picture' }
+  | { kind: 'picture' | 'cover' }
   | { kind: 'streets' }
   | { kind: 'block' };
 export type Request = Wanted & { key: string; url: string };
@@ -35,8 +38,9 @@ export interface BasePart {
   glow: Grey;
   blocks: Bits;
   lines: LineMesh;
-  /** The main roads again, for the cars. */
-  roads: MapLine[];
+  areas: AreaMesh;
+  /** Lines to write names along. */
+  ways: NamedWay[];
   names: MapName[];
 }
 export interface FinePart {
@@ -49,6 +53,11 @@ export interface PicturePart {
   /** The picture and smaller copies of it, for the parts that lie far away. */
   sizes: ImageBitmap[];
 }
+/** How much wood, town and bare ground there is, as red, green and blue. */
+export interface CoverPart {
+  kind: 'cover';
+  picture: ImageBitmap;
+}
 export interface StreetsPart {
   kind: 'streets';
   lines: LineMesh;
@@ -59,8 +68,10 @@ export interface BlockPart {
   boxes: Uint8Array;
   buildings: BuildingMesh;
   trees: Uint8Array;
+  /** A rectangle around every house, for the shade at its foot. */
+  foots: Uint8Array;
 }
-export type Part = BasePart | FinePart | PicturePart | StreetsPart | BlockPart;
+export type Part = BasePart | CoverPart | FinePart | PicturePart | StreetsPart | BlockPart;
 export type Answer = { key: string } & ({ part: Part } | { problem: string });
 
 export const PICTURE_SIZES = [512, 256, 128, 64];
@@ -76,6 +87,8 @@ async function loadPart(url: string) {
   const unpacked = body.pipeThrough(new DecompressionStream('gzip'));
   return decodePart(new Uint8Array(await new Response(unpacked).arrayBuffer()));
 }
+
+const steepnessOf = (request: Request) => ('steepness' in request ? request.steepness : 1);
 
 async function prepare(request: Request): Promise<[Part, Transferable[]]> {
   const { kind, url } = request;
@@ -95,6 +108,11 @@ async function prepare(request: Request): Promise<[Part, Transferable[]]> {
     );
     return [{ kind, sizes }, sizes];
   }
+  if (kind === 'cover') {
+    const blob = await (await load(url)).blob();
+    const picture = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
+    return [{ kind, picture }, [picture]];
+  }
   const part = await loadPart(url);
   if (kind === 'streets') {
     const lines = lineMesh(part.lines);
@@ -104,31 +122,34 @@ async function prepare(request: Request): Promise<[Part, Transferable[]]> {
     const boxes = boxMesh(part.boxes, part.origin, BLOCKS_M);
     const buildings = buildingMesh(part.buildings, part.origin);
     const trees = part.trees ? treeMesh(part.trees, BLOCKS_M) : new Uint8Array(0);
+    const around = part.buildings.map(({ heightM, ring }) => ({ ...boxAround(ring), heightM }));
+    const foots = boxMesh([...part.boxes, ...around], part.origin, BLOCKS_M);
     return [
-      { kind, origin: part.origin, boxes, buildings, trees },
-      [boxes.buffer, buildings.corners.buffer, buildings.triangles.buffer, trees.buffer],
+      { kind, origin: part.origin, boxes, buildings, trees, foots },
+      [boxes.buffer, buildings.corners.buffer, trees.buffer, foots.buffer],
     ];
   }
   const near = part.heights.at(-1);
   if (!near) throw new Error('The map file has no ground');
-  const nearRelief = reliefPicture(near, request.steepness);
+  const nearRelief = reliefPicture(near, steepnessOf(request));
   if (kind === 'fine') {
     return [{ kind, near, nearRelief }, [near.metres.buffer, nearRelief.buffer]];
   }
   const [far] = part.heights;
-  const { glow, blocks, names } = part;
+  const { glow, blocks, names, ways } = part;
   if (!far || !glow || !blocks) throw new Error('The map file is not complete');
-  const farRelief = reliefPicture(far, request.steepness);
+  const farRelief = reliefPicture(far, steepnessOf(request));
   const lines = lineMesh(part.lines);
-  const roads = part.lines.filter((line) => !['river', 'rail'].includes(line.kind));
+  const areas = areaMesh(part.areas);
   return [
-    { kind, far, near, farRelief, nearRelief, glow, blocks, lines, roads, names },
+    { kind, far, near, farRelief, nearRelief, glow, blocks, lines, areas, ways, names },
     [
       far.metres.buffer,
       near.metres.buffer,
       farRelief.buffer,
       nearRelief.buffer,
       lines.segments.buffer,
+      areas.corners.buffer,
     ],
   ];
 }

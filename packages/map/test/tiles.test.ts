@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import type { MapLine } from '../src/format.ts';
 import {
   cornerOf,
   cutDistanceM,
@@ -10,7 +9,6 @@ import {
   WORLD_M,
   type Tile,
 } from '../src/tiles.ts';
-import { NUMBERS_PER_CAR, Traffic } from '../src/traffic.ts';
 
 describe('ground tiles', () => {
   const all = (eye: [number, number], upM: number) => groundTiles(eye, upM, () => true);
@@ -63,54 +61,5 @@ describe('ground tiles', () => {
     expect(hasPicture({ level: 3, x: 0, y: 0 })).toBe(false);
     expect(hasPicture({ level: 2, x: 0, y: 0 })).toBe(true);
     expect(cutDistanceM(3)).toBe(2 * cutDistanceM(4));
-  });
-});
-
-describe('cars', () => {
-  const lines: MapLine[] = [
-    {
-      kind: 'primary',
-      points: [
-        [0, 0],
-        [1000, 0],
-      ],
-    },
-    {
-      kind: 'primary',
-      points: [
-        [1000, 0],
-        [1000, 1000],
-      ],
-    },
-    {
-      kind: 'street',
-      points: [
-        [0, 0],
-        [0, 1000],
-      ],
-    },
-  ];
-  /** Always the same "random" numbers, so that a failure can be repeated. */
-  const dice = () => {
-    let seed = 7;
-    return () => (seed = (seed * 16_807) % 2_147_483_647) / 2_147_483_647;
-  };
-
-  it('stay on the main roads, left of the middle, however long they drive', () => {
-    const traffic = new Traffic(lines, dice());
-    for (let moment = 0; moment < 400; moment++) {
-      const cars = traffic.step(0.5, 500, 500, 2000, 30);
-      expect(cars).toHaveLength(30 * NUMBERS_PER_CAR);
-      for (let at = 0; at < cars.length; at += NUMBERS_PER_CAR) {
-        const [x = 0, y = 0, dx = 0, dy = 0] = cars.subarray(at, at + 4);
-        const isFirst = Math.abs(dy) < 0.01;
-        const aside = isFirst ? y * dx : (1000 - x) * dy;
-        expect(aside).toBeCloseTo(3.6, 1);
-      }
-    }
-  });
-  it('do nothing where there are no roads', () => {
-    expect(new Traffic(lines, dice()).step(1, 90_000, 0, 1000, 20)).toHaveLength(0);
-    expect(new Traffic([], dice()).step(1, 0, 0, 1000, 20)).toHaveLength(0);
   });
 });

@@ -1,3 +1,4 @@
+export * from './alongLine.ts';
 export * from './bytes.ts';
 export * from './camera.ts';
 export * from './format.ts';
@@ -8,4 +9,3 @@ export * from './polygon.ts';
 export * from './projection.ts';
 export * from './sun.ts';
 export * from './tiles.ts';
-export * from './traffic.ts';

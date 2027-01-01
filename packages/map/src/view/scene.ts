@@ -5,6 +5,7 @@ import {
   BYTES_PER_BOX,
   BYTES_PER_TREE,
   CHUNKS_ACROSS,
+  NUMBERS_PER_AREA_CORNER,
   NUMBERS_PER_CORNER,
   NUMBERS_PER_SEGMENT,
   type Chunk,
@@ -24,47 +25,63 @@ import {
   tileSizeM,
   type Tile,
 } from '../tiles.ts';
-import { NUMBERS_PER_CAR, Traffic } from '../traffic.ts';
-import { bufferOf, heightsOf, pictureOf, Program, type Uniform } from './gl.ts';
+import { bufferOf, heightsOf, imageOf, pictureOf, Program, Shade, type Uniform } from './gl.ts';
 import type { Light } from './light.ts';
 import { Pictures, pictureTileOf } from './pictures.ts';
 import {
-  BOX_TRIANGLES,
+  ALL_CORNERS,
+  AREAS,
+  BOX_SHADES,
   BOXES,
+  BUILDING_SHADES,
   BUILDINGS,
-  CARS,
+  FOOTS,
   GROUND,
   LINES,
   PATHS,
-  SHADOW_FRAGMENT,
+  ROOF_CORNERS,
   SKY,
-  TREE_TRIANGLES,
+  TREE_SHADES,
   TREES,
   VEIL,
 } from './shaders.ts';
 import type { BasePart, BlockPart, FinePart, Part, Request } from './worker.ts';
 
 /** Which place of the graphics card holds which picture. */
-const UNITS = { farHeights: 0, nearHeights: 1, farRelief: 2, nearRelief: 3, glow: 4, pictures: 5 };
+const UNITS = {
+  farHeights: 0,
+  nearHeights: 1,
+  farRelief: 2,
+  nearRelief: 3,
+  glow: 4,
+  pictures: 5,
+  nearCover: 6,
+  farCover: 7,
+  shade: 8,
+};
 const QUADS = 32;
 const NUMBERS_PER_TILE = 8;
 const MOST_TILES = 600;
-const CAR_TRIANGLES = BOX_TRIANGLES;
 
-type ColourKey = 'trunk' | 'major' | 'street' | 'water' | 'casing';
-/** Width in metres, the least width in pixels, and which colour. */
-const LINE_STYLES: Record<LineKind, [widthM: number, leastPx: number, colour: ColourKey]> = {
-  trunk: [18, 2.6, 'trunk'],
-  primary: [14, 2.2, 'major'],
-  secondary: [11.5, 1.8, 'major'],
-  tertiary: [8.5, 1.5, 'street'],
-  street: [5.6, 1.1, 'street'],
-  service: [3.6, 1, 'street'],
-  path: [1.8, 1, 'street'],
-  river: [16, 1.6, 'water'],
-  stream: [4, 1, 'water'],
-  rail: [4, 1.5, 'casing'],
+/** Width in metres, and the least width in pixels. */
+const LINE_WIDTHS: Record<LineKind, [widthM: number, leastPx: number]> = {
+  trunk: [17, 2.7],
+  primary: [14, 2.3],
+  secondary: [12, 1.9],
+  tertiary: [9, 1.7],
+  street: [6.4, 1.6],
+  service: [4, 1.5],
+  path: [1.6, 1.2],
+  river: [16, 1.5],
+  stream: [3.5, 1],
+  rail: [5, 4.4],
 };
+/** From above, outlines of houses fade out between these heights. Higher, they would be dust. */
+const OUTLINES_M = [2000, 2900] as const;
+/** Closer than this, roofs show the small rooms over their stairs. */
+const STAIRS_M = 1100;
+
+const COVERS = ['cover/near', 'cover/far'];
 
 /** How much a device can draw. */
 export interface Power {
@@ -72,21 +89,22 @@ export interface Power {
   housesM: number;
   treesM: number;
   streetsM: number;
-  cars: number;
+  /** Pixels along each side of the picture of shadows. */
+  shade: number;
 }
 export const STRONG: Power = {
   pictureLayers: 110,
   housesM: 6500,
   treesM: 2600,
   streetsM: 15_000,
-  cars: 700,
+  shade: 2048,
 };
 export const LIGHT: Power = {
   pictureLayers: 56,
   housesM: 4200,
   treesM: 1300,
   streetsM: 10_000,
-  cars: 260,
+  shade: 1024,
 };
 /** Without a graphics card, the processor draws every pixel by itself. */
 export const WEAK: Power = {
@@ -94,7 +112,7 @@ export const WEAK: Power = {
   housesM: 1500,
   treesM: 450,
   streetsM: 5000,
-  cars: 0,
+  shade: 512,
 };
 export function powerOf(gl: WebGL2RenderingContext): Power {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -108,8 +126,6 @@ export interface Look {
   /** 0 is the drawn map, 1 the satellite picture. */
   photo: number;
   seconds: number;
-  passedS: number;
-  hasTraffic: boolean;
   isCalm: boolean;
   /** 0 to 1: how quiet the map is under the lines on it. */
   quiet: number;
@@ -131,6 +147,14 @@ interface DrawnPath {
   lengthM: number;
   startedAt: number;
 }
+/** Houses rise out of the ground in this time. */
+const GROWS_MS = 600;
+interface SunView {
+  matrix: Float32Array;
+  from: Vector;
+  /** Half of the side of the square with shadows. 0 if there are none. */
+  reachM: number;
+}
 interface DrawnFlow {
   colour: [number, number, number];
   widthPx: number;
@@ -138,17 +162,23 @@ interface DrawnFlow {
   shape: WebGLVertexArrayObject;
   count: number;
 }
+/** From further away shadows are smaller than a pixel. */
+const MOST_SHADE_M = 7000;
 const NUMBERS_PER_PATH_PIECE = 5;
 /** A route draws itself from start to end in this time. */
 const PATH_GROWS_MS = 900;
 /** Longer pieces are cut, so that the path follows the hills. */
 const LONGEST_PATH_PIECE_M = 60;
 
+type Seen = readonly { block: Block; awayM: number }[];
 interface Block {
   origin: Point;
   boxes: { shape: WebGLVertexArrayObject; count: number };
   buildings: { shape: WebGLVertexArrayObject; count: number };
   trees: { shape: WebGLVertexArrayObject; count: number };
+  foots: { shape: WebGLVertexArrayObject; count: number };
+  /** How many of the corners of the buildings belong to roofs. They come first. */
+  roofCorners: number;
   buffers: WebGLBuffer[];
   arrivedAt: number;
 }
@@ -164,13 +194,13 @@ export class Scene {
   readonly #mainLines: Lines;
   readonly #streets = new Map<string, Lines>();
   readonly #blocks = new Map<string, Block>();
-  readonly #traffic: Traffic;
+  readonly #areas: { shape: WebGLVertexArrayObject; chunks: readonly Chunk[] };
+  readonly #shade: Shade;
+  /** For what the shadows were drawn. They are drawn again when it changes. */
+  #shadeKey = '';
   readonly #tileShape: WebGLVertexArrayObject;
   readonly #tileBuffer: WebGLBuffer;
   readonly #tileNumbers = new Float32Array(MOST_TILES * NUMBERS_PER_TILE);
-  readonly #carShape: WebGLVertexArrayObject;
-  readonly #carBuffer: WebGLBuffer;
-  readonly #cornerBuffers: { box: WebGLBuffer; tree: WebGLBuffer };
   /** Lowest and highest ground in a tile. */
   readonly #heights = new Map<string, [low: number, high: number]>();
   #paths: DrawnPath[] = [];
@@ -178,6 +208,7 @@ export class Scene {
   #tiles: Tile[] = [];
   #nearTextures: WebGLTexture[] = [];
   #isFine = false;
+  readonly #covers = new Set<string>();
 
   constructor(gl: WebGL2RenderingContext, base: BasePart, steepness: number, power: Power) {
     this.#gl = gl;
@@ -190,18 +221,22 @@ export class Scene {
       veil: new Program(gl, VEIL.vertex, VEIL.fragment),
       lines: new Program(gl, LINES.vertex, LINES.fragment),
       paths: new Program(gl, PATHS.vertex, PATHS.fragment),
+      areas: new Program(gl, AREAS.vertex, AREAS.fragment),
       boxes: new Program(gl, BOXES.vertex, BOXES.fragment),
       buildings: new Program(gl, BUILDINGS.vertex, BUILDINGS.fragment),
+      foots: new Program(gl, FOOTS.vertex, FOOTS.fragment),
       trees: new Program(gl, TREES.vertex, TREES.fragment),
-      cars: new Program(gl, CARS.vertex, CARS.fragment),
-      boxShadows: new Program(gl, BOXES.vertex, SHADOW_FRAGMENT),
-      buildingShadows: new Program(gl, BUILDINGS.vertex, SHADOW_FRAGMENT),
-      treeShadows: new Program(gl, TREES.vertex, SHADOW_FRAGMENT),
+      boxShades: new Program(gl, BOX_SHADES.vertex, BOX_SHADES.fragment),
+      buildingShades: new Program(gl, BUILDING_SHADES.vertex, BUILDING_SHADES.fragment),
+      treeShades: new Program(gl, TREE_SHADES.vertex, TREE_SHADES.fragment),
     };
     heightsOf(gl, UNITS.farHeights, base.far.size, base.far.metres);
     pictureOf(gl, UNITS.farRelief, base.far.size, base.farRelief);
     pictureOf(gl, UNITS.glow, base.glow.size, base.glow.pixels);
     this.#showNear(base);
+    imageOf(gl, UNITS.nearCover, null);
+    imageOf(gl, UNITS.farCover, null);
+    this.#shade = new Shade(gl, UNITS.shade, power.shade);
     this.#pictures = new Pictures(gl, UNITS.pictures, power.pictureLayers);
 
     this.#tileShape = gl.createVertexArray();
@@ -210,19 +245,13 @@ export class Scene {
     this.#attribute(0, 4, gl.FLOAT, false, 32, 0, 1);
     this.#attribute(1, 4, gl.FLOAT, false, 32, 16, 1);
     bufferOf(gl, gl.ELEMENT_ARRAY_BUFFER, gridTriangles(QUADS));
-    this.#carShape = gl.createVertexArray();
-    gl.bindVertexArray(this.#carShape);
-    this.#carBuffer = bufferOf(gl, gl.ARRAY_BUFFER, new Float32Array(power.cars * NUMBERS_PER_CAR));
-    this.#attribute(0, 4, gl.FLOAT, false, NUMBERS_PER_CAR * 4, 0, 1);
-    this.#attribute(1, 1, gl.FLOAT, false, NUMBERS_PER_CAR * 4, 16, 1);
-    bufferOf(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(CAR_TRIANGLES));
+    const areas = gl.createVertexArray();
+    gl.bindVertexArray(areas);
+    bufferOf(gl, gl.ARRAY_BUFFER, base.areas.corners);
+    this.#attribute(0, 3, gl.FLOAT, false, NUMBERS_PER_AREA_CORNER * 4, 0, 0);
     gl.bindVertexArray(null);
-    this.#cornerBuffers = {
-      box: bufferOf(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(BOX_TRIANGLES)),
-      tree: bufferOf(gl, gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(TREE_TRIANGLES)),
-    };
+    this.#areas = { shape: areas, chunks: base.areas.chunks };
     this.#mainLines = this.#linesOf(base.lines);
-    this.#traffic = new Traffic(base.roads);
   }
 
   // --- Parts that arrive ---
@@ -230,8 +259,15 @@ export class Scene {
   add(key: string, part: Part, now: number): void {
     if (part.kind === 'picture') this.#pictures.add(key, part.sizes, now);
     else if (part.kind === 'streets') this.#streets.set(key, this.#linesOf(part.lines));
-    else if (part.kind === 'block') this.#blocks.set(key, this.#blockOf(part, now));
-    else if (part.kind === 'fine') {
+    else if (part.kind === 'block') {
+      this.#blocks.set(key, this.#blockOf(part, now));
+      this.#shadeKey = '';
+    } else if (part.kind === 'cover') {
+      const unit = key === COVERS[0] ? UNITS.nearCover : UNITS.farCover;
+      imageOf(this.#gl, unit, part.picture);
+      part.picture.close();
+      this.#covers.add(key);
+    } else if (part.kind === 'fine') {
       this.#isFine = true;
       this.#showNear(part);
       this.#heights.clear();
@@ -272,35 +308,35 @@ export class Scene {
     return { shape, buffer, chunks };
   }
 
-  #blockOf({ origin, boxes, buildings, trees }: BlockPart, now: number): Block {
+  #blockOf(part: BlockPart, now: number): Block {
     const gl = this.#gl;
-    const shapeOf = (corners: WebGLBuffer | null, data: Uint8Array | Float32Array) => {
+    const buffers: WebGLBuffer[] = [];
+    const shapeOf = (data: Uint8Array | Float32Array) => {
       const shape = gl.createVertexArray();
       gl.bindVertexArray(shape);
-      const buffer = bufferOf(gl, gl.ARRAY_BUFFER, data);
-      if (corners) gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, corners);
-      return { shape, buffer };
+      buffers.push(bufferOf(gl, gl.ARRAY_BUFFER, data));
+      return shape;
     };
-    const box = shapeOf(this.#cornerBuffers.box, boxes);
-    this.#attribute(0, 2, gl.UNSIGNED_SHORT, true, BYTES_PER_BOX, 0, 1);
-    this.#attribute(1, 2, gl.UNSIGNED_SHORT, false, BYTES_PER_BOX, 4, 1);
-    this.#attribute(2, 4, gl.UNSIGNED_BYTE, true, BYTES_PER_BOX, 8, 1);
-    const tree = shapeOf(this.#cornerBuffers.tree, trees);
+    const boxesOf = (data: Uint8Array) => {
+      const shape = shapeOf(data);
+      this.#attribute(0, 2, gl.UNSIGNED_SHORT, true, BYTES_PER_BOX, 0, 1);
+      this.#attribute(1, 2, gl.UNSIGNED_SHORT, false, BYTES_PER_BOX, 4, 1);
+      this.#attribute(2, 4, gl.UNSIGNED_BYTE, true, BYTES_PER_BOX, 8, 1);
+      return { shape, count: data.length / BYTES_PER_BOX };
+    };
+    const boxes = boxesOf(part.boxes);
+    const foots = boxesOf(part.foots);
+    const trees = { shape: shapeOf(part.trees), count: part.trees.length / BYTES_PER_TREE };
     this.#attribute(0, 2, gl.UNSIGNED_SHORT, true, BYTES_PER_TREE, 0, 1);
     this.#attribute(1, 2, gl.UNSIGNED_BYTE, true, BYTES_PER_TREE, 4, 1);
-    const building = shapeOf(null, buildings.corners);
-    this.#attribute(0, 3, gl.FLOAT, false, NUMBERS_PER_CORNER * 4, 0, 0);
-    this.#attribute(1, 3, gl.FLOAT, false, NUMBERS_PER_CORNER * 4, 12, 0);
-    const triangles = bufferOf(gl, gl.ELEMENT_ARRAY_BUFFER, buildings.triangles);
+    const { corners, roofCorners } = part.buildings;
+    const buildings = { shape: shapeOf(corners), count: corners.length / NUMBERS_PER_CORNER };
+    for (const at of [0, 1, 2]) {
+      this.#attribute(at, 3, gl.FLOAT, false, NUMBERS_PER_CORNER * 4, at * 12, 0);
+    }
     gl.bindVertexArray(null);
-    return {
-      origin,
-      boxes: { shape: box.shape, count: boxes.length / BYTES_PER_BOX },
-      trees: { shape: tree.shape, count: trees.length / BYTES_PER_TREE },
-      buildings: { shape: building.shape, count: buildings.triangles.length },
-      buffers: [box.buffer, tree.buffer, building.buffer, triangles],
-      arrivedAt: now,
-    };
+    const { origin } = part;
+    return { origin, boxes, buildings, trees, foots, roofCorners, buffers, arrivedAt: now };
   }
 
   /** Shows these ways instead of the ones before. A way that was there already does not grow again. */
@@ -358,11 +394,15 @@ export class Scene {
   // --- What the picture needs ---
 
   /** Everything that is missing for this picture, the most important first. */
-  wanted(lens: Lens, now: number, urlOf: (name: string) => string): Request[] {
+  wanted(lens: Lens, now: number, hasPhotos: boolean, urlOf: (name: string) => string): Request[] {
     const requests: (Request & { order: number })[] = [];
+    for (const [order, key] of COVERS.entries()) {
+      if (this.#covers.has(key)) continue;
+      requests.push({ kind: 'cover', key, url: urlOf(`${key}.webp`), order });
+    }
     // Large tiles first: something blurred is better than nothing.
     const pictures = new Map<string, number>();
-    for (const tile of this.#tiles) {
+    for (const tile of hasPhotos ? this.#tiles : []) {
       for (let wanted = pictureTileOf(tile); wanted.level >= 0; wanted = parentOf(wanted)) {
         const key = keyOf(wanted);
         if (pictures.has(key)) break;
@@ -423,7 +463,7 @@ export class Scene {
         gl.deleteVertexArray(part.shape);
       } else {
         for (const buffer of part.buffers) gl.deleteBuffer(buffer);
-        for (const { shape } of [part.boxes, part.buildings, part.trees]) {
+        for (const { shape } of [part.boxes, part.buildings, part.trees, part.foots]) {
           gl.deleteVertexArray(shape);
         }
       }
@@ -454,6 +494,14 @@ export class Scene {
     return lens.sees(middle, [sizeM / 2, sizeM / 2, (high - low) / 2]);
   }
 
+  /** A line belongs to the square where it starts, and may leave it. So each reaches a bit further. */
+  #seesChunk(lens: Lens, { x, y }: Pick<Chunk, 'x' | 'y'>, further: number): boolean {
+    const half = DETAIL_M / CHUNKS_ACROSS / 2;
+    const [low, high] = this.#heightsOf(`lines/${x}-${y}`, x, y, half);
+    const reach = half * further;
+    return lens.sees([x, y, (low + high) / 2], [reach, reach, (high - low) / 2]);
+  }
+
   #heightsOf(key: string, x: number, y: number, halfM: number): [low: number, high: number] {
     const known = this.#heights.get(key);
     if (known) return known;
@@ -477,10 +525,12 @@ export class Scene {
     const gl = this.#gl;
     const { light, ratio } = look;
     const { eye } = lens;
-    // How straight the view looks down: 1 up to 12 degrees of tilt, 0 from 45 on.
-    const plain = Math.min(1, Math.max(0, (-lens.forward[2] - 0.707) / (0.978 - 0.707)));
+    // Straight from above this is a flat map. Houses rise while the view tilts from 4 to 28 degrees.
+    const pitchDeg = (Math.acos(Math.min(1, -lens.forward[2])) * 180) / Math.PI;
+    const lean = Math.min(1, Math.max(0, (pitchDeg - 4) / 24));
+    const rise = lean * lean * (3 - 2 * lean);
     const eyeUpM = Math.max(1, eye[2] - this.ground.heightAt(eye[0], eye[1]));
-    const [sunX, sunY, sunZ] = light.towards;
+    const sun = this.#sunView(lens, light, rise);
     const shared: Record<string, Uniform> = {
       uMatrix: lens.matrix,
       uEye: eye,
@@ -496,13 +546,31 @@ export class Scene {
       uAmbient: light.ambient,
       uSkyLow: light.skyLow,
       uSkyTop: light.skyTop,
-      uValley: light.valley,
-      uForest: light.forest,
+      uOpen: light.open,
       uTown: light.town,
+      uWood: light.wood,
+      uBare: light.bare,
+      uSnow: light.snow,
+      uContour: light.contour,
+      uHouse: light.house,
+      uHouseEdge: light.houseEdge,
+      uWall: light.wall,
+      uRoof: light.roof,
+      uLeaf: light.leaf,
+      uLamp: light.lamp,
+      uInkSoft: light.inkSoft,
+      uAreas: light.areas.flat(),
+      uRoads: light.roads.flat(),
+      uSides: light.sides.flat(),
       uSeconds: look.seconds,
       uSteepness: look.steepness,
-      uPlain: plain,
-      uCalmSky: 1 - plain * (1 - look.photo) * 0.7,
+      uRise: rise,
+      uShadeMatrix: sun.matrix,
+      uShadeFrom: sun.from,
+      uShadeM: sun.reachM,
+      uShade: UNITS.shade,
+      uNearCover: UNITS.nearCover,
+      uFarCover: UNITS.farCover,
       uPhoto: look.photo,
       uFocal: lens.focalPx * ratio,
       uPixel: ratio,
@@ -514,38 +582,104 @@ export class Scene {
       uPictures: UNITS.pictures,
       uQuads: QUADS,
       uEyeUp: eyeUpM,
-      uShadow: [(-sunX / sunZ) * look.steepness, (-sunY / sunZ) * look.steepness],
       uTileM: BLOCKS_M,
     };
+    const blocks: Seen = [...this.#blocks]
+      .flatMap(([key, block]) => {
+        const [x = 0, y = 0] = key.slice(7).split('-').map(Number);
+        if (!this.#seesSquare(lens, x, y, BLOCKS_M)) return [];
+        return [{ block, awayM: this.#squareAwayM(lens, x, y, BLOCKS_M) }];
+      })
+      .sort((a, b) => a.awayM - b.awayM);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    if (sun.reachM > 0) this.#drawShade(shared, sun, now);
     gl.enable(gl.CULL_FACE);
     gl.clear(gl.DEPTH_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
 
     this.#drawGround(shared, lens, eyeUpM, now);
     gl.disable(gl.CULL_FACE);
-    this.#drawLines(shared, lens, light, look.photo);
-
-    const blocks = [...this.#blocks].flatMap(([key, block]) => {
-      const [x = 0, y = 0] = key.slice(7).split('-').map(Number);
-      if (!this.#seesSquare(lens, x, y, BLOCKS_M)) return [];
-      return [{ block, awayM: this.#squareAwayM(lens, x, y, BLOCKS_M) }];
-    });
-    blocks.sort((a, b) => a.awayM - b.awayM);
-    if (light.darkness < 0.9) this.#drawBlocks(shared, blocks, now, true);
+    this.#drawAreas(shared, lens);
+    // On the flat map streets lie over the outlines of houses, as on paper.
+    if (rise === 0) this.#drawHouses(shared, blocks, now, eyeUpM);
+    this.#drawLines(shared, lens);
+    if (rise > 0) this.#drawFoots(shared, blocks, now);
     if (look.quiet > 0) this.#drawVeil(light, look.quiet);
     this.#drawPaths(shared, light, now, look.isCalm, false);
-    gl.enable(gl.CULL_FACE);
-    this.#drawBlocks(shared, blocks, now, false);
-    if (look.hasTraffic) this.#drawCars(shared, lens, eyeUpM, look.passedS);
-
-    gl.disable(gl.CULL_FACE);
-    this.#drawPaths(shared, light, now, look.isCalm, true);
+    if (rise > 0) {
+      this.#drawHouses(shared, blocks, now, null);
+      this.#drawTrees(shared, blocks);
+      this.#drawPaths(shared, light, now, look.isCalm, true);
+    }
     this.#programs.sky.use(shared);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /**
+   * The world as the sun sees it: a box around the place that the reader looks at. Its steps are as
+   * large as one pixel of the shadow picture, or the edges of shadows would crawl.
+   */
+  #sunView(lens: Lens, light: Light, rise: number): SunView {
+    const middle = lens.onGround(lens.width / 2, lens.height * 0.55, this.ground);
+    const reachM = middle
+      ? Math.hypot(...middle.map((value, axis) => value - (lens.eye[axis] ?? 0))) * 1.25
+      : 0;
+    if (!middle || rise === 0 || reachM > MOST_SHADE_M || light.darkness > 0.85) {
+      return { matrix: new Float32Array(16), from: [0, 0, 0], reachM: 0 };
+    }
+    // Only a few sizes, so that a slow zoom does not draw the shadows anew all the time.
+    const sizeM = 2 ** (Math.ceil(Math.log2(reachM) * 4) / 4);
+    const [tx, ty, tz] = light.towards;
+    const flat = Math.hypot(tx, ty);
+    const side: Vector = [-ty / flat, tx / flat, 0];
+    const up: Vector = [-tz * (tx / flat), -tz * (ty / flat), flat];
+    const stepM = (sizeM * 2) / this.#shade.size;
+    const snap = (axis: Vector) => {
+      const along = middle[0] * axis[0] + middle[1] * axis[1] + middle[2] * axis[2];
+      const loose = stepM * 64;
+      return Math.round(along / loose) * loose - along;
+    };
+    const axes = [side, up, light.towards];
+    const from = middle.map((value, axis) =>
+      axes.reduce((sum, one) => sum + (one[axis] ?? 0) * snap(one), value),
+    ) as Vector;
+    const deepM = sizeM * 2.5;
+    const matrix = new Float32Array(16);
+    for (const axis of [0, 1, 2] as const) {
+      matrix[axis * 4] = side[axis] / sizeM;
+      matrix[axis * 4 + 1] = up[axis] / sizeM;
+      matrix[axis * 4 + 2] = -light.towards[axis] / deepM;
+    }
+    matrix[15] = 1;
+    return { matrix, from, reachM: sizeM };
+  }
+
+  #drawShade(shared: Record<string, Uniform>, sun: SunView, now: number): void {
+    const isGrowing = this.isGrowing(now);
+    const key = [...sun.from.map(Math.round), sun.reachM, shared['uRise'], ...sun.matrix.slice(8)];
+    if (!isGrowing && key.join() === this.#shadeKey) return;
+    this.#shadeKey = isGrowing ? '' : key.join();
+    const reachM = sun.reachM * 1.45 + BLOCKS_M;
+    const blocks = [...this.#blocks.values()]
+      .filter(
+        ({ origin: [x, y] }) =>
+          Math.hypot(x + BLOCKS_M / 2 - sun.from[0], y + BLOCKS_M / 2 - sun.from[1]) < reachM,
+      )
+      .map((block) => ({ block, awayM: 0 }));
+    const { boxShades, buildingShades, treeShades } = this.#programs;
+    this.#shade.draw(() => {
+      // A program must not read the picture that it draws.
+      const values = { ...shared, uShadeM: 0, uReachM: 1e9, uIsStairs: 0 };
+      boxShades.use(values);
+      this.#eachHouse(blocks, now, boxShades, buildingShades, values, true);
+      if (sun.reachM > 2200) return;
+      treeShades.use({ ...values, uReachM: this.#power.treesM });
+      this.#eachTree(blocks, treeShades);
+    });
   }
 
   #drawGround(shared: Record<string, Uniform>, lens: Lens, eyeUpM: number, now: number): void {
@@ -583,37 +717,44 @@ export class Scene {
     gl.drawElementsInstanced(gl.TRIANGLES, QUADS * QUADS * 6, gl.UNSIGNED_SHORT, 0, count);
   }
 
-  #drawLines(shared: Record<string, Uniform>, lens: Lens, light: Light, photo: number): void {
+  #drawAreas(shared: Record<string, Uniform>, lens: Lens): void {
     const gl = this.#gl;
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
-    const solid = 1 - photo * 0.35;
-    for (const isCasing of [true, false]) {
+    this.#programs.areas.use(shared);
+    gl.bindVertexArray(this.#areas.shape);
+    for (const chunk of this.#areas.chunks) {
+      if (this.#seesChunk(lens, chunk, 1.1)) gl.drawArrays(gl.TRIANGLES, chunk.first, chunk.count);
+    }
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+
+  #drawLines(shared: Record<string, Uniform>, lens: Lens): void {
+    const gl = this.#gl;
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    const half = DETAIL_M / CHUNKS_ACROSS / 2;
+    const seen = [...this.#streets.values(), this.#mainLines].map((lines) => {
+      const isMain = lines === this.#mainLines;
+      const chunks = lines.chunks.filter(({ x, y }) => {
+        const awayM = Math.hypot(x - lens.eye[0], y - lens.eye[1], lens.eye[2] - 900);
+        if (!isMain && awayM > this.#power.streetsM + half) return false;
+        return this.#seesChunk(lens, { x, y }, isMain ? 1.8 : 1.3);
+      });
+      return { lines, chunks };
+    });
+    // All edges first, then all roads. So streets open into each other where they meet.
+    for (const isSide of [1, 0]) {
       this.#programs.lines.use({
         ...shared,
-        uCasing: isCasing ? 1 : 0,
-        uStyles: LINE_KINDS.flatMap((kind) => {
-          const [, , colour] = LINE_STYLES[kind];
-          const isWater = colour === 'water';
-          if (isCasing) return [...light.casing, isWater ? 0 : 0.6 * solid];
-          return [...light[colour], isWater ? 0.8 * solid : solid];
-        }),
-        uWidths: LINE_KINDS.flatMap((kind) => LINE_STYLES[kind].slice(0, 2) as number[]),
+        uIsSide: isSide,
+        uWidths: LINE_KINDS.flatMap((kind) => LINE_WIDTHS[kind]),
       });
-      for (const lines of [...this.#streets.values(), this.#mainLines]) {
+      for (const { lines, chunks } of seen) {
         gl.bindVertexArray(lines.shape);
         gl.bindBuffer(gl.ARRAY_BUFFER, lines.buffer);
-        const isMain = lines === this.#mainLines;
-        const half = DETAIL_M / CHUNKS_ACROSS / 2;
-        for (const { x, y, first, count } of lines.chunks) {
-          const awayM = Math.hypot(x - lens.eye[0], y - lens.eye[1], lens.eye[2] - 900);
-          if (!isMain && awayM > this.#power.streetsM + half) continue;
-          const [low, high] = this.#heightsOf(`lines/${x}-${y}`, x, y, half);
-          const middle: Vector = [x, y, (low + high) / 2];
-          // A line belongs to the square where it starts, and may leave it.
-          const reach = half * (isMain ? 1.8 : 1.3);
-          if (!lens.sees(middle, [reach, reach, (high - low) / 2])) continue;
+        for (const { first, count } of chunks) {
           const bytes = NUMBERS_PER_SEGMENT * 4;
           for (const at of [0, 1, 2]) {
             this.#attribute(at, 2, gl.FLOAT, false, bytes, first * bytes + at * 8, 1);
@@ -632,8 +773,8 @@ export class Scene {
     const isDark = light.darkness > 0.5;
     gl.disable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
-    const colour = isDark ? [0.02, 0.09, 0.12] : [0.95, 0.96, 0.94];
-    this.#programs.veil.use({ uColour: [...colour, quiet * (isDark ? 0.68 : 0.42)] });
+    const colour = isDark ? [0.03, 0.08, 0.1] : [0.97, 0.97, 0.95];
+    this.#programs.veil.use({ uColour: [...colour, quiet * (isDark ? 0.45 : 0.4)] });
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.disable(gl.BLEND);
@@ -698,92 +839,108 @@ export class Scene {
     gl.depthMask(true);
   }
 
-  #drawBlocks(
-    shared: Record<string, Uniform>,
-    blocks: readonly { block: Block; awayM: number }[],
+  /** Hands each square of houses to the two programs: one for rectangles, one for other shapes. */
+  #eachHouse(
+    blocks: Seen,
     now: number,
-    isShadow: boolean,
+    boxes: Program,
+    buildings: Program,
+    values: Record<string, Uniform>,
+    hasWalls: boolean,
   ): void {
     const gl = this.#gl;
-    const { housesM, treesM } = this.#power;
-    if (isShadow) {
-      // The first shadow on a pixel marks it, and later ones leave it alone.
-      gl.enable(gl.BLEND);
-      gl.depthMask(false);
-      gl.enable(gl.STENCIL_TEST);
-      gl.stencilFunc(gl.EQUAL, 0, 1);
-      gl.stencilOp(gl.KEEP, gl.KEEP, gl.INCR);
-    }
-    const programs = this.#programs;
-    for (const [kind, program, reachM] of [
-      ['boxes', isShadow ? programs.boxShadows : programs.boxes, housesM],
-      ['buildings', isShadow ? programs.buildingShadows : programs.buildings, housesM],
-      ['trees', isShadow ? programs.treeShadows : programs.trees, treesM],
-    ] as const) {
-      // On the flat street map trees are only a hint of green.
-      const isPlain = Number(shared['uPlain']) > 0.5 && Number(shared['uPhoto']) < 0.5;
-      if (isShadow && kind === 'trees' && isPlain) continue;
-      // Shadows are small, so far away nobody misses them.
-      const mostM = isShadow ? Math.min(kind === 'trees' ? 900 : 3200, reachM) : reachM;
-      program.use({ ...shared, uReachM: reachM, uIsShadow: isShadow ? 1 : 0 });
-      for (const { block, awayM } of blocks) {
-        const { shape, count } = block[kind];
-        if (count === 0 || awayM > mostM) continue;
-        const grown = Math.min(1, (now - block.arrivedAt) / 700);
-        program.set({ uOrigin: block.origin, uGrown: 1 - (1 - grown) ** 3 });
+    for (const program of [boxes, buildings]) {
+      program.use(values);
+      for (const { block } of blocks) {
+        const { shape, count } = program === boxes ? block.boxes : block.buildings;
+        if (count === 0) continue;
+        program.set({ uOrigin: block.origin, uGrown: grownShare(block, now) });
         gl.bindVertexArray(shape);
-        if (kind === 'boxes') {
-          gl.drawElementsInstanced(gl.TRIANGLES, BOX_TRIANGLES.length, gl.UNSIGNED_BYTE, 0, count);
-        } else if (kind === 'buildings') {
-          gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, 0);
-        } else {
-          // They are in random order, so a part of them is a thinner wood.
-          const share = Math.min(1, Math.max(0.3, 1.15 - awayM / reachM));
-          gl.drawElementsInstanced(
-            gl.TRIANGLES,
-            TREE_TRIANGLES.length,
-            gl.UNSIGNED_BYTE,
-            0,
-            Math.floor(count * share),
-          );
-        }
+        if (program === boxes) {
+          gl.drawArraysInstanced(gl.TRIANGLES, 0, hasWalls ? ALL_CORNERS : ROOF_CORNERS, count);
+        } else gl.drawArrays(gl.TRIANGLES, 0, hasWalls ? count : block.roofCorners);
       }
-    }
-    if (isShadow) {
-      gl.disable(gl.STENCIL_TEST);
-      gl.disable(gl.BLEND);
-      gl.depthMask(true);
     }
   }
 
-  #drawCars(shared: Record<string, Uniform>, lens: Lens, eyeUpM: number, passedS: number): void {
-    if (eyeUpM > 9000) return;
+  #drawHouses(
+    shared: Record<string, Uniform>,
+    blocks: Seen,
+    now: number,
+    /** How high the reader is above the flat map. Null if the view is tilted. */
+    flatFromM: number | null,
+  ): void {
     const gl = this.#gl;
-    const middle = lens.onGround(lens.width / 2, lens.height * 0.55, this.ground);
-    const [x, y] = middle ?? lens.eye;
-    const awayM = Math.hypot(x - lens.eye[0], y - lens.eye[1], eyeUpM);
-    const radiusM = Math.min(7000, Math.max(900, awayM * 0.9));
-    const cars = this.#traffic.step(passedS, x, y, radiusM, this.#power.cars);
-    this.#programs.cars.use(shared);
-    gl.bindVertexArray(this.#carShape);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.#carBuffer);
-    gl.bufferSubData(gl.ARRAY_BUFFER, 0, cars);
-    gl.drawElementsInstanced(
-      gl.TRIANGLES,
-      CAR_TRIANGLES.length,
-      gl.UNSIGNED_BYTE,
-      0,
-      cars.length / NUMBERS_PER_CAR,
-    );
+    const isTall = flatFromM === null;
+    const share = isTall ? 1 : (OUTLINES_M[1] - flatFromM) / (OUTLINES_M[1] - OUTLINES_M[0]);
+    if (share <= 0) return;
+    const { boxes, buildings } = this.#programs;
+    const reachM = this.#power.housesM;
+    const values = { ...shared, uReachM: reachM, uIsStairs: 0, uShare: Math.min(1, share) };
+    const near = blocks.filter(({ awayM }) => awayM < reachM);
+    gl.enable(gl.BLEND);
+    if (!isTall) gl.depthMask(false);
+    this.#eachHouse(near, now, boxes, buildings, values, isTall);
+    const close = blocks.filter(({ awayM }) => awayM < STAIRS_M);
+    if (isTall && close.length > 0) {
+      boxes.use({ ...values, uReachM: STAIRS_M, uIsStairs: 1 });
+      for (const { block } of close) {
+        boxes.set({ uOrigin: block.origin, uGrown: grownShare(block, now) });
+        gl.bindVertexArray(block.boxes.shape);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, ALL_CORNERS, block.boxes.count);
+      }
+    }
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+
+  #drawFoots(shared: Record<string, Uniform>, blocks: Seen, now: number): void {
+    const gl = this.#gl;
+    const { foots } = this.#programs;
+    const reachM = this.#power.housesM;
+    gl.enable(gl.BLEND);
+    gl.depthMask(false);
+    foots.use({ ...shared, uReachM: reachM });
+    for (const { block, awayM } of blocks) {
+      if (awayM > reachM * 0.55) continue;
+      foots.set({ uOrigin: block.origin, uGrown: grownShare(block, now) });
+      gl.bindVertexArray(block.foots.shape);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, ROOF_CORNERS, block.foots.count);
+    }
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+  }
+
+  #eachTree(blocks: Seen, program: Program): void {
+    const gl = this.#gl;
+    for (const { block, awayM } of blocks) {
+      if (awayM > this.#power.treesM || block.trees.count === 0) continue;
+      program.set({ uOrigin: block.origin });
+      gl.bindVertexArray(block.trees.shape);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, block.trees.count);
+    }
+  }
+
+  #drawTrees(shared: Record<string, Uniform>, blocks: Seen): void {
+    const gl = this.#gl;
+    // Soft edges without sorting: the card turns the see-through share into fewer samples.
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    this.#programs.trees.use({ ...shared, uReachM: this.#power.treesM });
+    this.#eachTree(blocks, this.#programs.trees);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
 
   /** Are parts still growing out of the ground? */
   isGrowing(now: number): boolean {
     return (
-      [...this.#blocks.values()].some(({ arrivedAt }) => now - arrivedAt < 700) ||
+      [...this.#blocks.values()].some(({ arrivedAt }) => now - arrivedAt < GROWS_MS) ||
       this.#paths.some(({ startedAt }) => now - startedAt < PATH_GROWS_MS + 50)
     );
   }
+}
+
+function grownShare({ arrivedAt }: Block, now: number): number {
+  return 1 - (1 - Math.min(1, (now - arrivedAt) / GROWS_MS)) ** 3;
 }
 
 function colourOf(hex: string): [number, number, number] {

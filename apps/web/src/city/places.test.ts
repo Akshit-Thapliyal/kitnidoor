@@ -8,6 +8,7 @@ const place = (kind: NameKind, name: string, nameHi = ''): MapName => ({
   nameHi,
   at: [0, 0],
   angleDeg: 0,
+  fame: 0,
 });
 const NAMES = [
   place('road', 'Old Rajpur Road'),
