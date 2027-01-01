@@ -2,7 +2,7 @@ import type { MapName, Point } from '@kitnidoor/map';
 import type { TouchedPlace } from '@kitnidoor/map/view';
 import type { Route, Step } from '@kitnidoor/routing';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { Icon } from '../components/Icon.tsx';
 import { APP_NAME } from '../config.ts';
 import { useI18n } from '../i18n/index.tsx';
@@ -37,6 +37,12 @@ interface Ends {
 }
 
 export function CityPage() {
+  // The router hears of links and of pasted addresses, and not of what the map writes itself.
+  const { hash } = useLocation();
+  return <City key={hash} />;
+}
+
+function City() {
   const { t, language, setLanguage } = useI18n();
   const page = useRef<HTMLElement>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -143,6 +149,7 @@ export function CityPage() {
 
   /** Saves the view and the chosen way in the page address. */
   const saved = useRef({ isPlanning, ends, by, browsing });
+  const ownAddress = useRef(window.location.href);
   const save = useCallback(() => {
     const view = map.current?.viewPoint;
     if (!view) return;
@@ -156,7 +163,11 @@ export function CityPage() {
       hasTraffic: browsing === 'traffic' && !isPlanning,
     });
     // The router keeps its own state in the same history entry.
+    // The map still moves while the next page or a pasted link is on its way. That address is not
+    // ours to change.
+    if (window.location.href !== ownAddress.current) return;
     window.history.replaceState(window.history.state, '', hash);
+    ownAddress.current = window.location.href;
   }, [map]);
   useEffect(() => {
     saved.current = { isPlanning, ends, by, browsing };

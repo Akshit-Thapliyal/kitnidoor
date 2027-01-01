@@ -241,3 +241,28 @@ test('shows ground or sky in every corner, wherever the reader goes', async ({ p
     expect(black, hash).toBe(0);
   }
 });
+
+test('never writes its view into the address of the next page', async ({ page }) => {
+  await open(page, '#30.32400,78.04100,11000m,0,0&lines');
+  // On a slow phone the next page takes a while, and the map is still there and moving.
+  await page.route(/RidePage/, async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    await route.continue();
+  });
+  await page.getByRole('region', { name: 'Buses and Vikrams' }).getByRole('link').click();
+  await page.evaluate(() =>
+    document
+      .querySelector('.city-map')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true })),
+  );
+  await expect(page.getByRole('heading', { name: 'Record a ride' })).toBeVisible();
+  expect(new URL(page.url()).hash).toBe('');
+});
+
+test('follows a link that is pasted while the map is open', async ({ page }) => {
+  await open(page, '#30.32400,78.04100,11000m,0,0');
+  await page.goto('/dehradun#30.35000,78.06000,2000m,40,50');
+  await isComplete(page);
+  await expect(page.getByRole('button', { name: '3D' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page).toHaveURL(/#30\.35000,78\.06000,2000m,40,50$/);
+});
