@@ -114,7 +114,9 @@ body:has(.home) {
   font-stretch: var(--far);
   transition: font-stretch 1100ms var(--spring);
 }
+/* The tail of the last letter reaches far down. */
 .far h1:lang(hi) {
+  margin-bottom: 0.1em;
   line-height: 1.02;
   letter-spacing: 0;
 }
