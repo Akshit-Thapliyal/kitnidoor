@@ -19,7 +19,7 @@ On 2026-12-31 the owner approved building stage after stage overnight, without s
 
 If time runs short, cut in this order: dark theme for the dispatcher, incident kinds beyond late and silent. Do not cut Stage 5 testing, isolation tests or the screen-off tests.
 
-## Dehradun: stages 9 to 14
+## Dehradun: stages 9 to 15
 
 Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delhi version stays live until stage 14.
 
@@ -31,6 +31,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 | 12. Network discovery | Bus and Vikram routes and stops appear by themselves as rides are added | Built on branch `map-engine`, measured on simulated rides |
 | 13. Trip planner | Fastest arrival by walking, bus and Vikram, with changes | Built on branch `map-engine` |
 | 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, Delhi and MapLibre removed | Built on branch `map-engine`, traffic measured on simulated rides. Waits for the owner to replace the live site |
+| 15. A map, not an animation | The flat map drawn with the care of a printed one, soft shadows in 3D, names along roads, and a new home page | Built on branch `map-engine`. Waits for the owner's opinion |
 
 **Direction agreed on 2027-01-01:** the feel and main features of a map app, but with one thing done better than anybody: the fastest way across Dehradun by bus, Vikram and on foot. Left out on purpose: reviews, street photos, voice navigation, other cities. Live traffic is never invented. We learn usual slow hours from recorded rides, and show live delays only while people share rides.
 

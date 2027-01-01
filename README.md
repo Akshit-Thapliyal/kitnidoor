@@ -4,9 +4,13 @@
 
 > This is the new version, on branch `map-engine`. [The live site](https://kitnidoor.onrender.com) still shows the older one, with simulated buses in Delhi.
 
-![The front page: the 3D city, drawn live by the browser](docs/images/landing.webp)
+![The front page asks how far it is from the Clock Tower to Mussoorie, and our router answers on our map](docs/images/landing.webp)
 
 Dehradun's city buses and shared Vikrams have no open route map. OpenStreetMap knows 28 bus stops there and no bus route. KitniDoor is built to find the network by itself: people record rides on their phones, and routes, stops, waits and slow hours come out of the raw GPS. There are no real rides yet, so everything below that needs rides was **measured on simulated ones**, and the app says so.
+
+| The city from above | The same place in 3D |
+|---|---|
+| ![Dehradun as a flat map](docs/images/flat.webp) | ![Dehradun as a model with soft shadows](docs/images/model.webp) |
 
 | Directions, with the hills on the way | Usual traffic of each hour (invented example) |
 |---|---|
@@ -18,7 +22,7 @@ No API key, no map service and no routing service. While the app runs, the map p
 
 | Part | What it does | Checked |
 |---|---|---|
-| **Map engine** (WebGL) | The valley in flat, 3D and satellite view: 429,000 houses, hills, trees, sun by the hour | Runs on a laptop without its own graphics card. Not tried on a real phone |
+| **Map engine** (WebGL) | The valley in flat, 3D and satellite view: 457,000 houses, woods, hills, names along their roads, shadows by the hour | Runs on a laptop without its own graphics card. Not tried on a real phone |
 | **Directions** | Car, scooter and on foot, up to three choices, in the browser | Same cost as plain Dijkstra on 158 random trips |
 | **Map matching** | Noisy GPS to the roads driven | 2.8 % of the metres wrong with a reading every 5 s. Taking the nearest road: 66 % |
 | **Network discovery** | Routes and stops from rides without names | 20 rides per direction show 87 % of the network, 40 show 96 % |
@@ -95,7 +99,7 @@ How each part works and why: [docs/learn](docs/learn). The [five biggest decisio
 | [Load](docs/load-test.md) | 200 buses and 1,000 viewers on a laptop: 95% of updates on screen within 0.3 s, none lost |
 | [Security](docs/security.md) | Checked on the live site. Two faults found and fixed, and what is not done |
 | Accessibility | Automatic checks of the main pages in both themes, and keyboard-only tests of the map and the route editor. No screen reader pass yet |
-| Tests | 451 unit and API tests, 56 browser tests on phone and computer sizes, and an Android emulator with a locked screen |
+| Tests | 459 unit and API tests, 58 browser tests on phone and computer sizes, and an Android emulator with a locked screen |
 
 ## Run it
 
@@ -147,7 +151,7 @@ Open http://localhost:5173. The seed adds a sample workspace. Its login is in `a
 
 ## Data credits
 
-- The map of Dehradun: © OpenStreetMap contributors and Microsoft Building Footprints, both ODbL. Pictures contain modified Copernicus Sentinel data 2026. Heights: Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
+- The map of Dehradun: © OpenStreetMap contributors and Microsoft Building Footprints, both ODbL. Woods and towns: © ESA WorldCover project 2021, CC BY 4.0. Pictures contain modified Copernicus Sentinel data 2026. Heights: Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA; all rights reserved.
 - Recorded trips in the evaluation: [reclaim.city](https://github.com/reclaimchennai/apsrtc), ODbL.
 - The demo's buses, lines and rush hours are invented. Their roads are from OpenStreetMap, ODbL.
 - Usual road speeds: [reclaim.city](https://reclaim.city), CC BY 4.0.

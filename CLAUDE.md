@@ -2,7 +2,7 @@
 
 Live bus arrival times for Dehradun. The centrepiece: KitniDoor finds the city's bus network by itself, from raw GPS of phones on buses, and then predicts arrivals. Map, routing, matching and discovery are our own code. No API keys, no map or routing services. Read `SPEC.md` (section 0 first) and `PLAN.md`.
 
-**All 14 stages are built on branch `map-engine`, not merged.** Next: real rides, real phones, and replacing the live site. The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
+**All 15 stages are built on branch `map-engine`, not merged.** Next: real rides, real phones, and replacing the live site. The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -43,8 +43,9 @@ npm run db:migrate
 npm run db:seed        # refuses to run against production
 npm run load           # measure the server under load (`drive`: an invented bus)
 npm run demo:make      # make the simulated trips of the demo
-npm run map:build      # our map files (first `map:fetch`, then `map:pictures`)
+npm run map:build      # our map files (first `map:fetch`, `map:pictures`, `map:cover`)
 npm run city:example   # the invented example network (`city:`, `rides:`, `traffic:measure` check it)
+npm run home:story     # the drawing on the home page (`home:sheets`: its map layers)
 npm run map:roads      # the road network (check it with `npm run routes:measure`)
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
@@ -92,8 +93,8 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 
 ## Design
 
-- Map: our own engine, with data from OpenStreetMap, Microsoft (houses) and Copernicus (heights, pictures), all credited on the map. Say that hills are drawn 1.5 times too high, and that cars, clouds and water are decoration. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
-- Pages with a map stand on `apps/web/src/stage`: one map stays alive, and a page hands it a scene (`useScene`). The living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. See SPEC section 10.
+- Map: our own engine, with data from OpenStreetMap, Microsoft (houses), ESA WorldCover (woods) and Copernicus (heights, pictures), all credited on the map. Say that hills are drawn 1.5 times too high, and that clouds and water are decoration. Never draw invented cars. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
+- Pages with a map stand on `apps/web/src/stage`: one map stays alive, and a page hands it a scene (`useScene`). The living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. The home page (`src/home`) has its own design. See SPEC section 10.
 - Yellow is for the main action and live state only. Route colours only identify routes.
 - Use the variables at the top of `styles.css`, not new colours. Motion must stop with the reduced-motion setting.
 - Never show status by colour alone, or old positions as live.
