@@ -1,20 +1,20 @@
-import { useMutation } from '@tanstack/react-query';
 import { lazy, Suspense } from 'react';
-import { Link, NavLink, Outlet, Route, Routes, useNavigate } from 'react-router';
-import { logOut } from './api.ts';
+import { Link, NavLink, Outlet, Route, Routes } from 'react-router';
 import { APP_NAME } from './config.ts';
 import { SkipLink } from './components/SkipLink.tsx';
 import { useI18n } from './i18n/index.tsx';
 import { AccuracyPage } from './pages/AccuracyPage.tsx';
 import { DrivePage } from './pages/DrivePage.tsx';
-import { HomePage } from './pages/HomePage.tsx';
 import { JoinPage, ResetPage } from './pages/LinkPages.tsx';
 import { LoginPage } from './pages/LoginPage.tsx';
 import { SignupPage } from './pages/SignupPage.tsx';
 import { TripPage, TripsPage } from './pages/TripPages.tsx';
-import { useMe, useSetMe } from './session.ts';
+import { useMe } from './session.ts';
 
 // Loaded when a page with a map is opened: the other pages do not need the engine.
+const LandingPage = lazy(() =>
+  import('./pages/LandingPage.tsx').then(({ LandingPage }) => ({ default: LandingPage })),
+);
 const CityPage = lazy(() =>
   import('./city/CityPage.tsx').then(({ CityPage }) => ({ default: CityPage })),
 );
@@ -26,6 +26,7 @@ const MapStage = lazy(() => stage().then((pages) => ({ default: pages.MapStage }
 const DemoPage = lazy(() => stage().then((pages) => ({ default: pages.DemoPage })));
 const RiderPage = lazy(() => stage().then((pages) => ({ default: pages.RiderPage })));
 const RoutePage = lazy(() => stage().then((pages) => ({ default: pages.RoutePage })));
+const WorkspacesPage = lazy(() => stage().then((pages) => ({ default: pages.WorkspacesPage })));
 const WorkspacePage = lazy(() => stage().then((pages) => ({ default: pages.WorkspacePage })));
 const RouteEditorPage = lazy(() => stage().then((pages) => ({ default: pages.RouteEditorPage })));
 
@@ -47,11 +48,12 @@ export function App() {
           <Route path="/demo" element={<DemoPage />} />
           <Route path="/r/:slug" element={<RiderPage />} />
           <Route path="/r/:slug/routes/:routeId" element={<RoutePage />} />
+          <Route path="/workspaces" element={<WorkspacesPage />} />
           <Route path="/w/:slug" element={<WorkspacePage />} />
           <Route path="/w/:slug/routes/:routeId" element={<RouteEditorPage />} />
         </Route>
         <Route element={<Paper />}>
-          <Route path="/" element={<HomePage />} />
+          <Route path="/" element={<LandingPage />} />
           <Route path="/signup" element={<SignupPage />} />
           <Route path="/accuracy" element={<AccuracyPage />} />
           <Route path="/login" element={<LoginPage />} />
@@ -113,21 +115,11 @@ function NotFound() {
 
 function AccountLink() {
   const { t } = useI18n();
-  const navigate = useNavigate();
-  const setMe = useSetMe();
   const me = useMe();
-  const leave = useMutation({
-    mutationFn: logOut,
-    onSuccess: () => {
-      setMe({ user: null, orgs: [] });
-      void navigate('/');
-    },
-  });
   if (!me.data) return null;
-  if (!me.data.user) return <NavLink to="/login">{t('nav.login')}</NavLink>;
-  return (
-    <button type="button" disabled={leave.isPending} onClick={() => leave.mutate()}>
-      {t('nav.logout')}
-    </button>
+  return me.data.user ? (
+    <NavLink to="/workspaces">{t('nav.workspaces')}</NavLink>
+  ) : (
+    <NavLink to="/login">{t('nav.login')}</NavLink>
   );
 }

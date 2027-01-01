@@ -44,9 +44,10 @@ const PATHS = {
   roundabout: 'M12 20v-5M12 15a4 4 0 1 0-4-4M12 7V3M9.500 5.500L12 3l2.500 2.500',
   search: 'M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20',
 } as const;
+export type IconName = keyof typeof PATHS;
 
 /** Decorative. The button or link around it must have its own words. */
-export function Icon({ name }: { name: keyof typeof PATHS }) {
+export function Icon({ name }: { name: IconName }) {
   return (
     <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
       <path d={PATHS[name]} />

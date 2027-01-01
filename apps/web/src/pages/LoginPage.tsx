@@ -12,7 +12,10 @@ export function LoginPage() {
   const navigate = useNavigate();
   const setMe = useSetMe();
   // Set only by our own pages, never from the address, so nobody can craft a redirect link.
-  const { next = '/', notice } = (useLocation().state ?? {}) as { next?: string; notice?: 'reset' };
+  const { next = '/workspaces', notice } = (useLocation().state ?? {}) as {
+    next?: string;
+    notice?: 'reset';
+  };
 
   const login = useMutation({
     mutationFn: (form: HTMLFormElement) =>

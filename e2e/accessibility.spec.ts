@@ -38,6 +38,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
       ],
     });
     for (const address of [
+      '/',
+      '/workspaces',
       `/w/${slug}`,
       `/w/${slug}?view=routes`,
       `/w/${slug}?view=fleet`,

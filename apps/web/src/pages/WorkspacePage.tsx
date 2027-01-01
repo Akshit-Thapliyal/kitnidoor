@@ -25,7 +25,7 @@ export function WorkspacePage() {
   const { slug = '' } = useParams();
   const [params] = useSearchParams();
   const org = useQuery({ queryKey: ['workspace', slug], queryFn: () => fetchWorkspace(slug) });
-  const back = { to: '/', label: 'Your workspaces' };
+  const back = { to: '/workspaces', label: 'Your workspaces' };
   if (org.isPending) {
     return (
       <Panel title="Workspace" back={back}>

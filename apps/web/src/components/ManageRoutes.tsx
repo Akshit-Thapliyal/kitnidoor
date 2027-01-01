@@ -91,7 +91,7 @@ function NewRoute({ slug, used }: { slug: string; used: number }) {
             name="routeName"
             required
             maxLength={80}
-            placeholder="Kashmere Gate to Lajpat Nagar"
+            placeholder="Clock Tower to Rajpur"
             autoComplete="off"
           />
         </label>

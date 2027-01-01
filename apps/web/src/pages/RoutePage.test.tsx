@@ -13,7 +13,7 @@ const stop = (id: string, name: string, distanceM: number) => ({
   seq: distanceM === 0 ? 0 : 1,
   distanceM,
   plannedOffsetS: distanceM === 0 ? 0 : 600,
-  location: [77.2, 28.6],
+  location: [78.0, 30.3],
 });
 const route = {
   id: ROUTE_ID,
@@ -22,8 +22,8 @@ const route = {
   color: '#123456',
   lengthM: 2000,
   path: [
-    [77.2, 28.6],
-    [77.22, 28.6],
+    [78.0, 30.3],
+    [78.02, 30.3],
   ],
   stops: [stop(FIRST, 'First stop', 0), stop(LAST, 'Last stop', 2000)],
   timeZone: 'Asia/Kolkata',
@@ -32,7 +32,7 @@ const route = {
 const trip = (changes: Partial<LiveTrip> = {}, ageS = 5): LiveTrip => ({
   id: '9d1f3f4e-7c0b-4a55-9b0e-3a4d3f1b7a01',
   vehicle: 'Bus 4',
-  position: { location: [77.21, 28.6], headingDeg: 90, ageS },
+  position: { location: [78.01, 30.3], headingDeg: 90, ageS },
   distanceM: 1000,
   isOffRoute: false,
   arrivals: [{ stopId: LAST, etaS: 400, earliestS: 310, leaveS: 280, latestS: 500 }],
