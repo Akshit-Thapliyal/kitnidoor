@@ -24,11 +24,10 @@ export function LandingPage() {
       <footer className="margin">
         <p className="margin-name">{t('home.sheetName')}</p>
         <p>{t('home.projection')}</p>
-        <p>
-          <a href="https://www.openstreetmap.org/copyright">{t('city.osm')}</a>. {t('home.sources')}
-        </p>
+        <p>{t('home.sources')}</p>
         <p>
           <a href={CODE}>{t('landing.code')}</a>
+          <a href={`${CODE}#data-credits`}>{t('home.credits')}</a>
         </p>
       </footer>
     </div>

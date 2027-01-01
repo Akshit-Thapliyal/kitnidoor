@@ -7,45 +7,44 @@ import { timeInIndia } from '../city/places.ts';
 import { useMap } from '../city/useMap.ts';
 import { useI18n } from '../i18n/index.tsx';
 import { firstPart } from './firstPart.ts';
-import { useTone } from './useTone.ts';
 import '../city/city.css';
 
 /** From the town towards the hills, until the first answer is there. */
 const OPENED: ViewPoint = {
   lng: 78.03,
   lat: 30.37,
-  distanceM: 26_000,
+  distanceM: 32_000,
   bearingDeg: 0,
   pitchDeg: 55,
 };
 /** A low sun gives the hills their shape. */
-const HOURS = { light: 9, dark: 21 } as const;
+const HOUR = 9;
 /** Narrower than this, the words stand above the way and not beside it. */
 const BESIDE_PX = 720;
 const DRAWN_IN_MS = 1500;
-const WAY_COLOUR = { light: '#00746f', dark: '#45e0d0' } as const;
+const WAY_COLOUR = '#c42a12';
 
 /** The real map with the way on it. It takes no touches, so the page scrolls over it. */
 export function HowFarMap({ way }: { way: readonly Point[] | null }) {
   const { language } = useI18n();
-  const tone = useTone();
   const area = useRef<HTMLDivElement>(null);
-  const sun = { dayOfYear: timeInIndia(new Date()).dayOfYear, hour: HOURS[tone] };
+  const sun = { dayOfYear: timeInIndia(new Date()).dayOfYear, hour: HOUR };
   const { map, progress, isReady, attempt } = useMap(area, {
     opened: OPENED,
     sun,
     language,
     isSatellite: false,
     isLively: false,
+    hasFineGround: false,
   });
 
   useEffect(() => {
     const view = map.current;
     if (!isReady || !view || !way) return;
-    const ends = drawEnds(way[0] ?? null, way.at(-1) ?? null, tone);
+    const ends = drawEnds(way[0] ?? null, way.at(-1) ?? null, 'light');
     const show = (line: readonly Point[]) =>
       view.setPaths(
-        [{ id: 'far', line, colour: WAY_COLOUR[tone], style: 'solid', isQuiet: false }],
+        [{ id: 'far', line, colour: WAY_COLOUR, style: 'solid', isQuiet: false }],
         ends,
       );
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -60,7 +59,7 @@ export function HowFarMap({ way }: { way: readonly Point[] | null }) {
       if (share < 1) frame = requestAnimationFrame(draw);
     });
     return () => cancelAnimationFrame(frame);
-  }, [map, isReady, attempt, way, tone]);
+  }, [map, isReady, attempt, way]);
 
   useEffect(() => {
     const box = area.current;
@@ -85,7 +84,7 @@ export function HowFarMap({ way }: { way: readonly Point[] | null }) {
   }, [map, isReady, attempt, way]);
 
   return (
-    <div className="city far-map" data-tone={tone} data-progress={progress}>
+    <div className="city far-map" data-tone="light" data-progress={progress}>
       <div ref={area} className="city-map" aria-hidden="true" />
       <MapCredit />
     </div>

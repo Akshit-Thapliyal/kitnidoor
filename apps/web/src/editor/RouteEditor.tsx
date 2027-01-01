@@ -194,11 +194,7 @@ export function RouteEditor({ slug, version }: { slug: string; version: RouteVer
           <p className="muted">
             Line: {(lengthM / 1000).toFixed(1)} km. “Follow the roads” draws the quickest way
             through your stops, or through the line if there are no stops. Our own router works it
-            out in this browser. Check the result:{' '}
-            <a href="https://www.openstreetmap.org/fixthemap" target="_blank" rel="noreferrer">
-              roads in OpenStreetMap can be wrong
-            </a>
-            .
+            out in this browser. Check the result: roads on the map can be wrong.
           </p>
           {roads.isError && (
             <p className="notice notice-error" role="alert">
