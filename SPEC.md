@@ -14,8 +14,8 @@ This section wins wherever the rest disagrees. The rest was written for an earli
 
 | Part | Must do |
 |---|---|
-| M1 Map engine | Draw the valley from Vikasnagar to Rishikesh in 3D, with the high Himalaya as its horizon, from our own files and no other site. Parts load where the reader looks: a first picture needs under 2 MB. No empty corner anywhere. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion. Starts again by itself after the graphics card was reset. From above it is a drawing: land by kind, a clear order of roads, names along their lines. Tilted, it becomes a model with real shadows. Moving clouds and water are decoration, and the page says so. No invented cars |
-| M2 Directions | Quickest way by car, scooter or on foot between any two places in the valley, with one-way streets, turns and climbs, and up to two other ways. Under 50 ms per search. Compared with a plain Dijkstra search on random pairs: always the same cost. Runs in the browser, so where somebody goes never leaves their device. Times are marked as estimates until rides were recorded. The map opens flat, and one switch offers Map, 3D and Satellite |
+| M1 Map engine | Draw 123 x 123 km around Dehradun, from Chakrata to Tehri and down to Roorkee, in 3D, with the high Himalaya as its horizon, from our own files and no other site. Parts load where the reader looks: a first picture needs about 6 MB. No empty corner anywhere. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion. Starts again by itself after the graphics card was reset. From above it is a drawing: land by kind, a clear order of roads, names along their lines. Tilted, it becomes a model with real shadows. Moving clouds and water are decoration, and the page says so. No invented cars |
+| M2 Directions | Quickest way by car, scooter or on foot between any two places in the valley, with one-way streets, turns and climbs, and up to two other ways. Half of all searches under 15 ms, 95 % under 110 ms on a laptop. Compared with a plain Dijkstra search on random pairs: always the same cost. Runs in the browser, so where somebody goes never leaves their device. Times are marked as estimates until rides were recorded. The map opens flat, and one switch offers Map, 3D and Satellite |
 | M3 Map matching | Raw GPS to the roads driven. Measured on simulated noise, then on real rides |
 | M4 Discovery | Routes and stops of buses and Vikrams from many rides without names. Measured against routes and stops written down by hand |
 | M5 Trip planner | "Leave now, arrive at 5:42": earliest arrival by walking, bus and Vikram with changes, on discovered routes, with times from the tested prediction code |
@@ -346,7 +346,7 @@ Cost is zero, with no payment card on any account. That is also the safety net: 
 |---|---|---|
 | Server | Render free | Sleeps after 15 min without traffic; about 1 min to wake; 750 hours a month |
 | Database | Neon free | 1 GB; 100 compute-hours a month, so nothing may query it constantly |
-| Map | Our own files, served by our server | 23 MB in the repository |
+| Map | Our own files, served by our server | 86 MB in the repository |
 | CI and APK builds | GitHub Actions, public repository | Runs PostGIS as a service container |
 | APK download | GitHub Releases | Users must allow installs from the browser |
 | Push alerts | Browser push services | We generate our own free key pair |
@@ -358,7 +358,7 @@ Cost is zero, with no payment card on any account. That is also the safety net: 
 
 The first visit after a quiet period will take about a minute. The README says so.
 
-**Data credit:** every source is named on the map and under the accuracy table.
+**Data credit:** OpenStreetMap is named on the first map of a visit for six seconds, as its licence asks. After that, every source stands behind the "i" button of each map, in the README and under the accuracy table.
 
 ## 12. Success measures
 

@@ -20,7 +20,7 @@ No API key, no map service and no routing service. While the app runs, the map p
 
 | Part | What it does | Checked |
 |---|---|---|
-| **Map engine** (WebGL) | The valley in flat, 3D and satellite view: 457,000 houses, woods, hills, names along their roads, shadows by the hour | Runs on a laptop without its own graphics card. Not tried on a real phone |
+| **Map engine** (WebGL) | 123 x 123 km from Chakrata to Tehri and down to Roorkee, in flat, 3D and satellite view: 1.36 million houses, woods, hills, names along their roads, shadows by the hour | Runs on a laptop without its own graphics card. Not tried on a real phone |
 | **Directions** | Car, scooter and on foot, up to three choices, in the browser | Same cost as plain Dijkstra on 158 random trips |
 | **Map matching** | Noisy GPS to the roads driven | 2.8 % of the metres wrong with a reading every 5 s. Taking the nearest road: 66 % |
 | **Network discovery** | Routes and stops from rides without names | 20 rides per direction show 87 % of the network, 40 show 96 % |

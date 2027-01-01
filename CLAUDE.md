@@ -93,8 +93,8 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 
 ## Design
 
-- Map: our own engine, with data from OpenStreetMap, Microsoft (houses), ESA WorldCover (woods) and Copernicus (heights, pictures), all credited on the map. Say that hills are drawn 1.5 times too high, and that clouds and water are decoration. Never draw invented cars. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
-- Pages with a map stand on `apps/web/src/stage`: one map stays alive, and a page hands it a scene (`useScene`). The living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. The home page (`src/home`) has its own design. See SPEC section 10.
+- Map: our own engine, with data from OpenStreetMap, Microsoft (houses), ESA WorldCover (woods) and Copernicus (heights, pictures), credited by `MapCredit`: six seconds on the first map of a visit, then behind its "i" button, and in the README. OpenStreetMap's licence needs this, so never remove it. Pages do not mention the sources otherwise. Say that hills are drawn 1.5 times too high, and that clouds and water are decoration. Never draw invented cars. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
+- Pages with a map stand on `apps/web/src/stage`: one map stays alive, and a page hands it a scene (`useScene`). The living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. The home page (`src/home`) is a poster in strong colours, the same by day and at night. See SPEC section 10.
 - Yellow is for the main action and live state only. Route colours only identify routes.
 - Use the variables at the top of `styles.css`, not new colours. Motion must stop with the reduced-motion setting.
 - Never show status by colour alone, or old positions as live.

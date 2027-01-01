@@ -16,16 +16,20 @@ A running record, so work can resume after an interruption.
 | 6 | Built. A real push message reached Chrome through Google's push service. Not tried on a phone |
 | 7 | Built: simulated buses on real Delhi roads. A first version replayed recorded trips from Visakhapatnam, and the owner wanted only Delhi. Not yet tried by 3 people who have never seen it |
 | 8 | Built. Load, accessibility and security results are in docs. The screen reader pass and restoring a backup wait for the owner |
-| 9 | Built on branch `map-engine`, not live. Rebuilt the same day after the owner's review: world of 246 km, satellite pictures, 429,000 houses, trees, moving cars, free camera. Measured on an Intel UHD laptop at desktop and phone screen size. Not tried on a real phone |
-| 10 | Built on branch `map-engine`, not live. Ways by car, scooter and on foot, up to three choices, steps with landmarks, hills on the way. Checked against plain Dijkstra on 158 random trips: same cost each time. Times assume clear roads. Not compared with real drives yet |
-| 11 | Built on branch `map-engine`, not live. On 40 simulated rides, 1 to 5 % of the metres are wrong with a normal phone. The nearest-road method gets 37 to 97 % wrong. Real rides are missing |
-| 12 | Built on branch `map-engine`, not live. On simulated rides, 20 per direction show 87 % of the network, 40 show 96 %. No real rides yet, so the page is empty and offers a marked example |
-| 13 | Built on branch `map-engine`, not live. The planner gives the same answer as trying every combination in 1,500 random cities |
-| 14 | Built on branch `map-engine`, not live. Usual traffic learned from rides: 12.7 % error of driving times becomes 9.1 % with 20 simulated rides per direction. Every bus page and the editor on our own map; MapLibre, OpenFreeMap, the public router and Delhi are gone |
-| 15 | Built on branch `map-engine`, not live. The flat map is now drawn like a map, 3D has real shadows, names follow their roads, and the home page is new. Measured on an Intel UHD laptop: 16 ms a picture flat, 32 ms in the hardest 3D view. Not tried on a real phone |
+| 9 | Built. Rebuilt the same day after the owner's review: world of 246 km, satellite pictures, 429,000 houses, trees, moving cars, free camera. Measured on an Intel UHD laptop at desktop and phone screen size. Not tried on a real phone |
+| 10 | Built. Ways by car, scooter and on foot, up to three choices, steps with landmarks, hills on the way. Checked against plain Dijkstra on 158 random trips: same cost each time. Times assume clear roads. Not compared with real drives yet |
+| 11 | Built. On 40 simulated rides, 1 to 5 % of the metres are wrong with a normal phone. The nearest-road method gets 37 to 97 % wrong. Real rides are missing |
+| 12 | Built. On simulated rides, 20 per direction show 87 % of the network, 40 show 96 %. No real rides yet, so the page is empty and offers a marked example |
+| 13 | Built. The planner gives the same answer as trying every combination in 1,500 random cities |
+| 14 | Built. Usual traffic learned from rides: 12.7 % error of driving times becomes 9.1 % with 20 simulated rides per direction. Every bus page and the editor on our own map; MapLibre, OpenFreeMap, the public router and Delhi are gone |
+| 15 | Built. The flat map is now drawn like a map, 3D has real shadows, names follow their roads, and the home page is new. Measured on an Intel UHD laptop: 16 ms a picture flat, 32 ms in the hardest 3D view. Not tried on a real phone |
 
 ## Decisions
 
+- 2027-01-01: the sharp map is twice as wide, 123 km, because the owner missed Chakrata and Tehri. Highways and towns go on around it. The price: 86 MB in the repository in place of 25, and 9 MB for the first visit of the front page in place of 7. Rejected: keeping 30 m between heights. At 40 m nobody sees a difference, and the file is almost half as large.
+- 2027-01-01: the front page has strong colours that do not follow dark mode. The owner found the dark one dull. Rejected: a second, dark set of the same colours, which would be dull again.
+- 2027-01-01: the sources of the map fold away after six seconds. The owner wanted no mention on the page. Rejected: removing them, because the licence of OpenStreetMap (ODbL) demands a visible credit that can be found again.
+- 2027-01-01: "Central Hope Town" is left out by hand. It is a real census town near Selaqui, but nobody uses the name. Signs show the way to Delhi, which lies beyond the map.
 - 2027-01-01: the project covers Dehradun only. The demo of stages 1 to 8 showed Delhi; it is gone, with the recorder for its bus feed and the old sample route. The accuracy table stays as it was measured, on trips from Andhra Pradesh. Rejected: keeping both cities, because only one of them has our map.
 - 2027-01-01: `/` is the same front page for everybody, and accounts begin at `/workspaces`. Before, people who were logged in never saw the new front page, and the owner judged the project by a bare list. Rejected: sending them on to their workspace, which hides the front page again.
 - 2027-01-01: at night, the tilted map shows lamps where there are streets. Rejected: a flat glow on the ground, which looked like sand.
