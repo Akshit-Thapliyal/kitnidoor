@@ -5,7 +5,7 @@ import { prepareWorkspace } from '../workspace.ts';
 
 const APP = 'io.github.akshit_thapliyal.kitnidoor';
 const ORIGIN = 'http://localhost:3000';
-const METRES_PER_DEGREE = 97_811.668;
+const METRES_PER_DEGREE = 96_194.748;
 const LOCKED_S = 180;
 const OFFLINE_S = 60;
 
@@ -16,7 +16,7 @@ function bus() {
   let metres = 0;
   let speed = 0;
   const show = () => {
-    adb('emu', 'geo', 'fix', String(77.2 + metres / METRES_PER_DEGREE), '28.6');
+    adb('emu', 'geo', 'fix', String(78.0 + metres / METRES_PER_DEGREE), '30.3');
   };
   show();
   const timer = setInterval(() => {
@@ -38,9 +38,9 @@ test('a locked phone keeps sharing, and sends what it recorded without signal', 
   const { slug, lineId, send } = await prepareWorkspace(request, {
     origin: ORIGIN,
     stops: [
-      ['Gate', 77.2],
-      ['Hostel', 77.2 + 2000 / METRES_PER_DEGREE],
-      ['Library', 77.26],
+      ['Gate', 78.0],
+      ['Hostel', 78.0 + 2000 / METRES_PER_DEGREE],
+      ['Library', 78.06],
     ],
   });
   const readBus = async () => {

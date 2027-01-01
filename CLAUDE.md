@@ -2,7 +2,7 @@
 
 Live bus arrival times for Dehradun. The centrepiece: KitniDoor finds the city's bus network by itself, from raw GPS of phones on buses, and then predicts arrivals. Map, routing, matching and discovery are our own code. No API keys, no map or routing services. Read `SPEC.md` (section 0 first) and `PLAN.md`.
 
-**All 15 stages are built on branch `map-engine`, not merged.** Next: real rides, real phones, and replacing the live site. The older Delhi version (stages 1 to 8) stays live at https://kitnidoor.onrender.com until the owner agrees to replace it. Update this line when a stage starts or ends.
+**All 15 stages are built.** The app covers Dehradun only and is live at https://kitnidoor.onrender.com. Next: real rides and real phones. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -61,7 +61,7 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - `packages/routing`: road network, costs, search and map matching. Pure. Runs in a web worker
 - `packages/transit`: finds routes, stops and slow hours in rides, and plans trips. Pure
 - `tools/map-builder`: raw open data -> map files
-- `tools/recorder`, `tools/simulator`, `tools/evaluate`: scripts for development and measuring
+- `tools/simulator`, `tools/evaluate`: scripts for development and measuring
 
 ## Conventions
 
@@ -88,7 +88,7 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - Record driver location only during an active trip. Never log precise locations or tokens.
 - Rider and parent responses never identify drivers. Never store data about a child.
 - School workspaces are always private. Parents see only routes they were given.
-- Record rides only of people who agreed. No Delhi positions. Credit every source. No government logos.
+- Record rides only of people who agreed. Credit every source. No government logos.
 - Raw recordings stay in `data/`, which is ignored by git. Commit only small samples.
 
 ## Design

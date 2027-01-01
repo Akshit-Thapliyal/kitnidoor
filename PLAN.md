@@ -10,7 +10,7 @@ Eight stages over about 15 weeks, at zero cost. Week ranges are rough planning g
 | 2. Workspaces and access | 3-4 | Two schools that cannot see each other |
 | 3. Routes and stops | 5-6 | A local route you drew, on its rider page |
 | 4. Live trips and Android app | 7-9 | A trip tracked with the phone locked |
-| 5. Learned ETAs | 10-11 | The accuracy table for Delhi buses |
+| 5. Learned ETAs | 10-11 | The accuracy table on real bus trips |
 | 6. Incidents and alerts | 12 | A parent's phone buzzes before the bus arrives |
 | 7. Public demo | 13 | A stranger can try it with no sign-up |
 | 8. Hardening and polish | 14-15 | Load, accessibility and security results |
@@ -21,7 +21,7 @@ If time runs short, cut in this order: dark theme for the dispatcher, incident k
 
 ## Dehradun: stages 9 to 15
 
-Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delhi version stays live until stage 14.
+Agreed on 2026-12-31. See SPEC section 0. An earlier version of stages 1 to 8 showed another city. Since 2027-01-01 the project covers Dehradun only.
 
 | Stage | You can see | Status |
 |---|---|---|
@@ -30,7 +30,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 | 11. Map matching | A messy GPS trace snaps to the roads it drove, and gives real road speeds. People can record and share rides | Built on branch `map-engine`, measured on simulated rides |
 | 12. Network discovery | Bus and Vikram routes and stops appear by themselves as rides are added | Built on branch `map-engine`, measured on simulated rides |
 | 13. Trip planner | Fastest arrival by walking, bus and Vikram, with changes | Built on branch `map-engine` |
-| 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, Delhi and MapLibre removed | Built on branch `map-engine`, traffic measured on simulated rides. Waits for the owner to replace the live site |
+| 14. Usual traffic and one finished app | Slow hours by road, every page in the new look on the own map, MapLibre removed | Built on branch `map-engine`, traffic measured on simulated rides. |
 | 15. A map, not an animation | The flat map drawn with the care of a printed one, soft shadows in 3D, names along roads, and a new home page | Built on branch `map-engine`. Waits for the owner's opinion |
 
 **Direction agreed on 2027-01-01:** the feel and main features of a map app, but with one thing done better than anybody: the fastest way across Dehradun by bus, Vikram and on foot. Left out on purpose: reviews, street photos, voice navigation, other cities. Live traffic is never invented. We learn usual slow hours from recorded rides, and show live delays only while people share rides.
@@ -41,13 +41,12 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 
 ## Stage 1: Walking skeleton
 
-**Goal:** UI, API and database working end to end, deployed. Data recording starts.
+**Goal:** UI, API and database working end to end, deployed.
 
-**Status:** built and tested locally. Waiting for the owner: deployment, the walk with a phone, and the data licence.
+**Status:** built and tested locally. Waiting for the owner: the walk with a phone.
 
 **Day-one checks, before any code (you do these)**
 - Open free Render and Neon accounts. If either asks for a payment card, stop and tell me; we choose another host.
-- Register on Delhi Transport Stack as a data user. State: "student research: store bus positions to measure arrival predictions". Save the licence and reply. Recording waits for this.
 
 **Tasks**
 - New Git repository, npm workspaces, strict TypeScript, linting, CI with PostGIS.
@@ -57,14 +56,10 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 - Rider page with map, route line, stops and vehicle, refreshed by polling.
 - Bare driver page that shares location.
 - Deployment files for Render. Going live needs the owner's accounts.
-- Recorder: poll the feed every 15-30 s, keep 4-6 busy Delhi routes, write compressed daily files. Log gaps. Built and tested on a small sample first; long recording starts once permission is clear.
-- One-hour daytime quality check of candidate routes before choosing them.
 
-**Tests:** position endpoint rejects a missing token and bad coordinates; a saved position is returned by the read endpoint; the recorder parses a saved sample of the feed and skips duplicates.
+**Tests:** position endpoint rejects a missing token and bad coordinates; a saved position is returned by the read endpoint.
 
-**Done when:** you walk outside with your phone and the marker moves on the public URL, and the data licence question is answered. If allowed, the recorder has also saved one full session.
-
-**Recording note:** your laptop must be on. Record the same window every weekday, for example 8-11 am IST, aiming for 20+ days before Stage 5.
+**Done when:** you walk outside with your phone and the marker moves on the public URL.
 
 **Interview:** Why PostGIS? What happens between the phone and the map? Why not commit `.env`?
 
@@ -142,7 +137,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 **Goal:** a better prediction and honest evidence for it (F5).
 
 **Tasks**
-- Clean Delhi recordings into trips and stop events (or the APSRTC archive if permission was refused); report how much data was dropped and why.
+- Clean the open APSRTC archive into trips and stop events; report how much data was dropped and why.
 - Fix and commit the day split before looking at any results.
 - Methods A, B, C and D behind one interface.
 - Borrowed road speeds for routes with no history, compared with distance only. Speeds come only from other routes and earlier days.
@@ -159,7 +154,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 
 **Interview:** How many trips does a new route need, and how do you know? Why medians? Why split by day? Where does it still go wrong? Why not a neural network?
 
-**Status (2026-12-31):** done with the APSRTC archive instead of Delhi. Results: `docs/eta-results.md`. Changed from the list: segment statistics are worked out from the stored trips when needed, instead of being kept in a table.
+**Status (2026-12-31):** done. Results: `docs/eta-results.md`. Changed from the list: segment statistics are worked out from the stored trips when needed, instead of being kept in a table.
 
 ## Stage 6: Incidents and alerts
 
@@ -187,7 +182,7 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 **Goal:** a recruiter understands it in one minute (F7).
 
 **Tasks**
-- Simulate buses on real Delhi roads at their usual speeds, including some delays (changed 2026-12-31). Use Delhi recordings only if republishing is allowed.
+- Simulate buses on the real roads of Dehradun, timed by our own router, including some delays.
 - Replay in the server, running only while watched; "Simulated buses" label and data credit.
 - Sample school workspace seen as a parent, marked as invented.
 - Read-only demo session.
@@ -228,8 +223,6 @@ Agreed on 2026-12-31. See SPEC section 0. Work happens on branches, and the Delh
 | Risk | Response |
 |---|---|
 | Too few recorded days | Start in Stage 1. With under 15 usable days, shorten claims, not testing |
-| Delhi does not permit storing positions | APSRTC open archive, with a weaker claim. Decided in Stage 1, not Stage 5 |
-| Feed changes or access is withdrawn | Hide the feed format behind one parser |
 | OpenStreetMap is weak in your area | 20-place check in Stage 3, fix the map |
 | Borrowed speeds do not help | Publish the comparison; the app keeps whichever method measured better |
 | A host asks for a payment card | Found on day one. Change host; never enter a card |

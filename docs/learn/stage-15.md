@@ -61,6 +61,17 @@ Production build, local server: the answer stands there after 0.8 s and the map 
 - **The pile of sheets** is cut from our own map files: `npm run home:sheets`.
 - **"How wrong are we?"** shows our error beside the simple way. An honest number is stronger than "99 % accurate".
 
+## The page that hid the front page
+
+The owner still called the home page basic after all this. They were right again: **people who were logged in got another page**, a bare list of workspaces. Every check had been made logged out. Now `/` is the same for everybody, a test says so, and workspaces stand on the living map at `/workspaces`. The lesson: look at the app the way its user does, with their account, window size and theme.
+
+## The city at night
+
+- The light layer used to count "is there a street?". A village lane was as bright as the city centre, so the valley looked like sand. Now each square of 60 m holds **how much** street there is.
+- The card divides the ground into squares and puts at most one lamp somewhere in each. More streets, more lamps. No lamp is stored anywhere.
+- Lamps keep their distance **on the screen**. When you zoom, the squares double, and both sizes fade into each other.
+- Lamps are decoration. Only their density is real, and the page says so.
+
 ## What can break
 
 - Land cover is from 2021. New houses may stand in a wood.
@@ -69,6 +80,8 @@ Production build, local server: the answer stands there after 0.8 s and the map 
 - The scroll effect of the sheets needs a new browser. Without it they simply lie open.
 
 ## Questions you may get
+
+**Where do the lights of the city come from?** From the length of the streets in each square of 60 m, out of OpenStreetMap. A random number from the place itself says where in its square a lamp stands, so it is there again after every zoom, without storing it.
 
 **Why not draw the satellite picture under the map?** A photo shows everything equally loud. A map chooses. That choice is the work of a cartographer.
 

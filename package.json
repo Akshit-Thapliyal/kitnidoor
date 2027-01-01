@@ -24,7 +24,6 @@
     "db:generate": "npm run db:generate -w @kitnidoor/api",
     "db:migrate": "npm run db:migrate -w @kitnidoor/api",
     "db:seed": "npm run db:seed -w @kitnidoor/api",
-    "record": "npm run record -w @kitnidoor/recorder --",
     "drive": "npm run drive -w @kitnidoor/simulator --",
     "load": "npm run load -w @kitnidoor/simulator --",
     "demo:make": "npm run demo -w @kitnidoor/evaluate",

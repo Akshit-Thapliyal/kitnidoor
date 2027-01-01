@@ -273,7 +273,7 @@ describe('alerts', () => {
     await subscribe(new Browser(context), { stopId: first });
     const away = (seconds: number) =>
       testPoint(0, {
-        location: [77.206, 28.603],
+        location: [78.006, 30.303],
         recordedAt: inSeconds(-seconds).toISOString(),
       });
     await send(away(70), away(2));

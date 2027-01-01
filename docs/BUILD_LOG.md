@@ -4,7 +4,7 @@ A running record, so work can resume after an interruption.
 
 **Owner's approvals (2026-12-31):** build stage after stage overnight without stopping between them; create the public GitHub repository `kitnidoor` and push; the owner opened the Render and Neon accounts, both free, without a card.
 
-**Waits for the owner:** testing on real phones, real rides in Dehradun, and the decision to replace the live Delhi version.
+**Waits for the owner:** testing on real phones, real rides in Dehradun.
 
 | Stage | State |
 |---|---|
@@ -25,12 +25,16 @@ A running record, so work can resume after an interruption.
 | 15 | Built on branch `map-engine`, not live. The flat map is now drawn like a map, 3D has real shadows, names follow their roads, and the home page is new. Measured on an Intel UHD laptop: 16 ms a picture flat, 32 ms in the hardest 3D view. Not tried on a real phone |
 
 ## Decisions
+
+- 2027-01-01: the project covers Dehradun only. The demo of stages 1 to 8 showed Delhi; it is gone, with the recorder for its bus feed and the old sample route. The accuracy table stays as it was measured, on trips from Andhra Pradesh. Rejected: keeping both cities, because only one of them has our map.
+- 2027-01-01: `/` is the same front page for everybody, and accounts begin at `/workspaces`. Before, people who were logged in never saw the new front page, and the owner judged the project by a bare list. Rejected: sending them on to their workspace, which hides the front page again.
+- 2027-01-01: at night, the tilted map shows lamps where there are streets. Rejected: a flat glow on the ground, which looked like sand.
 - 2027-01-01: the ground is drawn from land cover (ESA WorldCover, 0.6 MB more). Rejected: a tinted satellite photo, which shows everything equally loud.
 - 2027-01-01: the pretend cars are gone. Rejected: keeping them as decoration. They looked like toys and could be mistaken for live traffic.
 - 2027-01-01: new package `@fontsource-variable/anek-devanagari` (open licence) for the headings of the home page. Rejected: Mukta alone, which has only one width.
 - 2027-01-01: the home page answers a question with our router. Rejected: a headline on a card over the map, as before.
 - 2027-01-01: one map stays alive behind all bus pages, and pages hand it a scene. Rejected: a map in each page. It would load and fly in again with each click, and browsers allow only a few 3D pictures.
-- 2027-01-01: the demo's buses are invented lines on the real roads of Dehradun. Rejected: keeping Delhi, because our map has only Dehradun.
+- 2027-01-01: the demo's buses are invented lines on the real roads of Dehradun, because our map has only Dehradun.
 - 2027-01-01: unknown roads stay uncoloured in the traffic view. Rejected: guessing them from their neighbours. It would look like knowledge.
 - 2027-01-01: `npm audit` reports two moderate faults in `glob`, below `@fastify/static`. It only reads our own folder at start, and the offered fix is an old major version. Left until a new version is out.
 - 2027-01-01: browser tests run three at a time with longer waits. Seven 3D maps on one graphics card made them fail by chance. No check was loosened.

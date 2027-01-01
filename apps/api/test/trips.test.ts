@@ -144,8 +144,8 @@ describe('sending points', () => {
     expect(trip?.distanceM).toBeCloseTo(1200, 0);
     expect(trip?.vehicle).toBe(label);
     expect(trip?.position?.headingDeg).toBeCloseTo(90, 0);
-    // The timetable gives 1956 m in 360 s, so the last 756 m would take 139 s. This bus drove
-    // nearly twice as fast, which counts up to the limit of 0.9: about 125 s.
+    // The timetable gives 1924 m in 360 s, so the last 724 m would take 135 s. This bus drove
+    // nearly twice as fast, which counts up to the limit of 0.9: about 122 s.
     expect(trip?.arrivals).toHaveLength(1);
     expect(trip?.arrivals[0]?.etaS).toBeGreaterThan(120);
     expect(trip?.arrivals[0]?.etaS).toBeLessThan(130);
@@ -204,7 +204,7 @@ describe('sending points', () => {
     await startedAgo(400);
     await send([testPoint(100, { recordedAt: secondsAgo(20) })]);
     expect((await readLive()).trips[0]?.arrivals.length).toBeGreaterThan(0);
-    await send([testPoint(0, { location: [77.202, 28.602] })]);
+    await send([testPoint(0, { location: [78.002, 30.302] })]);
     expect((await readLive()).trips[0]).toMatchObject({ isOffRoute: true, arrivals: [] });
   });
 

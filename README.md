@@ -2,8 +2,6 @@
 
 **The fastest way across Dehradun, on a map engine written from scratch.** The name is Hindi for "how far?".
 
-> This is the new version, on branch `map-engine`. [The live site](https://kitnidoor.onrender.com) still shows the older one, with simulated buses in Delhi.
-
 ![The front page asks how far it is from the Clock Tower to Mussoorie, and our router answers on our map](docs/images/landing.webp)
 
 Dehradun's city buses and shared Vikrams have no open route map. OpenStreetMap knows 28 bus stops there and no bus route. KitniDoor is built to find the network by itself: people record rides on their phones, and routes, stops, waits and slow hours come out of the raw GPS. There are no real rides yet, so everything below that needs rides was **measured on simulated ones**, and the app says so.
@@ -88,7 +86,7 @@ flowchart LR
 | `packages/routing` | Road network, search and map matching. Pure functions |
 | `packages/transit` | Finds routes, stops and slow hours in rides, and plans trips. Pure functions |
 | `packages/shared` | Schemas used by both sides, so they cannot disagree |
-| `tools` | Open data to map files, evaluation, simulator, recorder |
+| `tools` | Open data to map files, evaluation, simulator |
 
 How each part works and why: [docs/learn](docs/learn). The [five biggest decisions](docs/decisions.md).
 

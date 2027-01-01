@@ -4,7 +4,7 @@ Status: approved 2026-12-31. The name KitniDoor means "how far?" in Hindi. It is
 
 ## 0. New direction (2026-12-31)
 
-This section wins wherever the rest disagrees. The rest describes the Delhi version, which stays live until the owner replaces it. The workspaces, trips, alerts and accounts it describes are part of the new version too.
+This section wins wherever the rest disagrees. The rest was written for an earlier version with another city. Since 2027-01-01 the project covers Dehradun only. The workspaces, trips, alerts and accounts it describes are part of the new version too.
 
 **The idea:** Dehradun's city buses and Vikrams have no open route map: OpenStreetMap lists 28 bus stops and no bus route. KitniDoor finds the network by itself. People carry phones on buses, and from raw GPS the system works out the routes, the real stops and the usual times, then predicts arrivals.
 
@@ -25,9 +25,9 @@ This section wins wherever the rest disagrees. The rest describes the Delhi vers
 
 ## 1. Summary
 
-KitniDoor is built for Indian cities, with Delhi as the first. Any organisation that runs fixed-route buses or shuttles (a school, company, campus, hospital or housing society) can publish live arrival times. Drivers share location from an Android phone, even with the screen off. Riders and parents see when the bus reaches their stop, and dispatchers see which trips need attention.
+KitniDoor is built for Dehradun. Any organisation that runs fixed-route buses or shuttles (a school, company, campus, hospital or housing society) can publish live arrival times. Drivers share location from an Android phone, even with the screen off. Riders and parents see when the bus reaches their stop, and dispatchers see which trips need attention.
 
-**The claim the project must earn:** arrival predictions learned from past trips, with error measured on real Delhi bus data the model has not seen.
+**The claim the project must earn:** arrival predictions learned from past trips, with error measured on real bus trips the model has not seen.
 
 **The question it answers:** how many trips does a new route need before its arrival times become reliable? Every new school or shuttle route starts with no history.
 
@@ -50,7 +50,7 @@ Both build on published research. We say "applied and tested", never "invented".
 
 ## 2. Scope decisions
 
-- **Existing products** already do this (Mappls and Schoolites for Indian schools; TransLoc and Passio GO abroad), and there are open Delhi arrival-time projects. We do not claim to be first. What sets this apart is the new-route question above, answered with published evidence, inside a complete working system.
+- **Existing products** already do this (Mappls and Schoolites for Indian schools; TransLoc and Passio GO abroad), and there are open arrival-time projects for other cities. We do not claim to be first. What sets this apart is the new-route question above, answered with published evidence, inside a complete working system.
 - **Schools are supported through parents, never children.** School workspaces are always private. Parents get accounts by invitation and see only their approved route. We store no child's name, age, photo or class, and children do not get accounts.
 - **Drivers use a small Android app** because browsers stop reporting location when the phone is locked. It wraps the same driver screens and adds a location service with a permanent notification. It is a direct APK download, since the Play Store charges a fee.
 - **iPhone drivers use the web page with the screen on.** An iPhone app needs Apple's paid developer programme.
@@ -140,9 +140,9 @@ Roles: **owner** (everything), **dispatcher** (routes, vehicles, trips), **drive
 ### F7. Public demo
 
 - F7.1 "Try the demo" opens a read-only dispatcher view and a rider page without sign-up.
-- F7.2 (Since stage 14: invented lines on the roads of Dehradun, timed by our own router.) The demo shows **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data, under a permanent "Simulated buses" label naming the source. Recorded Delhi buses are used only if their licence allows republishing.
+- F7.2 The demo shows **simulated** buses: invented lines on the real roads of Dehradun, timed by our own router, under a permanent "Simulated buses" label.
 - F7.3 The replay runs only while someone is watching, to stay within free limits.
-- F7.4 It uses no logo of DTC or any Delhi government body and does not present itself as an official service.
+- F7.4 It uses no logo of any bus operator or government body and does not present itself as an official service.
 - F7.5 The demo includes a sample school workspace seen as a parent, clearly marked as invented.
 
 ## 4. Main flows
@@ -165,7 +165,7 @@ Android app  --HTTP batches-->  +---------------------------+
 Dispatcher   --HTTP + WS----->  | Fastify server (Node, TS) | --> PostgreSQL + PostGIS (Neon)
 Rider/parent <-----WS---------  | API, live state, web files| --> Web Push services
                                 +---------------------------+
-Recorder (laptop) --> Delhi bus recordings --> ETA training and evaluation (offline)
+Open archive of bus trips (APSRTC) --> ETA training and evaluation (offline)
 ```
 
 | Choice | Why | Trade-off accepted |
@@ -195,7 +195,6 @@ apps/web          React app: rider, parent, driver, dispatcher, landing
 apps/driver       Capacitor Android shell around the driver screens
 packages/shared   Zod schemas and types used by both
 packages/eta      Pure functions: matching, prediction, incident rules (no I/O)
-tools/recorder    Saves the public feed to files
 tools/evaluate    Trains and scores ETA methods
 ```
 
@@ -249,21 +248,11 @@ Retention: raw pings 14 days, stop events kept. Neon's free plan allows 1 GB per
 | C | Historical segment medians |
 | D | C + fallback blending + live pace (final) |
 
-**Data.** Live positions of Delhi's DTC and cluster buses. Checked on 2026-12-30 close to midnight, for about 8 minutes: 1,350 buses, 901 matched to a trip, and a median of 33 seconds between updates (90th percentile 240 seconds). Daytime quality still needs measuring. In the same check Chandigarh had 5 buses running and Bengaluru updated about every 160 seconds, so Delhi is the best fit. The catalogue I used lists no live feed for Dehradun.
-
-We record 4-6 busy Delhi routes for at least 4 weeks.
-
-**Permission comes first.**
-
-- *Official source:* Delhi Transport Stack (Department of Transport, GNCTD). Its terms ask users to register and state what they will use the data for, and say each dataset has its own licence in the catalogue. I have not seen that licence. Registering gives a free key.
-- *Mirror:* reclaim.city republishes the feed with no key. It allows free live use with credit, but says storing or republishing raw positions needs the operator's permission.
-- So we register, state "student research: store positions to measure arrival predictions", and save the licence and reply in `docs/data-licence.md` **before recording**.
-- *If refused:* use the APSRTC (Andhra Pradesh) open archive of GPS arrival and departure times per stop, marked ODbL. It has only 8 days and mostly longer routes, so the claim would be weaker. Its quality is unchecked.
-- **Decided on 2026-12-31:** the evaluation uses the APSRTC archive, because its licence allows it today and it has GPS times to the second. Results: `docs/eta-results.md`. Delhi can follow under the same rules once the owner has permission.
+**Data.** No open data on buses in Dehradun exists. So the method is measured on the open archive of APSRTC (Andhra Pradesh): GPS arrival and departure times to the second, under the ODbL. Results: `docs/eta-results.md`. They show that the method works, not how wrong it will be in Dehradun. That needs rides recorded here.
 
 **New-route test.** We pretend each route is new: train on only its first N trips, for N = 0, 5, 10, 20, 40 and all, and score the same test days each time. "Reliable" is defined before looking at results: average error within 10% of the error with full history. The app uses the answer to decide when to drop the "estimated from distance" label.
 
-**Borrowed road speeds.** reclaim.city publishes observed bus speeds per stop-to-stop road under CC BY 4.0, with no key. Checked on 2026-12-31: Delhi has 9,004 links, 73% of them with speeds for at least 10 of the 14 hours from 7 am; Chandigarh has 1,556 links and 96%. On a typical link the fastest hour is about 1.8 times the slowest in Delhi. Dehradun is not covered.
+**Borrowed road speeds.** reclaim.city publishes observed bus speeds per stop-to-stop road under CC BY 4.0, with no key. It covers several large cities. Dehradun is not covered, so here the app uses the usual traffic that it learns from rides.
 
 - Match each piece of the new route to nearby links heading the same way, and use their speed for that hour.
 - City-bus speeds include time at city-bus stops, so one correction factor is learned on training days.
@@ -278,7 +267,7 @@ We record 4-6 busy Delhi routes for at least 4 weeks.
 - Report mean absolute error, 90th percentile error and range coverage, grouped by 0-5, 5-10 and 10-20 minutes ahead.
 - True arrival time is derived from positions and stop status. With updates about 33 s apart it can be off by tens of seconds. Stop events across a gap over 90 s are dropped and counted.
 
-**Honest limit:** results on a few Delhi routes show that the method works there. They do not promise the same accuracy for a new school or shuttle route with no history.
+**Honest limit:** these results show that the method works there. They do not promise the same accuracy for a new school or shuttle route with no history.
 
 ## 8. API
 
@@ -369,7 +358,7 @@ Cost is zero, with no payment card on any account. That is also the safety net: 
 
 The first visit after a quiet period will take about a minute. The README says so.
 
-**Data credit:** the Delhi Department of Transport is credited wherever its data appears, plus reclaim.city if its mirror is used.
+**Data credit:** every source is named on the map and under the accuracy table.
 
 ## 12. Success measures
 
