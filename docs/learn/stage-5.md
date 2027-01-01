@@ -37,7 +37,7 @@ They are measured, not assumed. On validation days we wrote down how far off the
 | Medians | Averages | One breakdown of 40 minutes moves an average a lot and a median hardly at all |
 | Medians | A neural network | A new route has 20 trips, not 20,000. And every number can be explained |
 | Learning from the database when needed | A table of statistics | It can never disagree with the trips. The result is kept in memory for 10 minutes |
-| An open archive from Andhra Pradesh | Waiting for Delhi | Delhi's data needs permission first. The archive allows this use, and has exact stop times |
+| An open archive from Andhra Pradesh | Waiting for own recordings | Its licence allows this use, and it has exact stop times |
 
 ## What can break
 

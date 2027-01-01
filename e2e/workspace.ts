@@ -3,7 +3,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
 
 interface Options {
   origin: string;
-  /** Longitudes of the stops on a straight road at latitude 28.6. */
+  /** Longitudes of the stops on a straight road at latitude 30.32. */
   stops: [string, number][];
 }
 
@@ -33,10 +33,10 @@ export async function prepareWorkspace(request: APIRequestContext, { origin, sto
   const { id } = (await send('POST', `${org}/routes`, looks)) as { id: string };
   await send('PUT', `${org}/routes/${id}`, {
     ...looks,
-    path: stops.map(([, longitude]) => [longitude, 28.6]),
+    path: stops.map(([, longitude]) => [longitude, 30.32]),
     stops: stops.map(([name, longitude], index) => ({
       name,
-      location: [longitude, 28.6],
+      location: [longitude, 30.32],
       plannedOffsetS: index * 600,
     })),
     departures: [],

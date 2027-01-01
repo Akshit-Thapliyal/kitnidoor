@@ -4,7 +4,16 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['**/dist/', 'data/', 'apps/api/drizzle/', 'apps/driver/android/'] },
+  {
+    ignores: [
+      '**/dist/',
+      'data/',
+      'test-results/',
+      'playwright-report/',
+      'apps/api/drizzle/',
+      'apps/driver/android/',
+    ],
+  },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {

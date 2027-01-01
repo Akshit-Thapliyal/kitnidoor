@@ -13,7 +13,6 @@ export function RouteList({ slug, routes }: { slug: string; routes: RiderHome['r
           <Link
             to={`/r/${slug}/routes/${route.id}`}
             style={{ '--route': route.color } as CSSProperties}
-            viewTransition
           >
             <RouteBadge code={route.code} color={route.color} />
             <span className="route-name">{route.name}</span>

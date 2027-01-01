@@ -4,11 +4,20 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "delhi": "node src/delhi.ts",
+    "demo": "node src/make-demo.ts",
     "evaluate": "node src/run.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "search": "node src/measure-search.ts",
+    "matching": "node src/measure-matching.ts",
+    "traffic": "node src/measure-traffic.ts",
+    "discovery": "node src/measure-discovery.ts",
+    "sample-network": "node src/make-sample-network.ts",
+    "story": "node src/make-story.ts"
   },
   "dependencies": {
-    "@kitnidoor/eta": "*"
+    "@kitnidoor/eta": "*",
+    "@kitnidoor/map": "*",
+    "@kitnidoor/routing": "*",
+    "@kitnidoor/transit": "*"
   }
 }

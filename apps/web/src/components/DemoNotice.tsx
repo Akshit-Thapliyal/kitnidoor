@@ -20,7 +20,7 @@ export function DemoNotice({ view, isShort = false }: { view: View; isShort?: bo
     <p>
       {view === 'parent' && `${t('demo.school')} `}
       {t('demo.about')} {t('demo.notOfficial')}{' '}
-      <a href="https://reclaim.city" target="_blank" rel="noreferrer">
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
         {t('demo.credit')}
       </a>
     </p>
@@ -40,9 +40,9 @@ export function DemoNotice({ view, isShort = false }: { view: View; isShort?: bo
         {t('demo.simulated')}
       </strong>
       {about}
-      <nav aria-label={t('demo.views')}>
+      <nav className="tabs" aria-label={t('demo.views')}>
         {VIEWS.map(([name, to]) => (
-          <Link key={name} to={to} aria-current={name === view ? 'page' : undefined} viewTransition>
+          <Link key={name} to={to} aria-current={name === view ? 'page' : undefined}>
             {t(`demo.${name}`)}
           </Link>
         ))}

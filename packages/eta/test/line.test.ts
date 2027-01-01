@@ -10,12 +10,12 @@ import {
 
 describe('measureLine', () => {
   it('agrees with PostGIS', () => {
-    // ST_Distance on the globe gives 1956.233 m between these two points.
+    // ST_Distance on the globe gives 1923.895 m between these two points.
     const line = measureLine([
-      [77.2, 28.6],
-      [77.22, 28.6],
+      [78.0, 30.3],
+      [78.02, 30.3],
     ]);
-    expect(line.lengthM).toBeCloseTo(1956.233, 1);
+    expect(line.lengthM).toBeCloseTo(1923.895, 1);
   });
 
   it('adds up the pieces', () => {

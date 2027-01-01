@@ -1,0 +1,61 @@
+{
+  "isSimulated": true,
+  "routes": 14,
+  "results": [
+    {
+      "ridesPerDirection": 3,
+      "routes": 2,
+      "wholeRoutes": 0,
+      "found": 0.04873983208879134,
+      "wrong": 0.040389678568481344,
+      "stopsFound": 0,
+      "stopsRight": 0,
+      "stopErrorM": 0,
+      "ms": 12
+    },
+    {
+      "ridesPerDirection": 5,
+      "routes": 8,
+      "wholeRoutes": 0,
+      "found": 0.2476903260993544,
+      "wrong": 0.008726709289860416,
+      "stopsFound": 0.025280898876404494,
+      "stopsRight": 0.5294117647058824,
+      "stopErrorM": 14,
+      "ms": 15
+    },
+    {
+      "ridesPerDirection": 10,
+      "routes": 11,
+      "wholeRoutes": 2,
+      "found": 0.4402242107424244,
+      "wrong": 0.004532536179221857,
+      "stopsFound": 0.09269662921348315,
+      "stopsRight": 0.7021276595744681,
+      "stopErrorM": 8,
+      "ms": 26
+    },
+    {
+      "ridesPerDirection": 20,
+      "routes": 15,
+      "wholeRoutes": 9,
+      "found": 0.8742455104005166,
+      "wrong": 0.0012035931290791814,
+      "stopsFound": 0.5028089887640449,
+      "stopsRight": 0.8905472636815921,
+      "stopErrorM": 8,
+      "ms": 69
+    },
+    {
+      "ridesPerDirection": 40,
+      "routes": 14,
+      "wholeRoutes": 12,
+      "found": 0.9569576681551221,
+      "wrong": 0.009030905041978173,
+      "stopsFound": 0.7134831460674157,
+      "stopsRight": 0.9372693726937269,
+      "stopErrorM": 6,
+      "ms": 187
+    }
+  ]
+}

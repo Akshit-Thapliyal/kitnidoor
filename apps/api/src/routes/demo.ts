@@ -14,7 +14,7 @@ import type { LiveHub } from '../services/hub.ts';
 
 const TICK_MS = 5000;
 /** All four routes stop here, so the sign on the landing page shows this stop. */
-const BOARD_STOP = 'India Gate';
+const BOARD_STOP = 'Clock Tower';
 const params = z.object({ routeId: z.uuid() });
 
 /**

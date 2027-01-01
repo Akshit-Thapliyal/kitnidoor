@@ -19,7 +19,6 @@
 
 ## Bugs found while building
 
-- The feed library reads a missing stop number as 0, which looks like the first stop. The recorder now stores "unknown".
 - MapLibre 6 needs its worker file named explicitly. Without it the map is blank.
 - While the server woke up, riders saw an error and nothing retried. The page now retries by itself.
 - A shared `PORT` setting made the API take the web server's port. The development API now has its own.

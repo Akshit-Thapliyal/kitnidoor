@@ -1,11 +1,8 @@
 import type { RouteDraft } from '@kitnidoor/shared';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { apiError, openApp, signedIn } from '../testing.tsx';
-
-// jsdom cannot draw a map. Everything here works without one, as it must for keyboard users.
-vi.mock('../editor/EditorMap.tsx', () => ({ default: () => <div>map</div> }));
 
 const ROUTE = '7b8f6c0e-6f0a-4c53-9d7a-0d7f3b6a1c11';
 const LINE = 'c2a4d9e8-52a5-4c0a-8e65-0d2f3f1b7a22';
@@ -84,11 +81,11 @@ describe('the route editor', () => {
     const publish = screen.getByRole<HTMLButtonElement>('button', { name: 'Publish' });
     expect(publish.disabled).toBe(true);
 
-    await addPlace(user, 'Add point', '28.6, 77.2');
-    await addPlace(user, 'Add point', '28.6, 77.22');
+    await addPlace(user, 'Add point', '30.32, 78.04');
+    await addPlace(user, 'Add point', '30.32, 78.06');
     await user.click(screen.getByRole('radio', { name: 'Stops' }));
-    await addPlace(user, 'Add stop', '28.6, 77.2');
-    await addPlace(user, 'Add stop', '28.6, 77.22');
+    await addPlace(user, 'Add stop', '30.32, 78.04');
+    await addPlace(user, 'Add stop', '30.32, 78.06');
     await user.clear(screen.getByLabelText('Name of stop 1'));
     await user.type(screen.getByLabelText('Name of stop 1'), 'Main gate');
     await user.click(screen.getByRole('button', { name: 'Suggest times' }));
@@ -134,15 +131,18 @@ describe('the route editor', () => {
     const user = userEvent.setup();
     openApp(`/w/campus/routes/${ROUTE}`, editor);
     await screen.findByLabelText('Route name');
-    await addPlace(user, 'Add point', 'Kashmere Gate');
+    await addPlace(user, 'Add point', 'Clock Tower');
     expect(screen.getByRole('alert').textContent).toContain('Write two numbers');
+    await user.clear(screen.getByLabelText('Or enter latitude, longitude'));
+    await addPlace(user, 'Add point', '28.6, 77.2');
+    expect(screen.getByRole('alert').textContent).toContain('outside our map');
   });
 });
 
 describe('managing a workspace', () => {
   it('shows a refused vehicle name', async () => {
     const user = userEvent.setup();
-    openApp('/w/campus', {
+    openApp('/w/campus?view=fleet', {
       ...workspace,
       'POST /api/orgs/campus/vehicles': apiError(409, 'vehicle_exists'),
     });
@@ -160,7 +160,7 @@ describe('managing a workspace', () => {
       lengthM: 900,
       isLive: false,
     };
-    const calls = openApp('/w/campus', {
+    const calls = openApp('/w/campus?view=people', {
       ...workspace,
       'GET /api/rider/campus': {
         body: {

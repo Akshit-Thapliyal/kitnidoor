@@ -1,0 +1,19 @@
+{
+  "name": "@kitnidoor/map-builder",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "fetch": "node src/fetch-osm.ts && node src/fetch-buildings.ts",
+    "build": "node src/build.ts",
+    "typecheck": "tsc --noEmit",
+    "roads": "node src/roads.ts",
+    "pictures": "node src/pictures.ts",
+    "sheets": "node src/sheets.ts",
+    "cover": "node src/cover.ts"
+  },
+  "dependencies": {
+    "@kitnidoor/map": "*",
+    "@kitnidoor/routing": "*"
+  }
+}

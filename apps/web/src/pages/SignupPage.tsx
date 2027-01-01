@@ -29,7 +29,7 @@ export function SignupPage() {
     onSuccess: (updated) => {
       const next = newWorkspacePage(me.data, updated);
       setMe(updated);
-      void navigate(next, { viewTransition: true });
+      void navigate(next);
     },
   });
 

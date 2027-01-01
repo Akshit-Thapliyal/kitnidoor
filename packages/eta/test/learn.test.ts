@@ -36,7 +36,7 @@ it('takes the middle value, which one breakdown cannot move', () => {
 });
 
 it('sorts times into the local part of the day', () => {
-  // 03:00 UTC on Friday is 8:30 am in Delhi.
+  // 03:00 UTC on Friday is 8:30 am in Dehradun.
   expect(timeBucket(new Date('2027-01-01T03:00:00Z'), 'Asia/Kolkata')).toBe('weekday-morning');
   expect(timeBucket(new Date('2027-01-02T12:00:00Z'), 'Asia/Kolkata')).toBe('weekend-evening');
   expect(timeBucket(new Date('2027-01-02T19:00:00Z'), 'Asia/Kolkata')).toBe('weekend-night');

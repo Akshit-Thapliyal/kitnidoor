@@ -32,5 +32,5 @@ export const startPage = (org: OrgMembership) => {
 export function newWorkspacePage(before: Me | undefined, after: Me): string {
   const known = new Set(before?.orgs.map((org) => org.slug));
   const added = after.orgs.find((org) => !known.has(org.slug));
-  return added ? startPage(added) : '/';
+  return added ? startPage(added) : '/workspaces';
 }

@@ -1,0 +1,682 @@
+/*
+ * The home page. Letters are Anek, whose width can change: the word for "far" is written wider for
+ * a longer way. Only the letters of that question are packed for Hindi, because all of them in all
+ * widths weigh 700 KB.
+ */
+@font-face {
+  font-family: 'Anek Kitni Door';
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url('./kitni-door-hi.woff2') format('woff2');
+  unicode-range: U+900-97F;
+}
+@font-face {
+  font-family: 'Anek Kitni Door';
+  font-weight: 100 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+  src: url('@fontsource-variable/anek-devanagari/files/anek-devanagari-latin-wdth-normal.woff2')
+    format('woff2');
+  unicode-range: U+20-7E, U+A0-FF, U+2013-2014, U+2018-201D, U+2026;
+}
+
+/* The header gives up its glass here, because the page is one sheet of paper. */
+body:has(.home) .site-header {
+  position: absolute;
+  inset: 0 0 auto;
+  width: auto;
+  margin: 0;
+  padding: 14px var(--side);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+body:has(.home) {
+  --side: clamp(1.1rem, 5vw, 5.5rem);
+}
+.home {
+  overflow: clip;
+}
+.home > section > h2,
+.home > section > header > h2,
+.sheets header h2 {
+  max-width: 15ch;
+  font-family: 'Anek Kitni Door', Mukta, sans-serif;
+  font-size: clamp(2.5rem, 6.4vw, 5.6rem);
+  font-weight: 700;
+  font-stretch: 88%;
+  line-height: 0.96;
+  letter-spacing: -0.025em;
+}
+/* Letters of Hindi carry signs above and below, and need more room between lines. */
+.home :is(h2, h3, .doors strong):lang(hi) {
+  line-height: 1.22;
+  letter-spacing: 0;
+}
+.home > section {
+  padding-inline: var(--side);
+}
+.home :is(h2 + p, .far-lead) {
+  max-width: 46ch;
+  color: var(--muted);
+  font-size: clamp(1.08rem, 1.5vw, 1.25rem);
+  line-height: 1.5;
+}
+
+/* --- The question --- */
+.far {
+  position: relative;
+  display: grid;
+  align-content: center;
+  min-height: min(100svh, 76rem);
+  padding-block: 5.25rem 1.75rem;
+}
+.home .far-map {
+  position: absolute;
+  overflow: clip;
+  background: none;
+}
+.far-map .city-map {
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 900ms ease-out;
+}
+.far-map[data-progress='ready'] .city-map {
+  opacity: 1;
+}
+.far-map .city-credit {
+  left: auto;
+}
+.far-text {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: clamp(0.7rem, 1.9svh, 1.6rem);
+  justify-items: start;
+  width: min(100%, 35rem);
+}
+.far h1 {
+  font-family: 'Anek Kitni Door', Mukta, sans-serif;
+  font-size: clamp(5.4rem, min(13.2vw, 22.5svh), 15rem);
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 0.74;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  margin: 0.12em 0 -0.02em -0.04em;
+}
+.far h1 span {
+  display: block;
+  color: var(--brand);
+  font-stretch: var(--far);
+  transition: font-stretch 1100ms var(--spring);
+}
+/* The tail of the last letter reaches far down. */
+.far h1:lang(hi) {
+  margin-bottom: 0.1em;
+  line-height: 1.02;
+  letter-spacing: 0;
+}
+.far-trip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.6rem;
+  width: 100%;
+}
+.far-trip > div {
+  display: grid;
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.far-trip label {
+  color: var(--muted);
+  font-weight: 600;
+}
+.far-trip select {
+  width: 100%;
+  min-width: 0;
+  padding: 0 2rem 0 0;
+  border: 0;
+  border-bottom: 3px solid var(--ink);
+  border-radius: 0;
+  background: none;
+  font-size: clamp(1.3rem, 2vw, 1.6rem);
+  font-weight: 800;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+.far-trip option {
+  background: var(--panel);
+  font-size: 1rem;
+  font-weight: 400;
+}
+.far-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 1.9rem;
+  min-height: 5.2rem;
+}
+.far-length {
+  font-family: 'Anek Kitni Door', Mukta, sans-serif;
+  font-size: clamp(3.2rem, 5.4vw, 4.8rem);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+.far-answer dl {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+}
+.far-answer dt {
+  color: var(--muted);
+}
+.far-answer dd {
+  margin: 0;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.far-doors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.5rem;
+}
+.far-only,
+.measured footer a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  font-weight: 600;
+  text-underline-offset: 0.25em;
+}
+
+/* The words stand on paper that turns into the map. */
+@media (min-width: 45rem) {
+  .far-map::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      to right,
+      color-mix(in srgb, var(--paper) 90%, transparent) min(20rem, 30%),
+      color-mix(in srgb, var(--paper) 55%, transparent) min(36rem, 52%),
+      transparent min(54rem, 78%)
+    );
+    pointer-events: none;
+  }
+}
+
+/* --- One picture in four --- */
+.four {
+  display: grid;
+  gap: clamp(1.75rem, 4vw, 3.25rem);
+  padding-block: clamp(3.5rem, 8vw, 7rem);
+}
+.home > .four {
+  padding-inline: 0;
+}
+.four h2 {
+  max-width: 20ch;
+  margin-inline: var(--side);
+}
+.four ul {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.four a {
+  display: grid;
+  text-decoration: none;
+}
+.four img {
+  display: block;
+  width: 100%;
+  height: clamp(20rem, 48vw, 41rem);
+  margin-bottom: 1.1rem;
+  object-fit: cover;
+  transition: filter 400ms;
+}
+.four strong {
+  font-size: 1.3rem;
+  line-height: 1.3;
+}
+.four :is(strong, span) {
+  margin-inline: clamp(1rem, 1.8vw, 1.9rem);
+}
+.four li:first-child :is(strong, span) {
+  margin-left: var(--side);
+}
+.four span {
+  max-width: 30ch;
+  color: var(--muted);
+}
+.four a:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+/* --- How a line is found --- */
+.story {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
+  column-gap: clamp(2rem, 6vw, 6rem);
+  background: var(--panel);
+}
+.story header {
+  display: grid;
+  gap: 1.4rem;
+  grid-column: 1 / -1;
+  padding-block: clamp(3.5rem, 8vw, 7rem) 2rem;
+}
+.story h2 {
+  max-width: 19ch;
+}
+.story-drawing {
+  position: sticky;
+  top: 0;
+  grid-column: 2;
+  grid-row: 2;
+  height: 100vh;
+  margin-right: calc(-1 * var(--side));
+}
+.story-drawing canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  mask-image:
+    linear-gradient(to right, transparent, #000 16%),
+    linear-gradient(transparent, #000 12%, #000 88%, transparent);
+  mask-composite: intersect;
+}
+.story-drawing p {
+  position: absolute;
+  right: var(--side);
+  bottom: 1.4rem;
+  padding: 0.1rem 0.7rem;
+  color: var(--muted);
+  text-shadow:
+    0 0 6px var(--panel),
+    0 0 3px var(--panel),
+    0 0 2px var(--panel);
+}
+.story ol {
+  grid-column: 1;
+  grid-row: 2;
+  margin: 0;
+  padding: 0 0 12vh;
+  list-style: none;
+}
+.story li {
+  display: grid;
+  gap: 0.6rem;
+  align-content: center;
+  justify-items: start;
+  min-height: 78vh;
+}
+.story h3 {
+  font-family: 'Anek Kitni Door', Mukta, sans-serif;
+  font-size: clamp(1.9rem, 3vw, 2.6rem);
+  font-weight: 700;
+  font-stretch: 92%;
+  line-height: 1.04;
+  letter-spacing: -0.015em;
+}
+.story li p {
+  color: var(--muted);
+  font-size: 1.15rem;
+}
+.story li .button {
+  margin-top: 0.8rem;
+}
+
+/* --- The sheets of the map --- */
+.sheets {
+  color-scheme: dark;
+  background: #042a30;
+  color: #eef8f7;
+}
+.sheets > div {
+  display: grid;
+  grid-template:
+    'pile words' auto
+    'pile list' 1fr / minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 2.5rem clamp(2rem, 5vw, 5rem);
+  padding-block: clamp(4rem, 9vw, 8rem);
+}
+.sheets header {
+  display: grid;
+  gap: 1.4rem;
+  grid-area: words;
+}
+.sheets dl {
+  grid-area: list;
+  margin: 0;
+}
+.sheets dl > div {
+  padding: 1rem 0;
+  border-top: 1px solid rgb(238 248 247 / 22%);
+}
+.sheets dt {
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+.sheets dd {
+  margin: 0;
+  color: var(--muted);
+}
+.sheets-pile {
+  position: relative;
+  grid-area: pile;
+  align-self: center;
+  width: 100%;
+  aspect-ratio: 1 / 1.16;
+  perspective: 2400px;
+  --gap: 0.19;
+}
+.sheets-pile img {
+  position: absolute;
+  top: 40%;
+  left: 14%;
+  width: 72%;
+  height: auto;
+  border: 1px solid rgb(238 248 247 / 30%);
+  background: rgb(238 248 247 / 7%);
+  transform: translateY(calc(var(--up) * var(--gap) * -100%)) rotateX(58deg) rotateZ(-36deg);
+  transition: opacity 300ms;
+}
+.sheets-pile img:nth-child(1) {
+  z-index: 4;
+}
+.sheets-pile img:nth-child(2) {
+  z-index: 3;
+}
+.sheets-pile img:nth-child(3) {
+  z-index: 2;
+}
+.sheets-pile img[data-quiet='true'] {
+  opacity: 0.16;
+}
+@property --gap {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.19;
+}
+@keyframes sheets-open {
+  from {
+    --gap: 0;
+  }
+  to {
+    --gap: 0.19;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .sheets-pile {
+      animation: sheets-open 1ms linear both;
+      animation-timeline: view();
+      animation-range: entry 55% contain 45%;
+    }
+  }
+}
+
+/* --- Our errors --- */
+.measured {
+  display: grid;
+  gap: clamp(2rem, 4vw, 3.5rem);
+  padding-block: clamp(4rem, 9vw, 8rem);
+}
+.measured header {
+  display: grid;
+  gap: 1.4rem;
+}
+.measured table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.measured :is(th, td) {
+  padding: 1.5rem clamp(0.75rem, 2vw, 2rem) 1.5rem 0;
+  border-bottom: 1px solid var(--rule);
+  font-size: clamp(1.6rem, 3.4vw, 2.8rem);
+  font-weight: 400;
+  line-height: 1.15;
+  text-align: left;
+  vertical-align: top;
+}
+.measured thead th {
+  padding-block: 0 0.7rem;
+  border-bottom: 2px solid var(--ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+.measured tbody th {
+  font-size: clamp(1.1rem, 1.8vw, 1.45rem);
+  font-weight: 800;
+}
+.measured td strong {
+  color: var(--brand);
+}
+.measured small {
+  display: block;
+  margin-top: 0.35rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.35;
+}
+.measured td {
+  position: relative;
+  padding-bottom: 2.6rem;
+}
+.measured i {
+  position: absolute;
+  bottom: 1.3rem;
+  left: 0;
+  max-width: calc(100% - 1.5rem);
+  height: 8px;
+  border-radius: 0 4px 4px 0;
+  background: color-mix(in srgb, var(--muted) 45%, transparent);
+}
+.measured strong + i {
+  background: var(--brand);
+}
+.measured footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem 2rem;
+}
+.measured footer p {
+  max-width: 60ch;
+}
+
+/* --- A way in for everyone --- */
+.doors {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 1.25rem clamp(2rem, 6vw, 6rem);
+  align-items: start;
+  padding-block: clamp(2rem, 4vw, 3rem) clamp(4rem, 9vw, 8rem);
+}
+.doors > h2 {
+  grid-column: 1 / -1;
+  margin-bottom: 1.5rem;
+}
+.doors > ul {
+  margin: 0;
+  padding: 0;
+  border-top: 2px solid var(--ink);
+  list-style: none;
+}
+.doors > ul a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  column-gap: 1rem;
+  padding: 1.25rem 0;
+  border-bottom: 1px solid var(--rule);
+  text-decoration: none;
+}
+.doors > ul strong {
+  font-family: 'Anek Kitni Door', Mukta, sans-serif;
+  font-size: clamp(1.8rem, 3.4vw, 2.9rem);
+  font-weight: 700;
+  font-stretch: 84%;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
+  transition: font-stretch 420ms var(--spring);
+}
+.doors > ul a:is(:hover, :focus-visible) strong {
+  font-stretch: 104%;
+}
+.doors > ul span {
+  grid-column: 1;
+  color: var(--muted);
+}
+.doors > ul .icon {
+  grid-area: 1 / 2 / span 2;
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.doors-own {
+  display: grid;
+  gap: 1.1rem;
+  grid-row: 2 / span 2;
+  grid-column: 2;
+  justify-items: start;
+}
+.doors-own .board {
+  width: 100%;
+}
+.doors-note {
+  color: var(--muted);
+}
+
+/* --- The margin of the sheet --- */
+.margin {
+  display: grid;
+  grid-template-columns: auto 1.1fr 1.5fr auto;
+  gap: 1rem clamp(1.5rem, 4vw, 4rem);
+  margin-inline: var(--side);
+  padding: 1.2rem 0 3rem;
+  border-top: 2px solid var(--ink);
+  color: var(--muted);
+}
+.margin-name {
+  color: var(--ink);
+  font-weight: 800;
+}
+
+@media (max-width: 44.99rem) {
+  .far {
+    align-content: start;
+    min-height: 0;
+    padding-bottom: 27rem;
+  }
+  .far h1 {
+    font-size: clamp(5rem, 27vw, 11rem);
+  }
+  .far-map::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 23.5rem;
+    background: linear-gradient(color-mix(in srgb, var(--paper) 92%, transparent) 84%, transparent);
+    pointer-events: none;
+  }
+}
+@media (max-width: 60rem) {
+  .four ul {
+    grid-template-columns: 1fr 1fr;
+    row-gap: 2rem;
+  }
+  .four img {
+    height: 74vw;
+  }
+  .four li:nth-child(odd) :is(strong, span) {
+    margin-left: var(--side);
+  }
+  .story {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .story-drawing {
+    z-index: 1;
+    grid-column: 1;
+    height: 46svh;
+    margin-inline: calc(-1 * var(--side));
+    background: var(--panel);
+  }
+  .story-drawing canvas {
+    mask-image: linear-gradient(#000 82%, transparent);
+  }
+  .story ol {
+    grid-row: 3;
+  }
+  .story-drawing p {
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding-inline: var(--side);
+    font-size: 0.9rem;
+  }
+  .story li {
+    align-content: end;
+    min-height: 54svh;
+    padding-bottom: 12svh;
+  }
+  .sheets > div {
+    grid-template:
+      'words' auto
+      'pile' auto
+      'list' auto / minmax(0, 1fr);
+  }
+  .doors {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .doors-own {
+    grid-row: auto;
+    grid-column: 1;
+    margin-top: 1.5rem;
+  }
+  .margin {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 40rem) {
+  .measured table,
+  .measured tbody {
+    display: block;
+  }
+  .measured thead {
+    display: none;
+  }
+  .measured tr {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 1rem;
+    border-bottom: 1px solid var(--rule);
+  }
+  .measured tbody th {
+    grid-column: 1 / -1;
+    padding-bottom: 0.4rem;
+  }
+  .measured tbody :is(th, td) {
+    border: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .far h1 span,
+  .doors > ul strong,
+  .far-map .city-map {
+    transition: none;
+  }
+}

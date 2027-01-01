@@ -2,11 +2,32 @@
 
 Status: approved 2026-12-31. The name KitniDoor means "how far?" in Hindi. It is kept in one config value (`APP_NAME`). On 2026-12-30 it had no matches on GitHub or India's App Store; the Play Store and trademarks are unchecked.
 
+## 0. New direction (2026-12-31)
+
+This section wins wherever the rest disagrees. The rest was written for an earlier version with another city. Since 2027-01-01 the project covers Dehradun only. The workspaces, trips, alerts and accounts it describes are part of the new version too.
+
+**The idea:** Dehradun's city buses and Vikrams have no open route map: OpenStreetMap lists 28 bus stops and no bus route. KitniDoor finds the network by itself. People carry phones on buses, and from raw GPS the system works out the routes, the real stops and the usual times, then predicts arrivals.
+
+**Everything that thinks is our own code:** map engine, routing, map matching, network discovery, prediction. No API key and no outside service while the app runs.
+
+**What is not ours, and we say so:** the map data (© OpenStreetMap contributors, ODbL), the heights (Copernicus GLO-30), the satellite pictures (Copernicus Sentinel-2), the land cover (ESA WorldCover 2021, CC BY 4.0), most house outlines (Microsoft Building Footprints, ODbL) and general tools (React, Fastify, PostgreSQL). Finding routes from GPS has been researched before (EasyTracker, 2011). We say "built and measured", never "first".
+
+| Part | Must do |
+|---|---|
+| M1 Map engine | Draw the valley from Vikasnagar to Rishikesh in 3D, with the high Himalaya as its horizon, from our own files and no other site. Parts load where the reader looks: a first picture needs under 2 MB. No empty corner anywhere. 30 frames per second or more on a laptop without a graphics card of its own. Usable by touch, mouse and keyboard, in English and Hindi, with states for loading, failure and calm motion. Starts again by itself after the graphics card was reset. From above it is a drawing: land by kind, a clear order of roads, names along their lines. Tilted, it becomes a model with real shadows. Moving clouds and water are decoration, and the page says so. No invented cars |
+| M2 Directions | Quickest way by car, scooter or on foot between any two places in the valley, with one-way streets, turns and climbs, and up to two other ways. Under 50 ms per search. Compared with a plain Dijkstra search on random pairs: always the same cost. Runs in the browser, so where somebody goes never leaves their device. Times are marked as estimates until rides were recorded. The map opens flat, and one switch offers Map, 3D and Satellite |
+| M3 Map matching | Raw GPS to the roads driven. Measured on simulated noise, then on real rides |
+| M4 Discovery | Routes and stops of buses and Vikrams from many rides without names. Measured against routes and stops written down by hand |
+| M5 Trip planner | "Leave now, arrive at 5:42": earliest arrival by walking, bus and Vikram with changes, on discovered routes, with times from the tested prediction code |
+| M6 Usual traffic | Slow hours for each road, learned from recorded rides. Roads without rides show nothing |
+
+**Data rule:** until real rides exist, trips are simulated and every page says so. Accuracy on simulated trips is never shown as accuracy in the city. Riders who record agree first, and only rides are stored, not who rode.
+
 ## 1. Summary
 
-KitniDoor is built for Indian cities, with Delhi as the first. Any organisation that runs fixed-route buses or shuttles (a school, company, campus, hospital or housing society) can publish live arrival times. Drivers share location from an Android phone, even with the screen off. Riders and parents see when the bus reaches their stop, and dispatchers see which trips need attention.
+KitniDoor is built for Dehradun. Any organisation that runs fixed-route buses or shuttles (a school, company, campus, hospital or housing society) can publish live arrival times. Drivers share location from an Android phone, even with the screen off. Riders and parents see when the bus reaches their stop, and dispatchers see which trips need attention.
 
-**The claim the project must earn:** arrival predictions learned from past trips, with error measured on real Delhi bus data the model has not seen.
+**The claim the project must earn:** arrival predictions learned from past trips, with error measured on real bus trips the model has not seen.
 
 **The question it answers:** how many trips does a new route need before its arrival times become reliable? Every new school or shuttle route starts with no history.
 
@@ -29,7 +50,7 @@ Both build on published research. We say "applied and tested", never "invented".
 
 ## 2. Scope decisions
 
-- **Existing products** already do this (Mappls and Schoolites for Indian schools; TransLoc and Passio GO abroad), and there are open Delhi arrival-time projects. We do not claim to be first. What sets this apart is the new-route question above, answered with published evidence, inside a complete working system.
+- **Existing products** already do this (Mappls and Schoolites for Indian schools; TransLoc and Passio GO abroad), and there are open arrival-time projects for other cities. We do not claim to be first. What sets this apart is the new-route question above, answered with published evidence, inside a complete working system.
 - **Schools are supported through parents, never children.** School workspaces are always private. Parents get accounts by invitation and see only their approved route. We store no child's name, age, photo or class, and children do not get accounts.
 - **Drivers use a small Android app** because browsers stop reporting location when the phone is locked. It wraps the same driver screens and adds a location service with a permanent notification. It is a direct APK download, since the Play Store charges a fee.
 - **iPhone drivers use the web page with the screen on.** An iPhone app needs Apple's paid developer programme.
@@ -119,9 +140,9 @@ Roles: **owner** (everything), **dispatcher** (routes, vehicles, trips), **drive
 ### F7. Public demo
 
 - F7.1 "Try the demo" opens a read-only dispatcher view and a rider page without sign-up.
-- F7.2 The demo shows **simulated** buses on real Delhi roads, at the usual speeds of real buses there from open data, under a permanent "Simulated buses" label naming the source. Recorded Delhi buses are used only if their licence allows republishing.
+- F7.2 The demo shows **simulated** buses: invented lines on the real roads of Dehradun, timed by our own router, under a permanent "Simulated buses" label.
 - F7.3 The replay runs only while someone is watching, to stay within free limits.
-- F7.4 It uses no logo of DTC or any Delhi government body and does not present itself as an official service.
+- F7.4 It uses no logo of any bus operator or government body and does not present itself as an official service.
 - F7.5 The demo includes a sample school workspace seen as a parent, clearly marked as invented.
 
 ## 4. Main flows
@@ -144,7 +165,7 @@ Android app  --HTTP batches-->  +---------------------------+
 Dispatcher   --HTTP + WS----->  | Fastify server (Node, TS) | --> PostgreSQL + PostGIS (Neon)
 Rider/parent <-----WS---------  | API, live state, web files| --> Web Push services
                                 +---------------------------+
-Recorder (laptop) --> Delhi bus recordings --> ETA training and evaluation (offline)
+Open archive of bus trips (APSRTC) --> ETA training and evaluation (offline)
 ```
 
 | Choice | Why | Trade-off accepted |
@@ -157,7 +178,7 @@ Recorder (laptop) --> Delhi bus recordings --> ETA training and evaluation (offl
 | HTTP for driver points, WebSocket for viewers | HTTP batches are easy to retry; viewers need server push | Two transports |
 | WebSocket over Server-Sent Events | Render counts inbound WebSocket messages as activity, so a heartbeat keeps the server awake while someone watches | SSE would be simpler |
 | Capacitor for the Android app | Reuses the React driver screens and adds a real background location service | Needs testing on real phones; a plugin does the native work |
-| MapLibre + OpenFreeMap | No API key to leak | Free service without guarantees; tile URL is configurable |
+| Our own map engine (MapLibre until stage 14) | No API key, no outside service, and we can explain it | Much more work, and only one city |
 | One server for API and web files | No CORS, simple secure cookies | Cold start affects the whole site |
 
 **Screen-off tracking.** Android suspends web code when the phone is locked, so sending points from JavaScript is not reliable. The app needs a foreground location service that also uploads natively. First candidate: `@capgo/background-geolocation` (open source, MPL-2.0), whose documentation describes both. Stage 4 begins with a short trial on a real phone. If it fails F3.7, we write a small Kotlin service instead.
@@ -174,7 +195,6 @@ apps/web          React app: rider, parent, driver, dispatcher, landing
 apps/driver       Capacitor Android shell around the driver screens
 packages/shared   Zod schemas and types used by both
 packages/eta      Pure functions: matching, prediction, incident rules (no I/O)
-tools/recorder    Saves the public feed to files
 tools/evaluate    Trains and scores ETA methods
 ```
 
@@ -228,21 +248,11 @@ Retention: raw pings 14 days, stop events kept. Neon's free plan allows 1 GB per
 | C | Historical segment medians |
 | D | C + fallback blending + live pace (final) |
 
-**Data.** Live positions of Delhi's DTC and cluster buses. Checked on 2026-12-30 close to midnight, for about 8 minutes: 1,350 buses, 901 matched to a trip, and a median of 33 seconds between updates (90th percentile 240 seconds). Daytime quality still needs measuring. In the same check Chandigarh had 5 buses running and Bengaluru updated about every 160 seconds, so Delhi is the best fit. The catalogue I used lists no live feed for Dehradun.
-
-We record 4-6 busy Delhi routes for at least 4 weeks.
-
-**Permission comes first.**
-
-- *Official source:* Delhi Transport Stack (Department of Transport, GNCTD). Its terms ask users to register and state what they will use the data for, and say each dataset has its own licence in the catalogue. I have not seen that licence. Registering gives a free key.
-- *Mirror:* reclaim.city republishes the feed with no key. It allows free live use with credit, but says storing or republishing raw positions needs the operator's permission.
-- So we register, state "student research: store positions to measure arrival predictions", and save the licence and reply in `docs/data-licence.md` **before recording**.
-- *If refused:* use the APSRTC (Andhra Pradesh) open archive of GPS arrival and departure times per stop, marked ODbL. It has only 8 days and mostly longer routes, so the claim would be weaker. Its quality is unchecked.
-- **Decided on 2026-12-31:** the evaluation uses the APSRTC archive, because its licence allows it today and it has GPS times to the second. Results: `docs/eta-results.md`. Delhi can follow under the same rules once the owner has permission.
+**Data.** No open data on buses in Dehradun exists. So the method is measured on the open archive of APSRTC (Andhra Pradesh): GPS arrival and departure times to the second, under the ODbL. Results: `docs/eta-results.md`. They show that the method works, not how wrong it will be in Dehradun. That needs rides recorded here.
 
 **New-route test.** We pretend each route is new: train on only its first N trips, for N = 0, 5, 10, 20, 40 and all, and score the same test days each time. "Reliable" is defined before looking at results: average error within 10% of the error with full history. The app uses the answer to decide when to drop the "estimated from distance" label.
 
-**Borrowed road speeds.** reclaim.city publishes observed bus speeds per stop-to-stop road under CC BY 4.0, with no key. Checked on 2026-12-31: Delhi has 9,004 links, 73% of them with speeds for at least 10 of the 14 hours from 7 am; Chandigarh has 1,556 links and 96%. On a typical link the fastest hour is about 1.8 times the slowest in Delhi. Dehradun is not covered.
+**Borrowed road speeds.** reclaim.city publishes observed bus speeds per stop-to-stop road under CC BY 4.0, with no key. It covers several large cities. Dehradun is not covered, so here the app uses the usual traffic that it learns from rides.
 
 - Match each piece of the new route to nearby links heading the same way, and use their speed for that hour.
 - City-bus speeds include time at city-bus stops, so one correction factor is learned on training days.
@@ -257,7 +267,7 @@ We record 4-6 busy Delhi routes for at least 4 weeks.
 - Report mean absolute error, 90th percentile error and range coverage, grouped by 0-5, 5-10 and 10-20 minutes ahead.
 - True arrival time is derived from positions and stop status. With updates about 33 s apart it can be off by tens of seconds. Stop events across a gap over 90 s are dropped and counted.
 
-**Honest limit:** results on a few Delhi routes show that the method works there. They do not promise the same accuracy for a new school or shuttle route with no history.
+**Honest limit:** these results show that the method works there. They do not promise the same accuracy for a new school or shuttle route with no history.
 
 ## 8. API
 
@@ -303,6 +313,7 @@ The WebSocket sends a full snapshot on subscribe, then updates. After a reconnec
 - **Colour (changed 2026-12-31, the owner found the first version too plain):** peacock green `#0A6E6D` for links, choices and headers, on a pale green page `#F1F7F6` with white cards. Marigold `#FFBF2F` for the main action and live state only. Route colours identify routes and nothing else.
 - **Signature element:** the route strip, a vertical line of stops with the vehicle moving along it. Riders, drivers and dispatchers all see the same strip.
 - **Shape:** white cards with a 20 px radius and soft shadows. One dark green gradient, on the front page and behind the arrival time. No glass effects or emoji icons.
+- **Home page (2027-01-01):** it asks the question in the name and answers it with our router. Headings in Anek, whose width can change. The word "door" grows wider with the distance. No cards on a 3D picture, no rows of equal boxes.
 - **Motion:** buses glide between positions, numbers roll when they change, pages and cards slide in once. Nothing needed to understand the page is shown by motion alone. All of it stops with the reduced-motion setting.
 - **Phones:** the arrival time is visible without scrolling.
 - **Driver page:** one main action per screen, targets at least 64 px, dark by default.
@@ -319,13 +330,13 @@ The target is a map that is as good as Google Maps **for following one bus on on
 | Google Maps with a standard key | No. Needs a billing account |
 | Google Maps Demo Key | No card, but 100 requests a day per API and Google says it is for prototyping, not production. Used only for our own side-by-side checks |
 | Google tiles without a key, or someone else's key | No. Breaks Google's terms and can stop working at any time |
-| OpenStreetMap through OpenFreeMap | **Used.** Our own styling, no key |
+| OpenStreetMap through OpenFreeMap | Used until stage 14. Replaced by our own engine, see section 0 |
 | Ola Maps | Backup only. 100,000 free map loads a month, but its terms restrict use with machine learning and predictive analytics, which is the heart of this project. Ask Ola in writing before using it |
 
 - We style the map ourselves: quiet background, strong route line, clear stops.
 - In Stage 3 we compare 20 places on your routes with Google Maps by eye: roads, names, stop positions. Missing roads are added to OpenStreetMap from local knowledge, never copied from Google.
 - If more than 2 of the 20 places would mislead a rider and cannot be fixed, we ask Ola for permission.
-- Live traffic and satellite view are not included.
+- Live traffic is not included. Section 0 has satellite view and usual traffic.
 
 ## 11. Deployment and budget
 
@@ -335,7 +346,7 @@ Cost is zero, with no payment card on any account. That is also the safety net: 
 |---|---|---|
 | Server | Render free | Sleeps after 15 min without traffic; about 1 min to wake; 750 hours a month |
 | Database | Neon free | 1 GB; 100 compute-hours a month, so nothing may query it constantly |
-| Map | OpenFreeMap | No guarantees; tiles must not be bulk-downloaded |
+| Map | Our own files, served by our server | 23 MB in the repository |
 | CI and APK builds | GitHub Actions, public repository | Runs PostGIS as a service container |
 | APK download | GitHub Releases | Users must allow installs from the browser |
 | Push alerts | Browser push services | We generate our own free key pair |
@@ -347,7 +358,7 @@ Cost is zero, with no payment card on any account. That is also the safety net: 
 
 The first visit after a quiet period will take about a minute. The README says so.
 
-**Data credit:** the Delhi Department of Transport is credited wherever its data appears, plus reclaim.city if its mirror is used.
+**Data credit:** every source is named on the map and under the accuracy table.
 
 ## 12. Success measures
 

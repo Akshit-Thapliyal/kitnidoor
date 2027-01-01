@@ -6,18 +6,18 @@ test('riders follow a trip live, also after the driver was without signal', asyn
   context,
   browser,
 }) => {
-  test.setTimeout(90_000);
+  test.slow();
   const { slug, lineId } = await prepareWorkspace(context.request, {
     origin: 'http://localhost:3100',
     stops: [
-      ['Gate', 77.2],
-      ['Library', 77.24],
+      ['Gate', 78.04],
+      ['Library', 78.08],
     ],
   });
   await context.grantPermissions(['geolocation']);
   const moveTo = (longitude: number) =>
-    context.setGeolocation({ longitude, latitude: 28.6, accuracy: 6 });
-  await moveTo(77.2);
+    context.setGeolocation({ longitude, latitude: 30.32, accuracy: 6 });
+  await moveTo(78.04);
 
   const riderContext = await browser.newContext();
   const rider = await riderContext.newPage();
@@ -35,8 +35,8 @@ test('riders follow a trip live, also after the driver was without signal', asyn
   // A tunnel: points are kept on the phone, also when the page is loaded again afterwards.
   await context.setOffline(true);
   await page.waitForTimeout(5000);
-  // About 98 m, which a bus can drive in the time that has passed.
-  await moveTo(77.201);
+  // About 96 m, which a bus can drive in the time that has passed.
+  await moveTo(78.041);
   await expect(page.getByRole('heading', { name: /No internet\. [1-9]/ })).toBeVisible({
     timeout: 15_000,
   });
@@ -49,7 +49,7 @@ test('riders follow a trip live, also after the driver was without signal', asyn
     const { trips } = (await response.json()) as { trips: { distanceM: number }[] };
     return Math.round(trips[0]?.distanceM ?? 0);
   };
-  await expect.poll(readLive).toBe(98);
+  await expect.poll(readLive).toBe(96);
 
   // A reload during the trip goes on without another press.
   await page.reload();

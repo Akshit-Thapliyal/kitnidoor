@@ -29,7 +29,7 @@ describe('a draft', () => {
     const id = await newDraft();
     expect(await read(id)).toMatchObject({ path: [], stops: [], status: 'draft' });
     const draft = testDraft({
-      path: [[77.2, 28.6]],
+      path: [[78.0, 30.3]],
       departures: [{ weekdays: [1, 5], localTime: '07:30' }],
     });
     expect((await save(id, draft)).statusCode).toBe(204);
@@ -68,7 +68,7 @@ describe('publishing', () => {
     ['one stop', { stops: [first] }, /at least 2 stops/],
     [
       'a stop far from the line',
-      { stops: [first, { ...middle, location: [77.21, 28.601] }, last] },
+      { stops: [first, { ...middle, location: [78.01, 30.301] }, last] },
       /"Middle" is 111 m from the line/,
     ],
     ['stops out of order', { stops: [first, last, middle] }, /"Middle" is not further along/],
@@ -100,7 +100,7 @@ describe('publishing', () => {
   });
 
   it('measures a loop from start to end', async () => {
-    const corner: [number, number] = [77.21, 28.61];
+    const corner: [number, number] = [78.01, 30.31];
     const draft = testDraft({
       path: [first.location, middle.location, corner, first.location],
       stops: [first, middle, { ...first, plannedOffsetS: 900 }],

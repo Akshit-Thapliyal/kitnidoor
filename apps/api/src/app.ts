@@ -13,6 +13,7 @@ import { healthRoutes } from './routes/health.ts';
 import { authRoutes } from './routes/auth.ts';
 import { linkRoutes } from './routes/links.ts';
 import { orgRoutes } from './routes/orgs.ts';
+import { cityRoutes } from './routes/city.ts';
 import { demoRoutes } from './routes/demo.ts';
 import { riderRoutes } from './routes/rider.ts';
 import { TRUSTED_PROXIES } from './security/proxies.ts';
@@ -23,16 +24,21 @@ import { LiveHub } from './services/hub.ts';
 import { webPushSender } from './services/push.ts';
 import { watchTrips } from './services/watch.ts';
 
-const MAP_HOST = 'https://tiles.openfreemap.org';
-// Draws a line along the roads, when a dispatcher asks for it.
 /**
  * For each address. High, because a whole school or a mobile network can share one. Whatever is
  * worth attacking, such as logging in, has its own low limit.
  */
 const MAX_REQUESTS_PER_MINUTE = 3000;
 /** Everything else can lead to a school, so search engines are asked to leave it out. */
-const PUBLIC_PAGES = new Set(['/', '/accuracy', '/demo', '/r/demo', '/robots.txt']);
-const ROUTING_HOST = 'https://routing.openstreetmap.de';
+const PUBLIC_PAGES = new Set([
+  '/',
+  '/accuracy',
+  '/dehradun',
+  '/dehradun/ride',
+  '/demo',
+  '/r/demo',
+  '/robots.txt',
+]);
 const webDist = path.resolve(import.meta.dirname, '../../web/dist');
 
 export async function buildApp(db: Database, config: Config): Promise<FastifyInstance> {
@@ -60,16 +66,15 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        connectSrc: ["'self'", MAP_HOST, ROUTING_HOST],
-        imgSrc: ["'self'", 'data:', 'blob:', MAP_HOST],
-        // MapLibre draws the map in a background worker made from a blob, and sets inline styles.
-        workerSrc: ["'self'", 'blob:'],
+        // The map, its workers and the router are ours, so a page needs no other host.
+        connectSrc: ["'self'"],
+        imgSrc: ["'self'", 'data:', 'blob:'],
+        workerSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
         // Only the live site has HTTPS. Forcing it locally would break testing over Wi-Fi.
         upgradeInsecureRequests: config.NODE_ENV === 'production' ? [] : null,
       },
     },
-    // OpenStreetMap-based tile hosts expect to see which site is asking.
     referrerPolicy: { policy: 'strict-origin-when-cross-origin' },
   });
   await app.register(rateLimit, {
@@ -97,6 +102,7 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
   });
   authRoutes(app, db, sessions);
   linkRoutes(app, db, sessions);
+  cityRoutes(app, db);
   demoRoutes(app, hub);
   riderRoutes(app, db, sessions, hub, push);
   await orgRoutes(app, db, sessions, hub);
@@ -106,8 +112,11 @@ export async function buildApp(db: Database, config: Config): Promise<FastifyIns
     await app.register(fastifyStatic, {
       root: webDist,
       setHeaders: (reply, file) => {
-        // The name of a built file changes with its content, so a browser may keep it for good.
-        const isBuilt = path.basename(path.dirname(file)) === 'assets';
+        // The address of a built file changes with its content, so a browser may keep it for good.
+        // Map files are always asked for with their version.
+        const isBuilt = ['assets', 'map'].includes(
+          path.relative(webDist, file).split(path.sep)[0] ?? '',
+        );
         reply.header('cache-control', isBuilt ? 'public, max-age=31536000, immutable' : 'no-cache');
       },
     });

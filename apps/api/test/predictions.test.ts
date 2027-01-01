@@ -116,10 +116,10 @@ it('starts again when the road itself changes', async () => {
   const { vehicleId } = await driveFromStart(lineId);
   await addPastTrips(id, vehicleId, 10);
   const detour: RouteDraft['path'] = [
-    [77.2, 28.6],
-    [77.205, 28.601],
-    [77.21, 28.6],
-    [77.22, 28.6],
+    [78.0, 30.3],
+    [78.005, 30.301],
+    [78.01, 30.3],
+    [78.02, 30.3],
   ];
   await publishAgain(id, testDraft({ path: detour }));
   expect((await driveFromStart(lineId)).basis).toEqual({ method: 'distance', tripCount: 0 });
@@ -143,17 +143,19 @@ it('borrows road speeds for a new route, once, and stays with distance elsewhere
   await driveFromStart(near.lineId);
   const road = {
     path: [
-      [77.19, 28.6],
-      [77.23, 28.6],
+      [77.99, 30.3],
+      [78.03, 30.3],
     ] as [number, number][],
     kmhByHour: Array.from({ length: 24 }, () => 36),
   };
-  const source: RoadSource = { linksAt: () => Promise.resolve({ city: 'delhi', links: [road] }) };
+  const source: RoadSource = {
+    linksAt: () => Promise.resolve({ city: 'testcity', links: [road] }),
+  };
   expect(await borrowForAll(source)).toBeGreaterThan(0);
   expect(await borrowForAll(source)).toBe(0);
   const borrowed = await driveFromStart(near.lineId);
   expect(borrowed.basis).toEqual({ method: 'roads', tripCount: 0 });
-  // 978 m at 36 km/h.
+  // 962 m at 36 km/h.
   expect(borrowed.toMiddleS).toBeGreaterThan(93);
   expect(borrowed.toMiddleS).toBeLessThan(100);
 
@@ -169,14 +171,14 @@ it('asks the road service only for a whole city, and only if it covers the place
     asked.push(path);
     return Promise.resolve(
       path === '/cities'
-        ? { cities: [{ id: 'delhi', bbox: [76.8, 28.35, 77.45, 28.9], speeds: true }] }
+        ? { cities: [{ id: 'testcity', bbox: [77.9, 30.2, 78.02, 30.31], speeds: true }] }
         : {
             features: [
               {
                 geometry: {
                   coordinates: [
-                    [77.2, 28.6],
-                    [77.21, 28.6],
+                    [78.0, 30.3],
+                    [78.01, 30.3],
                   ],
                 },
                 properties: { typical_kmph_by_hour: hours },
@@ -187,12 +189,12 @@ it('asks the road service only for a whole city, and only if it covers the place
   });
   expect(await source.linksAt([78.03, 30.32])).toBeNull();
   expect(asked).toEqual(['/cities']);
-  expect(await source.linksAt([77.2, 28.6])).toMatchObject({
-    city: 'delhi',
+  expect(await source.linksAt([78.0, 30.3])).toMatchObject({
+    city: 'testcity',
     links: [{ kmhByHour: hours }],
   });
-  expect(asked.at(-1)).toMatch(/^\/delhi\/speeds\?/);
-  expect(asked.join()).not.toContain('77.2');
+  expect(asked.at(-1)).toMatch(/^\/testcity\/speeds\?/);
+  expect(asked.join()).not.toContain('78.0');
   await expect(
     openRoadSource(() => Promise.resolve({ oops: 1 })).linksAt([77, 28]),
   ).rejects.toThrow();

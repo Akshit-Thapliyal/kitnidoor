@@ -9,6 +9,11 @@ import {
 export const MAX_STOP_OFFSET_M = 75;
 /** Two stops closer than this along the road are treated as the same place. */
 const MIN_STOP_GAP_M = 5;
+/**
+ * On a road used in both directions, a stop fits the way out and the way back equally well. Then the
+ * first pass wins. Without this margin, rounding in the last digit would decide.
+ */
+const SAME_COST_M2 = 0.1;
 
 export type StopPlacement =
   | { ok: true; distancesM: number[] }
@@ -45,7 +50,7 @@ export function placeStops(line: Line, stops: readonly Position[]): StopPlacemen
       let best: Option | null = null;
       for (const option of previousOptions) {
         const isAhead = option.distanceM + MIN_STOP_GAP_M <= place.distanceM;
-        if (isAhead && (!best || option.cost < best.cost)) best = option;
+        if (isAhead && (!best || option.cost < best.cost - SAME_COST_M2)) best = option;
       }
       if (best) options.push({ ...place, cost: best.cost + ownCost, previous: best });
     }
@@ -54,7 +59,8 @@ export function placeStops(line: Line, stops: readonly Position[]): StopPlacemen
   }
 
   let last = previousOptions[0] ?? null;
-  for (const option of previousOptions) if (last && option.cost < last.cost) last = option;
+  for (const option of previousOptions)
+    if (last && option.cost < last.cost - SAME_COST_M2) last = option;
   const distancesM: number[] = [];
   for (let option = last; option; option = option.previous) distancesM.unshift(option.distanceM);
   return { ok: true, distancesM };

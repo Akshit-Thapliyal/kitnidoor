@@ -47,7 +47,7 @@ export const roundCoordinates = ([lng, lat]: Coordinates): Coordinates => [
   Number(lat.toFixed(6)),
 ];
 
-/** Reads "28.6675, 77.2300", the order in which Google Maps copies a place. */
+/** Reads "30.3675, 78.0300", the order in which Google Maps copies a place. */
 export function parseLatLng(text: string): Coordinates | null {
   const match = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(text);
   if (!match) return null;

@@ -37,7 +37,7 @@ describe('the replay', () => {
       const { trips } = liveOrgSchema.parse(demoOrg(workspace, now));
       expect(trips.length).toBeGreaterThan(0);
       for (const route of routes) liveLineSchema.parse(demoLine(route, now));
-      const { rows } = boardSchema.parse(demoBoard(workspace, 'India Gate', now));
+      const { rows } = boardSchema.parse(demoBoard(workspace, 'Clock Tower', now));
       expect(rows).toHaveLength(5);
       for (const { etaS, plannedAt } of rows) {
         if (etaS === null) expect(Date.parse(plannedAt)).toBeGreaterThan(now.getTime());

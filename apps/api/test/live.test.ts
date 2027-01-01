@@ -27,9 +27,9 @@ describe('reading a route', () => {
   it('returns the line, its length and the stops in order', async () => {
     const route = await readRoute();
     expect(route.path).toHaveLength(3);
-    // 0.02 degrees of longitude at latitude 28.6 is 111,320 m x cos(28.6) x 0.02 = about 1,955 m.
-    expect(route.lengthM).toBeGreaterThan(1940);
-    expect(route.lengthM).toBeLessThan(1970);
+    // 0.02 degrees of longitude at latitude 30.3 is 111,320 m x cos(30.3) x 0.02 = about 1,922 m.
+    expect(route.lengthM).toBeGreaterThan(1910);
+    expect(route.lengthM).toBeLessThan(1940);
     expect(route.stops.map((stop) => stop.name)).toEqual(['First', 'Middle', 'Last']);
     expect(route.stops[1]?.distanceM).toBeCloseTo(route.lengthM / 2, 0);
   });

@@ -1,8 +1,8 @@
 # KitniDoor
 
-Live bus arrival times for Indian schools, companies and campuses, with Delhi first. The centrepiece is learned ETAs with measured accuracy, and how many trips a new route needs before they are reliable. Read `SPEC.md` for what to build and `PLAN.md` for the order.
+Live bus arrival times for Dehradun. The centrepiece: KitniDoor finds the city's bus network by itself, from raw GPS of phones on buses, and then predicts arrivals. Map, routing, matching and discovery are our own code. No API keys, no map or routing services. Read `SPEC.md` (section 0 first) and `PLAN.md`.
 
-**Current stage: review.** Stages 1 to 8 are built and live at https://kitnidoor.onrender.com. Phone tests wait for the owner. Update this line when a stage starts or ends.
+**All 15 stages are built.** The app covers Dehradun only and is live at https://kitnidoor.onrender.com. Next: real rides and real phones. Update this line when a stage starts or ends.
 
 ## Your role
 
@@ -24,13 +24,12 @@ Act as a senior engineer building this with a final-year B.Tech CSE student, who
 - Validate input and handle errors on every endpoint.
 - Every screen needs loading, empty and error states, and must work on mobile and by keyboard.
 - Never weaken or skip a test to make it pass.
-- Never use fake data or stubs without telling the owner.
-- Make small commits with clear messages.
+- Never use fake data or stubs without telling the owner. Make small commits with clear messages.
 - At the end of a stage: say what was built, how to run it, what was tested, what is not verified, and ask the stage's interview questions.
 
 ## Stack
 
-Node 26, TypeScript (strict), npm workspaces. Fastify, Zod, Drizzle, PostgreSQL + PostGIS. React, Vite, TanStack Query, MapLibre. Capacitor for the Android driver app. Vitest and Playwright. Render and Neon.
+Node 26, TypeScript (strict), npm workspaces. Fastify, Zod, Drizzle, PostgreSQL + PostGIS. React, Vite, TanStack Query, our own WebGL map (`packages/map`). Capacitor for the Android driver app. Vitest and Playwright. Render and Neon.
 
 ## Commands
 
@@ -42,11 +41,12 @@ npm test               # unit and API tests (uses TEST_DATABASE_URL)
 npm run test:e2e       # browser tests (Playwright)
 npm run db:migrate
 npm run db:seed        # refuses to run against production
-npm run build
-npm run load           # measure the server under load
-npm run drive          # drive an invented bus on the local sample route
-npm run record         # save the public vehicle feed to data/
-npm run demo:delhi     # make the simulated Delhi trips
+npm run load           # measure the server under load (`drive`: an invented bus)
+npm run demo:make      # make the simulated trips of the demo
+npm run map:build      # our map files (first `map:fetch`, `map:pictures`, `map:cover`)
+npm run city:example   # the invented example network (`city:`, `rides:`, `traffic:measure` check it)
+npm run home:story     # the drawing on the home page (`home:sheets`: its map layers)
+npm run map:roads      # the road network (check it with `npm run routes:measure`)
 npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for validation days)
 ```
 
@@ -57,7 +57,11 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - `apps/driver`: Android shell with background location
 - `packages/shared`: Zod schemas and types used by both sides
 - `packages/eta`: distances, stop placement, timetable and predictions. Pure functions only. No database, network or system clock; pass time in
-- `tools/recorder`, `tools/simulator`, `tools/evaluate`: scripts for development and measuring
+- `packages/map`: map file format, geometry and camera (pure), and `src/view` (WebGL drawing, browser only)
+- `packages/routing`: road network, costs, search and map matching. Pure. Runs in a web worker
+- `packages/transit`: finds routes, stops and slow hours in rides, and plans trips. Pure
+- `tools/map-builder`: raw open data -> map files
+- `tools/simulator`, `tools/evaluate`: scripts for development and measuring
 
 ## Conventions
 
@@ -84,13 +88,13 @@ npm run eta:evaluate   # reproduce the accuracy table (add `-- --tune` for valid
 - Record driver location only during an active trip. Never log precise locations or tokens.
 - Rider and parent responses never identify drivers. Never store data about a child.
 - School workspaces are always private. Parents see only routes they were given.
-- Do not record or republish Delhi positions beyond what `docs/data-licence.md` allows. Credit the source. No government logos.
+- Record rides only of people who agreed. Credit every source. No government logos.
 - Raw recordings stay in `data/`, which is ignored by git. Commit only small samples.
 
 ## Design
 
-- Map: OpenStreetMap only. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
-- Peacock green and marigold, white cards, soft shadows. Arrival time is the largest element, and visible on a phone without scrolling. See SPEC section 10.
+- Map: our own engine, with data from OpenStreetMap, Microsoft (houses), ESA WorldCover (woods) and Copernicus (heights, pictures), all credited on the map. Say that hills are drawn 1.5 times too high, and that clouds and water are decoration. Never draw invented cars. Never load Google tiles, use someone else's key or copy Google's map data. Plain links to Google Maps are fine.
+- Pages with a map stand on `apps/web/src/stage`: one map stays alive, and a page hands it a scene (`useScene`). The living map fills the screen, glass panels float on it, and colours follow the sun. Peacock green and marigold. Arrival time is the largest element, and visible on a phone without scrolling. The home page (`src/home`) has its own design. See SPEC section 10.
 - Yellow is for the main action and live state only. Route colours only identify routes.
 - Use the variables at the top of `styles.css`, not new colours. Motion must stop with the reduced-motion setting.
 - Never show status by colour alone, or old positions as live.

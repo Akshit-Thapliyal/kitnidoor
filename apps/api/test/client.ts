@@ -110,14 +110,14 @@ export const testDraft = (changes: Partial<RouteDraft> = {}): RouteDraft => ({
   code: 'T1',
   color: '#123456',
   path: [
-    [77.2, 28.6],
-    [77.21, 28.6],
-    [77.22, 28.6],
+    [78.0, 30.3],
+    [78.01, 30.3],
+    [78.02, 30.3],
   ],
   stops: [
-    { name: 'First', location: [77.2, 28.6], plannedOffsetS: 0 },
-    { name: 'Middle', location: [77.21, 28.6], plannedOffsetS: 180 },
-    { name: 'Last', location: [77.22, 28.6], plannedOffsetS: 360 },
+    { name: 'First', location: [78.0, 30.3], plannedOffsetS: 0 },
+    { name: 'Middle', location: [78.01, 30.3], plannedOffsetS: 180 },
+    { name: 'Last', location: [78.02, 30.3], plannedOffsetS: 360 },
   ],
   departures: [],
   ...changes,
@@ -137,7 +137,7 @@ export async function publishRoute({ slug, owner }: Workspace, draft = testDraft
 /** A point on the road of `testDraft`, this many metres from its start. */
 export const testPoint = (metres = 0, changes: Partial<NewPosition> = {}): NewPosition => ({
   id: randomUUID(),
-  location: [77.2 + metres / 97_811.668, 28.6],
+  location: [78.0 + metres / 96_194.748, 30.3],
   accuracyM: 8,
   recordedAt: new Date().toISOString(),
   ...changes,

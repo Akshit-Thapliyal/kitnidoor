@@ -2,33 +2,66 @@ import { fireEvent, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiError, openApp, signedIn, visitor } from '../testing.tsx';
 
-vi.mock('../components/RouteMap.tsx', () => ({ default: () => <div>map</div> }));
-
 const ME = 'GET /api/auth/me';
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
 
+const noRoutes = (role: 'owner' | 'driver' | 'parent') => ({
+  [ME]: { body: signedIn(role) },
+  'GET /api/rider/campus': { body: { org: signedIn(role).orgs[0], routes: [] } },
+});
+
 describe('home page', () => {
   it.each([
-    ['owner', ['See buses', 'Drive', 'Manage']],
-    ['driver', ['See buses', 'Drive']],
-    ['parent', ['See buses']],
-  ] as const)('gives the %s only what the role can use', async (role, expected) => {
-    openApp('/', { [ME]: { body: signedIn(role) } });
-    const card = (await screen.findByRole('heading', { name: 'Test Campus' })).closest('li');
-    const links = within(card as HTMLElement).getAllByRole('link');
-    expect(links.map((link) => link.textContent)).toEqual(expected);
-  });
-
-  it('calls a parent a rider outside schools', async () => {
-    openApp('/', { [ME]: { body: signedIn('parent') } });
-    expect(await screen.findByText('Rider')).toBeTruthy();
+    ['a visitor', visitor, 'Log in', '/login'],
+    ['somebody with an account', signedIn('owner'), 'Workspaces', '/workspaces'],
+  ])('is the same front page for %s', async (_who, me, link, address) => {
+    openApp('/', { [ME]: { body: me } });
+    expect(await screen.findByRole('heading', { level: 1, name: /Kitni\s*door\?/ })).toBeTruthy();
+    const way = await screen.findByRole('link', { name: link });
+    expect(way.getAttribute('href')).toBe(address);
   });
 
   it('offers sign-up to a visitor', async () => {
     openApp('/', { [ME]: { body: visitor } });
     expect(await screen.findByRole('link', { name: 'Create a workspace' })).toBeTruthy();
+  });
+});
+
+describe('your workspaces', () => {
+  it.each([
+    ['owner', ['See buses', 'Drive', 'Manage']],
+    ['driver', ['See buses', 'Drive']],
+    ['parent', ['See buses']],
+  ] as const)('gives the %s only what the role can use', async (role, expected) => {
+    openApp('/workspaces', noRoutes(role));
+    const ways = await screen.findByRole('navigation', { name: 'Test Campus' });
+    const links = within(ways).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual(expected);
+  });
+
+  it('calls a parent a rider outside schools', async () => {
+    openApp('/workspaces', noRoutes('parent'));
+    expect(await screen.findByText('Rider')).toBeTruthy();
+  });
+
+  it('asks only those who can for the first route', async () => {
+    openApp('/workspaces', noRoutes('owner'));
+    const link = await screen.findByRole('link', { name: 'Draw the first route' });
+    expect(link.getAttribute('href')).toBe('/w/campus?view=routes');
+  });
+
+  it('sends a visitor to the login', async () => {
+    openApp('/workspaces', { [ME]: { body: visitor } });
+    expect(await screen.findByRole('heading', { name: 'Log in' })).toBeTruthy();
+  });
+
+  it('leads back to the front page after logging out', async () => {
+    openApp('/workspaces', { ...noRoutes('owner'), 'POST /api/auth/logout': { status: 204 } });
+    await screen.findByRole('button', { name: 'Log out' });
+    press('Log out');
+    expect(await screen.findByRole('link', { name: 'Log in' })).toBeTruthy();
   });
 });
 
@@ -155,7 +188,7 @@ describe('managing people', () => {
 
   it('asks before removing someone', async () => {
     const remove = `DELETE /api/orgs/campus/members/${member.userId}`;
-    const calls = openApp('/w/campus', { ...answers, [remove]: { status: 204 } });
+    const calls = openApp('/w/campus?view=people', { ...answers, [remove]: { status: 204 } });
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }));
     expect(calls.some((call) => call.name === remove)).toBe(false);
     press('Yes, remove Ravi');
@@ -163,7 +196,7 @@ describe('managing people', () => {
   });
 
   it('shows why a change was refused', async () => {
-    openApp('/w/campus', {
+    openApp('/w/campus?view=people', {
       ...answers,
       [`PATCH /api/orgs/campus/members/${member.userId}`]: apiError(409, 'last_owner'),
     });
@@ -172,7 +205,7 @@ describe('managing people', () => {
   });
 
   it('hides people from a dispatcher', async () => {
-    openApp('/w/campus', {
+    openApp('/w/campus?view=people', {
       ...answers,
       [ME]: { body: signedIn('dispatcher') },
       'GET /api/orgs/campus': { body: { ...org, role: 'dispatcher' } },

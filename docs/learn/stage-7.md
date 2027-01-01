@@ -1,17 +1,17 @@
 # Stage 7: how it works
 
-## Why Delhi, and why simulated
+## Why simulated
 
-The demo shows Delhi, a city that everyone here knows. Delhi's live positions are open to read, but nothing says that they may be recorded and shown again. So the buses are simulated:
+No open data on buses in Dehradun exists, so the demo's buses are simulated:
 
-- **Real:** the roads (OpenStreetMap), and the usual bus speeds for each road and hour (reclaim.city, CC BY 4.0).
-- **Invented:** the routes, the buses, their timetable and their delays. Chance adds the delays, always from the same seed, so `npm run demo:delhi` makes the same file again. Where no speed is known, it uses 18 km/h.
+- **Real:** the roads (OpenStreetMap), and the driving times of our own router.
+- **Invented:** the routes, the buses, their timetable and their delays. Chance adds the delays, always from the same seed, so `npm run demo:make` makes the same file again.
 
 The accuracy figures do **not** come from this demo. They come from 6,626 real trips in Andhra Pradesh, whose archive is openly licensed. A simulator would only be marking its own work.
 
 ## The demo is a function of the time
 
-`apps/api/src/demo/delhi-trips.json` holds one simulated morning on four routes, 8 to 11 am. It also holds the trips of the days before, to learn from.
+`apps/api/src/demo/trips.json` holds one simulated morning on four routes, 8 to 11 am. It also holds the trips of the days before, to learn from.
 
 For every request, `replay.ts` asks: *what would the clock of that morning show now?* The three hours repeat all day. From that moment follows everything else:
 
@@ -30,8 +30,7 @@ So there is no process that moves buses and no stored state. That gives three th
 ## Honest labels
 
 - "Simulated buses" stands on every page of the demo, and on the board.
-- The school is invented, and its name says so. Its bus is one of the simulated Delhi routes.
-- The roads come from a car router. It made long detours to stops on the other side of divided roads, so the script tries several points beside each stop and keeps the shortest route.
+- The school is invented, and its name says so. Its bus is one of the simulated routes.
 
 ## A bug that the demo found
 
@@ -46,7 +45,7 @@ Now files do not count, browsers keep them for a year, and the API allows 3,000.
 | Choice | Instead of | Why |
 |---|---|---|
 | A function of the time | A bus simulator that writes to the database | No clean-up, no running costs, no drift between viewers |
-| An archive from Andhra Pradesh | Delhi | Its licence allows republishing. Delhi's needs permission first |
+| Simulated buses | The real archive from Andhra Pradesh | Buses of another state on our streets would be false |
 | The real board on the front page | A picture or a video | It cannot become outdated, and it proves that the product works |
 
 ## What can break

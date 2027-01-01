@@ -1,6 +1,6 @@
 import { ERROR_AT_S, ERRORS } from './errors.ts';
 
-/** City buses in Delhi traffic, for a route whose timetable is not known. */
+/** City buses in Indian traffic, for a route whose timetable is not known. */
 const DEFAULT_SPEED_MPS = 18 / 3.6;
 const MIN_SPEED_MPS = 5 / 3.6;
 const MAX_SPEED_MPS = 60 / 3.6;

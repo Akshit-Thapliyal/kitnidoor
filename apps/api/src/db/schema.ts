@@ -16,7 +16,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import type { RoadSpeeds, TripProgress } from '@kitnidoor/eta';
-import { ROLES } from '@kitnidoor/shared';
+import { RIDE_KINDS, ROLES, type RidePoint } from '@kitnidoor/shared';
 import { lineString, point } from './geo.ts';
 
 const id = () => uuid('id').primaryKey().defaultRandom();
@@ -404,5 +404,31 @@ export const driverDevices = pgTable(
       columns: [table.orgId, table.userId],
       foreignColumns: [memberships.orgId, memberships.userId],
     }).onDelete('cascade'),
+  ],
+);
+
+/**
+ * Rides that people shared, laid onto the roads. They belong to the city and not to a workspace.
+ * There is no name, account, phone or address here, on purpose.
+ */
+export const cityRides = pgTable(
+  'city_rides',
+  {
+    id: id(),
+    kind: text('kind', { enum: RIDE_KINDS }).notNull(),
+    line: text('line').notNull(),
+    /** Day and time in Dehradun. Usual traffic depends on them. */
+    day: date('day').notNull(),
+    startS: integer('start_s').notNull(),
+    points: jsonb('points').$type<RidePoint[]>().notNull(),
+    lengthM: integer('length_m').notNull(),
+    seconds: integer('seconds').notNull(),
+    waitS: integer('wait_s'),
+    deleteCodeHash: text('delete_code_hash').notNull(),
+  },
+  (table) => [
+    index('city_rides_day_idx').on(table.day),
+    check('city_rides_kind', sql`${table.kind} IN ('bus', 'vikram')`),
+    check('city_rides_start', sql`${table.startS} BETWEEN 0 AND 86399`),
   ],
 );

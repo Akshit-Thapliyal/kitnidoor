@@ -4,6 +4,7 @@ import type { MessageKey } from '../i18n/en.ts';
 import type { LocationSource } from './location.ts';
 import { openPointStore } from './pointStore.ts';
 import { PointSender } from './sender.ts';
+import { useScreenOn } from './useScreenOn.ts';
 
 /** GPS gives a reading every second. One in five seconds is enough, and saves battery and data. */
 const POINT_EVERY_MS = 4_500;
@@ -24,33 +25,6 @@ export interface Driving {
   isEnding: boolean;
   /** Stops reading the location at once, sends what is left and ends the trip. */
   end: () => void;
-}
-
-/** Holds the screen on. Browsers stop giving locations once it is off. */
-function useScreenOn(isNeeded: boolean) {
-  useEffect(() => {
-    if (!isNeeded || !('wakeLock' in navigator)) return;
-    let lock: WakeLockSentinel | null = null;
-    let isOver = false;
-    const request = async () => {
-      if (document.visibilityState !== 'visible') return;
-      try {
-        lock = await navigator.wakeLock.request('screen');
-        if (isOver) await lock.release();
-      } catch {
-        // Refused when the battery is low. The page also asks to keep the screen on.
-      }
-    };
-    void request();
-    // The browser drops the lock whenever the page is hidden.
-    const again = () => void request();
-    document.addEventListener('visibilitychange', again);
-    return () => {
-      isOver = true;
-      document.removeEventListener('visibilitychange', again);
-      void lock?.release();
-    };
-  }, [isNeeded]);
 }
 
 /** Shares this phone's location for one trip, for as long as the component is shown. */
