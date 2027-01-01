@@ -15,8 +15,20 @@ vi.mock('./city/useMap.ts', () => ({
   paddingOf: () => ({ left: 0, right: 0, top: 0, bottom: 0 }),
 }));
 
-vi.stubGlobal('matchMedia', () => ({
-  matches: false,
-  addEventListener: () => undefined,
-  removeEventListener: () => undefined,
-}));
+// Assigned and not stubbed, because stubs are taken away after the first test of a file.
+Object.assign(globalThis, {
+  matchMedia: () => ({
+    matches: false,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }),
+  // Nothing is laid out in jsdom, so nothing ever changes its size or comes into view.
+  IntersectionObserver: class {
+    observe() {}
+    disconnect() {}
+  },
+  ResizeObserver: class {
+    observe() {}
+    disconnect() {}
+  },
+});

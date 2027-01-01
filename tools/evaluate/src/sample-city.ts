@@ -22,7 +22,7 @@ import { loadRoads } from './roads.ts';
 const { net, index, router } = loadRoads();
 const costs = costsFor(net, 'car');
 const matcher = new Matcher(net, index, costs);
-export { costs, net };
+export { costs, matcher, net };
 export const projection = projectionAt(78.04, 30.33);
 
 const PLACES = {
@@ -181,12 +181,8 @@ export function costsAt(hour: number): Costs {
 }
 
 let rides = 0;
-/** Somebody waits, gets on at one stop and off at a later one, with an average phone. */
-export function rideOn(
-  route: TrueRoute,
-  random: () => number,
-  { tellsName = 0.5, hasTraffic = false } = {},
-): Ride {
+/** Places that an average phone writes down between two stops of a route. */
+export function recordOn(route: TrueRoute, random: () => number, hasTraffic: boolean) {
   const { stops, lights, lengthM, path, kind } = route;
   let [on, off] = [0, 0];
   // Short hops are rare: people walk them.
@@ -209,6 +205,17 @@ export function rideOn(
   const startS = Math.round((7 + random() * 13) * 3600);
   const speeds = hasTraffic ? costsAt(startS / 3600) : costs;
   const { fixes } = rideAlong(net, speeds, cut(path, fromM, toM), phone, random, { halts });
+  return { fixes, startS };
+}
+
+/** Somebody waits, gets on at one stop and off at a later one. */
+export function rideOn(
+  route: TrueRoute,
+  random: () => number,
+  { tellsName = 0.5, hasTraffic = false } = {},
+): Ride {
+  const { fixes, startS } = recordOn(route, random, hasTraffic);
+  const { kind } = route;
   return {
     id: `simulated-${String(++rides).padStart(5, '0')}`,
     kind,

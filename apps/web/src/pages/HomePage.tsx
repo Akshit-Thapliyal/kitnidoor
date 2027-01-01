@@ -1,9 +1,13 @@
+import { lazy } from 'react';
 import { Link } from 'react-router';
 import { Loading, LoadError } from '../components/QueryState.tsx';
 import { useI18n } from '../i18n/index.tsx';
 import { roleName } from '../roles.ts';
 import { canDrive, canManage, useMe } from '../session.ts';
-import { LandingPage } from './LandingPage.tsx';
+
+const LandingPage = lazy(() =>
+  import('./LandingPage.tsx').then(({ LandingPage }) => ({ default: LandingPage })),
+);
 
 export function HomePage() {
   const { t } = useI18n();
