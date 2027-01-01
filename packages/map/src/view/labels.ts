@@ -58,6 +58,8 @@ export interface Box {
 export const overlaps = (a: Box, b: Box) =>
   a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 
+const isTown = ({ kind }: MapName) => kind === 'city' || kind === 'town';
+
 /** Is there a hill between the eye and a place? */
 export function isHidden(lens: Lens, ground: Ground, x: number, y: number, z: number): boolean {
   const [ex, ey, ez] = lens.eye;
@@ -212,7 +214,69 @@ export class Labels {
     return best;
   }
 
-  #drawName(picture: Picture, { name, z, reachM }: Entry): void {
+  /** A board as over the highways of India, with an arrow that shows where the road goes. */
+  #drawSign({ paper, lens, taken, change }: Picture, { name, z, reachM }: Entry): void {
+    const [x, y] = name.at;
+    const turn = (name.angleDeg * Math.PI) / 180;
+    const [seen, ahead] = [0, 400].map((awayM) =>
+      lens.project([x + Math.cos(turn) * awayM, y + Math.sin(turn) * awayM, z]),
+    );
+    if (!seen || !ahead) {
+      this.#opacity.delete(name);
+      return;
+    }
+    const { weight, sizePx, fromM = 0 } = STYLES.sign;
+    const text = this.language === 'hi' ? name.nameHi : name.name;
+    paper.font = `${weight} ${sizePx}px Mukta, sans-serif`;
+    const wide = paper.measureText(text).width + 44;
+    const box = {
+      left: seen.x - wide / 2,
+      right: seen.x + wide / 2,
+      top: seen.y - 15,
+      bottom: seen.y + 15,
+    };
+    const isWanted =
+      seen.depthM < reachM &&
+      seen.depthM > fromM &&
+      box.left > 0 &&
+      box.right < lens.width &&
+      box.top > 0 &&
+      box.bottom < lens.height &&
+      !taken.some((other) => overlaps(box, other));
+    const opacity = this.#fade(name, isWanted, change);
+    if (isWanted) taken.push(box);
+    if (opacity === 0) return;
+    paper.save();
+    paper.globalAlpha = opacity;
+    paper.fillStyle = '#0b7a4b';
+    paper.strokeStyle = '#ffffff';
+    paper.beginPath();
+    paper.roundRect(box.left, box.top, wide, 30, 6);
+    paper.shadowColor = 'rgb(0 20 26 / 0.35)';
+    paper.shadowBlur = 8;
+    paper.fill();
+    paper.shadowColor = 'transparent';
+    paper.beginPath();
+    paper.roundRect(box.left + 2.5, box.top + 2.5, wide - 5, 25, 4);
+    paper.lineWidth = 1.5;
+    paper.stroke();
+    paper.fillStyle = '#ffffff';
+    paper.textAlign = 'left';
+    paper.fillText(text, box.left + 11, seen.y + 1);
+    paper.translate(box.right - 18, seen.y);
+    paper.rotate(Math.atan2(ahead.y - seen.y, ahead.x - seen.x));
+    paper.lineWidth = 2.4;
+    paper.lineCap = 'round';
+    paper.stroke(new Path2D('M-7 0H7M2 -5L7 0L2 5'));
+    paper.restore();
+  }
+
+  #drawName(picture: Picture, entry: Entry): void {
+    if (entry.name.kind === 'sign') {
+      this.#drawSign(picture, entry);
+      return;
+    }
+    const { name, z, reachM } = entry;
     const { paper, lens, light, isDark, taken } = picture;
     const { width, height } = lens;
     const style = STYLES[name.kind];
@@ -227,18 +291,14 @@ export class Labels {
     const isCapitals = style.isArea === true && !isHindi;
     paper.font = `${style.weight} ${style.sizePx}px Mukta, sans-serif`;
     paper.letterSpacing = isCapitals ? '1.1px' : '0px';
-    const text = this.#textOf(
-      paper,
-      isCapitals ? written.toUpperCase() : written,
-      name.kind === 'city',
-    );
+    const text = this.#textOf(paper, isCapitals ? written.toUpperCase() : written, isTown(name));
     const linePx = style.sizePx * LINE_HEIGHT;
     const highPx = text.lines.length * linePx;
     const isNear = seen.depthM < reachM && seen.depthM > (style.fromM ?? 0);
     const isOpen = isNear && !(picture.isTilted && isHidden(lens, this.#ground, x, y, z + 25));
 
     // A city is written in both alphabets, as on its signs.
-    const other = name.kind === 'city' && !isHindi ? name.nameHi : '';
+    const other = isTown(name) && !isHindi ? name.nameHi : '';
     /** Around a place for the text, with its middle left, right or below of the sign. */
     const boxAt = (side: -1 | 0 | 1): Box => {
       const middle = style.badge && side !== 0 ? side * (BADGE_PX + 4 + text.widePx / 2) : 0;
@@ -297,7 +357,7 @@ export class Labels {
     const startY = style.badge && at === 0 ? BADGE_PX + 3 + linePx / 2 : (linePx - highPx) / 2;
     paper.strokeStyle = cssColour(light.halo, 0.9);
     paper.lineWidth = 3.2;
-    paper.fillStyle = colour ?? cssColour(name.kind === 'city' ? light.ink : light.inkSoft);
+    paper.fillStyle = colour ?? cssColour(isTown(name) ? light.ink : light.inkSoft);
     for (const [index, line] of text.lines.entries()) {
       paper.strokeText(line, startX, startY + index * linePx + 1);
       paper.fillText(line, startX, startY + index * linePx + 1);

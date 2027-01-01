@@ -30,7 +30,7 @@ const NOTHING: Address = {
   hasTraffic: false,
 };
 const isInside = ({ lat, lng }: Place) =>
-  Math.abs(lat - 30.33) < 0.3 && Math.abs(lng - 78.04) < 0.35;
+  Math.abs(lat - 30.33) < 0.56 && Math.abs(lng - 78.04) < 0.65;
 
 /**
  * The view as the end of the page address, such as `#30.3246,78.0419,1700m,12,62`, and after it

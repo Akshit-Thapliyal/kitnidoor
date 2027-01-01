@@ -1,6 +1,6 @@
 /**
  * Cuts the satellite picture into tiles of 512 x 512 pixels in several sizes. Run with
- * `npm run map:pictures`. It also keeps the whole picture in data/, where `build.ts` finds the trees.
+ * `npm run map:pictures`.
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -9,7 +9,6 @@ import { DETAIL_HALF_M, WORLD_HALF_M } from './area.ts';
 import { mosaic } from './imagery.ts';
 import { openPacker } from './webp.ts';
 
-const RAW = path.resolve(import.meta.dirname, '../../../data/map-raw');
 const OUT = path.resolve(import.meta.dirname, '../../../apps/web/public/map/pictures');
 const QUALITY = 0.72;
 /** Far corners that no picture covers. Haze hides them on the map. */
@@ -40,8 +39,8 @@ function halve({ size, pixels }: Picture): Picture {
 }
 
 const [near, far] = await Promise.all([
-  mosaic(DETAIL_HALF_M, PICTURE_PIXELS * 16, 0),
-  mosaic(WORLD_HALF_M, PICTURE_PIXELS * 4, 3),
+  mosaic(DETAIL_HALF_M, PICTURE_PIXELS * 32, 0),
+  mosaic(WORLD_HALF_M, PICTURE_PIXELS * 8, 2),
 ]);
 for (const pixels of [near, far]) {
   for (let at = 0; at < pixels.length; at += 3) {
@@ -49,8 +48,6 @@ for (const pixels of [near, far]) {
     if (!pixels[at]) pixels.set(at > 2 ? pixels.subarray(at - 3, at) : EMPTY, at);
   }
 }
-mkdirSync(RAW, { recursive: true });
-writeFileSync(path.join(RAW, 'ground.rgb'), near);
 
 const packer = await openPacker();
 rmSync(OUT, { recursive: true, force: true });
@@ -80,20 +77,21 @@ async function cut(picture: Picture, level: number, firstTile: number): Promise<
     }
   }
 }
-let picture: Picture = { size: PICTURE_PIXELS * 16, pixels: near };
+// The far picture first. In the middle, the fine one then takes the place of its tiles.
+let picture: Picture = { size: PICTURE_PIXELS * 8, pixels: far };
+for (const level of [3, 2, 1, 0]) {
+  await cut(picture, level, 0);
+  if (level > 0) picture = halve(picture);
+}
+picture = { size: PICTURE_PIXELS * 32, pixels: near };
 for (const [level, firstTile] of [
-  [6, 24],
-  [5, 12],
-  [4, 6],
-  [3, 3],
+  [6, 16],
+  [5, 8],
+  [4, 4],
+  [3, 2],
 ] as const) {
   await cut(picture, level, firstTile);
   picture = halve(picture);
-}
-picture = { size: PICTURE_PIXELS * 4, pixels: far };
-for (const level of [2, 1, 0]) {
-  await cut(picture, level, 0);
-  if (level > 0) picture = halve(picture);
 }
 await packer.close();
 console.log(`${count} pictures, ${(bytes / 1e6).toFixed(1)} MB`);

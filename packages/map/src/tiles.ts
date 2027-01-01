@@ -6,7 +6,7 @@ export const WORLD_M = 245_760;
 /** Pictures of the ground have this many pixels along each side. */
 export const PICTURE_PIXELS = 512;
 /** The square with streets, houses and fine pictures. */
-export const DETAIL_M = 61_440;
+export const DETAIL_M = 122_880;
 /** Files with streets, and files with houses and trees, cover squares of this size. */
 export const STREETS_M = 7680;
 export const BLOCKS_M = 1920;
@@ -30,9 +30,9 @@ export const parentOf = ({ level, x, y }: Tile): Tile => ({
 export const keyOf = ({ level, x, y }: Tile) => `${level}/${x}-${y}`;
 
 const FINEST_PICTURE = 6;
-const FINEST_FAR_PICTURE = 2;
+const FINEST_FAR_PICTURE = 3;
 
-/** Is there a picture for this tile? Fine ones exist only around the city. */
+/** Is there a picture for this tile? Fine ones exist only in the part with streets. */
 export function hasPicture(tile: Tile): boolean {
   if (tile.level <= FINEST_FAR_PICTURE) return true;
   return tile.level <= FINEST_PICTURE && isInDetail(tile);

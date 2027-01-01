@@ -15,7 +15,7 @@ export const ROADS_URL = `/map/roads.kdr?v=${roads.version}`;
 export const OPENING: ViewPoint = {
   lng: 78.041,
   lat: 30.324,
-  distanceM: 11_000,
+  distanceM: 13_000,
   bearingDeg: 0,
   pitchDeg: 0,
 };
@@ -42,6 +42,18 @@ export const VIEWS: { key: MessageKey; view: ViewPoint }[] = [
   {
     key: 'city.rishikesh',
     view: { lng: 78.3135, lat: 30.1235, distanceM: 3600, bearingDeg: 30, pitchDeg: 70 },
+  },
+  {
+    key: 'home.narendranagar',
+    view: { lng: 78.2853, lat: 30.1607, distanceM: 5000, bearingDeg: 20, pitchDeg: 66 },
+  },
+  {
+    key: 'home.tehri',
+    view: { lng: 78.45, lat: 30.382, distanceM: 9000, bearingDeg: 35, pitchDeg: 68 },
+  },
+  {
+    key: 'home.chakrata',
+    view: { lng: 77.8703, lat: 30.7013, distanceM: 5500, bearingDeg: 15, pitchDeg: 68 },
   },
   { key: 'city.valley', view: VALLEY },
 ];

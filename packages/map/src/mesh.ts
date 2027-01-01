@@ -12,7 +12,7 @@ import {
 } from './format.ts';
 import { joinHoles, signedArea, triangulate } from './polygon.ts';
 import type { Point } from './projection.ts';
-import { DETAIL_M } from './tiles.ts';
+import { WORLD_M } from './tiles.ts';
 
 /** A square of the map. Only the squares in view are drawn. */
 export interface Chunk {
@@ -21,16 +21,17 @@ export interface Chunk {
   first: number;
   count: number;
 }
-export const CHUNKS_ACROSS = 12;
-const CHUNK_M = DETAIL_M / CHUNKS_ACROSS;
+/** Highways go on to the edge of the world, so the squares do too. */
+const CHUNKS_ACROSS = 32;
+export const CHUNK_M = WORLD_M / CHUNKS_ACROSS;
 function chunkOf(x: number, y: number): number {
   const cell = (value: number) =>
-    Math.min(CHUNKS_ACROSS - 1, Math.max(0, Math.floor((value + DETAIL_M / 2) / CHUNK_M)));
+    Math.min(CHUNKS_ACROSS - 1, Math.max(0, Math.floor((value + WORLD_M / 2) / CHUNK_M)));
   return cell(y) * CHUNKS_ACROSS + cell(x);
 }
 const middleOf = (chunk: number) => ({
-  x: ((chunk % CHUNKS_ACROSS) + 0.5) * CHUNK_M - DETAIL_M / 2,
-  y: (Math.floor(chunk / CHUNKS_ACROSS) + 0.5) * CHUNK_M - DETAIL_M / 2,
+  x: ((chunk % CHUNKS_ACROSS) + 0.5) * CHUNK_M - WORLD_M / 2,
+  y: (Math.floor(chunk / CHUNKS_ACROSS) + 0.5) * CHUNK_M - WORLD_M / 2,
 });
 
 /** Two ends in metres, the kind (+16 for one way, +32 for a bridge), and how far along the road the piece starts. */

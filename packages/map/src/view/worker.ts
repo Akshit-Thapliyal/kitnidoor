@@ -45,6 +45,8 @@ export interface BasePart {
 }
 export interface FinePart {
   kind: 'fine';
+  far: Heights;
+  farRelief: Uint8Array;
   near: Heights;
   nearRelief: Uint8Array;
 }
@@ -129,28 +131,19 @@ async function prepare(request: Request): Promise<[Part, Transferable[]]> {
       [boxes.buffer, buildings.corners.buffer, trees.buffer, foots.buffer],
     ];
   }
-  const near = part.heights.at(-1);
-  if (!near) throw new Error('The map file has no ground');
-  const nearRelief = reliefPicture(near, steepnessOf(request));
-  if (kind === 'fine') {
-    return [{ kind, near, nearRelief }, [near.metres.buffer, nearRelief.buffer]];
-  }
-  const [far] = part.heights;
-  const { glow, blocks, names, ways } = part;
-  if (!far || !glow || !blocks) throw new Error('The map file is not complete');
+  const [far, near] = part.heights;
+  if (!far || !near) throw new Error('The map file has no ground');
   const farRelief = reliefPicture(far, steepnessOf(request));
+  const nearRelief = reliefPicture(near, steepnessOf(request));
+  const grounds = [far.metres.buffer, near.metres.buffer, farRelief.buffer, nearRelief.buffer];
+  if (kind === 'fine') return [{ kind, far, farRelief, near, nearRelief }, grounds];
+  const { glow, blocks, names, ways } = part;
+  if (!glow || !blocks) throw new Error('The map file is not complete');
   const lines = lineMesh(part.lines);
   const areas = areaMesh(part.areas);
   return [
     { kind, far, near, farRelief, nearRelief, glow, blocks, lines, areas, ways, names },
-    [
-      far.metres.buffer,
-      near.metres.buffer,
-      farRelief.buffer,
-      nearRelief.buffer,
-      lines.segments.buffer,
-      areas.corners.buffer,
-    ],
+    [...grounds, lines.segments.buffer, areas.corners.buffer],
   ];
 }
 

@@ -205,7 +205,7 @@ function City() {
     const view = map.current;
     if (!view) return;
     const at = view.whereIs(name);
-    const isLarge = name.kind === 'city' || name.kind === 'suburb' || name.kind === 'peak';
+    const isLarge = ['city', 'town', 'suburb', 'peak'].includes(name.kind);
     view.setPin(at);
     view.flyTo({ ...at, distanceM: isLarge ? 4800 : 1300 });
     setHasHint(false);

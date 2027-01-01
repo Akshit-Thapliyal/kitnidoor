@@ -59,7 +59,10 @@ const spot = (
 });
 
 export const STYLES: Record<NameKind, Style> = {
-  city: { rank: 0, sizePx: 21, weight: 800, reachM: 120_000, fromM: 2600 },
+  city: { rank: 0, sizePx: 21, weight: 800, reachM: 190_000, fromM: 2600 },
+  // Green boards over the highway, for places beyond the map.
+  sign: { rank: 0.5, sizePx: 14, weight: 800, reachM: 130_000, fromM: 400 },
+  town: { rank: 0.8, sizePx: 15, weight: 700, reachM: 190_000, fromM: 1800 },
   station: spot(1, 15_000, TRANSPORT, 'train', true),
   busStation: spot(2, 9000, TRANSPORT, 'bus', true),
   suburb: { rank: 3, sizePx: 11.5, weight: 600, reachM: 34_000, fromM: 700, isArea: true },

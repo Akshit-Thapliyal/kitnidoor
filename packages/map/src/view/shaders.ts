@@ -148,7 +148,8 @@ float lamps(vec2 place, float squareM, float pixelM, float density) {
 void main() {
   float edge = max(abs(vPlace.x), abs(vPlace.y));
   vec2 share = vPlace.xy / ${glsl(WORLD_M)} + 0.5;
-  vec3 relief = texture(uFarRelief, (share * 512.0 + 0.5) / 513.0).xyz;
+  float farQuads = float(textureSize(uFarRelief, 0).x - 1);
+  vec3 relief = texture(uFarRelief, (share * farQuads + 0.5) / (farQuads + 1.0)).xyz;
   vec3 cover = smoothIn(uFarCover, vec2(share.x, 1.0 - share.y));
   vec2 inside = vPlace.xy / ${glsl(DETAIL_M)} + 0.5;
   float distanceM = distance(vPlace, uEye);

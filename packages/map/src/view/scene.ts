@@ -4,7 +4,7 @@ import { Ground } from '../ground.ts';
 import {
   BYTES_PER_BOX,
   BYTES_PER_TREE,
-  CHUNKS_ACROSS,
+  CHUNK_M,
   NUMBERS_PER_AREA_CORNER,
   NUMBERS_PER_CORNER,
   NUMBERS_PER_SEGMENT,
@@ -206,7 +206,7 @@ export class Scene {
   #paths: DrawnPath[] = [];
   #flows: DrawnFlow[] = [];
   #tiles: Tile[] = [];
-  #nearTextures: WebGLTexture[] = [];
+  #groundTextures: WebGLTexture[] = [];
   #isFine = false;
   readonly #covers = new Set<string>();
 
@@ -230,10 +230,8 @@ export class Scene {
       buildingShades: new Program(gl, BUILDING_SHADES.vertex, BUILDING_SHADES.fragment),
       treeShades: new Program(gl, TREE_SHADES.vertex, TREE_SHADES.fragment),
     };
-    heightsOf(gl, UNITS.farHeights, base.far.size, base.far.metres);
-    pictureOf(gl, UNITS.farRelief, base.far.size, base.farRelief);
     pictureOf(gl, UNITS.glow, base.glow.size, base.glow.pixels);
-    this.#showNear(base);
+    this.#showGround(base);
     imageOf(gl, UNITS.nearCover, null);
     imageOf(gl, UNITS.farCover, null);
     this.#shade = new Shade(gl, UNITS.shade, power.shade);
@@ -269,16 +267,19 @@ export class Scene {
       this.#covers.add(key);
     } else if (part.kind === 'fine') {
       this.#isFine = true;
-      this.#showNear(part);
+      this.#showGround(part);
       this.#heights.clear();
     }
   }
 
-  #showNear({ near, nearRelief }: FinePart | BasePart): void {
+  #showGround({ far, farRelief, near, nearRelief }: FinePart | BasePart): void {
     const gl = this.#gl;
-    for (const texture of this.#nearTextures) gl.deleteTexture(texture);
+    for (const texture of this.#groundTextures) gl.deleteTexture(texture);
+    this.ground.far = far;
     this.ground.near = near;
-    this.#nearTextures = [
+    this.#groundTextures = [
+      heightsOf(gl, UNITS.farHeights, far.size, far.metres),
+      pictureOf(gl, UNITS.farRelief, far.size, farRelief),
       heightsOf(gl, UNITS.nearHeights, near.size, near.metres),
       pictureOf(gl, UNITS.nearRelief, near.size, nearRelief),
     ];
@@ -394,7 +395,12 @@ export class Scene {
   // --- What the picture needs ---
 
   /** Everything that is missing for this picture, the most important first. */
-  wanted(lens: Lens, now: number, hasPhotos: boolean, urlOf: (name: string) => string): Request[] {
+  wanted(
+    lens: Lens,
+    now: number,
+    { hasPhotos, hasFineGround }: { hasPhotos: boolean; hasFineGround: boolean },
+    urlOf: (name: string) => string,
+  ): Request[] {
     const requests: (Request & { order: number })[] = [];
     for (const [order, key] of COVERS.entries()) {
       if (this.#covers.has(key)) continue;
@@ -414,7 +420,7 @@ export class Scene {
       const order = pictures.get(key) ?? 0;
       requests.push({ kind: 'picture', key, url: urlOf(`pictures/${key}.webp`), order });
     }
-    if (!this.#isFine) {
+    if (hasFineGround && !this.#isFine) {
       requests.push({
         kind: 'fine',
         key: 'fine',
@@ -496,7 +502,7 @@ export class Scene {
 
   /** A line belongs to the square where it starts, and may leave it. So each reaches a bit further. */
   #seesChunk(lens: Lens, { x, y }: Pick<Chunk, 'x' | 'y'>, further: number): boolean {
-    const half = DETAIL_M / CHUNKS_ACROSS / 2;
+    const half = CHUNK_M / 2;
     const [low, high] = this.#heightsOf(`lines/${x}-${y}`, x, y, half);
     const reach = half * further;
     return lens.sees([x, y, (low + high) / 2], [reach, reach, (high - low) / 2]);
@@ -734,7 +740,7 @@ export class Scene {
     const gl = this.#gl;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
-    const half = DETAIL_M / CHUNKS_ACROSS / 2;
+    const half = CHUNK_M / 2;
     const seen = [...this.#streets.values(), this.#mainLines].map((lines) => {
       const isMain = lines === this.#mainLines;
       const chunks = lines.chunks.filter(({ x, y }) => {

@@ -1,5 +1,5 @@
 import type { Ground } from './ground.ts';
-import { DETAIL_M } from './tiles.ts';
+import { DETAIL_M, WORLD_M } from './tiles.ts';
 
 export type Vector = [x: number, y: number, z: number];
 
@@ -16,7 +16,7 @@ export interface CameraState {
 }
 
 const VIEW_ANGLE = (36 * Math.PI) / 180;
-export const LIMITS = { nearestM: 90, furthestM: 95_000, pitchDeg: 84 } as const;
+export const LIMITS = { nearestM: 90, furthestM: 130_000, pitchDeg: 84 } as const;
 /** The camera never comes closer to the ground than this. */
 const CLEARANCE_M = 18;
 const SIGHT_M = 200_000;
@@ -165,13 +165,19 @@ export function lensOf(
   return tooLowM > 0 ? new Lens(camera, baseM + tooLowM, width, height) : lens;
 }
 
-/** Keeps the target in the part with streets. The ground around it reaches much further. */
+/** So much of the ground a wide screen shows to each side, for each metre of distance. */
+const SIDE_SHARE = 0.72;
+/**
+ * Keeps the target in the part with streets. From high above it stays closer to the middle, so
+ * that the edge of the world never comes into view.
+ */
 export function limitCamera(camera: CameraState): CameraState {
-  const reachM = DETAIL_M / 2 - 500;
+  const distanceM = clamp(camera.distanceM, LIMITS.nearestM, LIMITS.furthestM);
+  const reachM = Math.min(DETAIL_M / 2 - 500, WORLD_M * 0.47 - distanceM * SIDE_SHARE);
   return {
     x: clamp(camera.x, -reachM, reachM),
     y: clamp(camera.y, -reachM, reachM),
-    distanceM: clamp(camera.distanceM, LIMITS.nearestM, LIMITS.furthestM),
+    distanceM,
     bearingDeg: ((camera.bearingDeg % 360) + 360) % 360,
     pitchDeg: clamp(camera.pitchDeg, 0, LIMITS.pitchDeg),
   };

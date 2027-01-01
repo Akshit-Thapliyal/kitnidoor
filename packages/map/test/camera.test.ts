@@ -12,7 +12,7 @@ const gridOf = (halfSizeM: number, size: number, heightAt: (x: number, y: number
   }),
 });
 const groundOf = (heightAt: (x: number, y: number) => number) =>
-  new Ground(gridOf(122_880, 65, heightAt), gridOf(30_720, 65, heightAt), 1);
+  new Ground(gridOf(122_880, 65, heightAt), gridOf(61_440, 65, heightAt), 1);
 const flat = groundOf(() => 100);
 /** Rises to the north, 30 m on every 100 m. */
 const slope = groundOf((_, y) => 10_000 + y * 0.3);
@@ -21,7 +21,7 @@ const camera: CameraState = { x: 500, y: -300, distanceM: 2000, bearingDeg: 30, 
 describe('the ground', () => {
   it('blends the four heights around a place, and makes them steeper', () => {
     const grid = { halfSizeM: 50, size: 2, metres: Float32Array.from([0, 100, 200, 500]) };
-    const ground = new Ground(grid, { ...grid, halfSizeM: 30_720 }, 2);
+    const ground = new Ground(grid, { ...grid, halfSizeM: 61_440 }, 2);
     expect(ground.heightAt(0, 0)).toBe(400);
     expect(heightIn(grid, -50, -50)).toBe(0);
     expect(heightIn(grid, 25, 50)).toBe(425);
@@ -30,12 +30,12 @@ describe('the ground', () => {
   it('turns from fine to coarse without a step', () => {
     const ground = new Ground(
       gridOf(122_880, 3, () => 0),
-      gridOf(30_720, 3, () => 100),
+      gridOf(61_440, 3, () => 100),
       1,
     );
-    let last = ground.heightAt(28_000, 0);
+    let last = ground.heightAt(57_500, 0);
     expect(last).toBe(100);
-    for (let x = 28_000; x < 31_500; x += 10) {
+    for (let x = 57_500; x < 62_000; x += 10) {
       const next = ground.heightAt(x, 0);
       expect(Math.abs(next - last)).toBeLessThan(1);
       last = next;
@@ -113,7 +113,15 @@ describe('what the lens sees', () => {
 describe('the limits', () => {
   it('keeps the camera on the map', () => {
     const limited = limitCamera({ ...camera, x: 1e6, distanceM: 1, bearingDeg: -90 });
-    expect(limited).toMatchObject({ x: 30_220, distanceM: 90, bearingDeg: 270 });
+    expect(limited).toMatchObject({ x: 60_940, distanceM: 90, bearingDeg: 270 });
+  });
+  it('never shows the edge of the world, however high it is and wherever it goes', () => {
+    for (const distanceM of [20_000, 90_000, 130_000]) {
+      const { x } = limitCamera({ ...camera, x: 1e6, distanceM });
+      // Half of the ground that a wide screen shows, from straight above.
+      const halfM = Math.tan((18 * Math.PI) / 180) * distanceM * 2.1;
+      expect(x + halfM).toBeLessThan(122_880);
+    }
   });
   it('rises instead of flying into a hill, and keeps the direction', () => {
     const intoHill = { x: 0, y: 0, distanceM: 6000, bearingDeg: 180, pitchDeg: 84 };

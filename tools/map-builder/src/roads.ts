@@ -76,7 +76,7 @@ function build(): void {
   ) as { elements: RawRoad[] };
   const readPart = (name: string) =>
     decodePart(gunzipSync(readFileSync(path.join(MAP, `${name}.kdm`))));
-  const [heights] = readPart('fine').heights;
+  const heights = readPart('fine').heights.find(({ halfSizeM }) => halfSizeM === DETAIL_HALF_M);
   if (!heights) throw new Error('Run `npm run map:build` first');
   const townAt = housesAround(
     readdirSync(path.join(MAP, 'blocks')).flatMap((file) => {
