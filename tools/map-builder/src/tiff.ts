@@ -159,13 +159,11 @@ function levelOf(url: string, tags: Map<number, number[]>): Level {
           const raw = inflateSync(
             await loadRange(url, tags.get(TAG.offsets)?.[index] ?? 0, length),
           );
-          const isFloat = one(TAG.predictor) === 3;
-          tiles.set(
-            index,
-            isFloat
-              ? undoFloatPredictor(raw, tileWidth, tileHeight)
-              : undoPredictor(raw, tileWidth * samples, samples),
-          );
+          const predictor = one(TAG.predictor);
+          if (predictor === 3) tiles.set(index, undoFloatPredictor(raw, tileWidth, tileHeight));
+          else if (predictor === 2) {
+            tiles.set(index, undoPredictor(raw, tileWidth * samples, samples));
+          } else tiles.set(index, raw);
         }),
       );
     },

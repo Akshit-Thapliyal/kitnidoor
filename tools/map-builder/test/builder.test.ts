@@ -1,7 +1,6 @@
-import type { Point } from '@kitnidoor/map';
+import { boxAround, type Point } from '@kitnidoor/map';
 import { describe, expect, it } from 'vitest';
 import { blur } from '../src/blur.ts';
-import { boxAround } from '../src/houses.ts';
 import { toUtm } from '../src/imagery.ts';
 import { undoFloatPredictor, undoPredictor } from '../src/tiff.ts';
 

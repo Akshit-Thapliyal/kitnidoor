@@ -16,6 +16,21 @@ export const LINE_KINDS = [
 ] as const;
 export type LineKind = (typeof LINE_KINDS)[number];
 
+/** What a piece of land is. Also stored as a number, so never change the order. */
+export const AREA_KINDS = [
+  'park',
+  'pitch',
+  'campus',
+  'hospital',
+  'works',
+  'military',
+  'sand',
+  'wetland',
+  'water',
+  'square',
+] as const;
+export type AreaKind = (typeof AREA_KINDS)[number];
+
 export const NAME_KINDS = [
   'city',
   'suburb',
@@ -44,6 +59,23 @@ export type NameKind = (typeof NAME_KINDS)[number];
 export interface MapLine {
   kind: LineKind;
   points: Point[];
+  /** Traffic runs only from the first point to the last. */
+  isOneWay?: boolean;
+  isBridge?: boolean;
+}
+/** An outline, and the holes in it: an island in a lake. */
+export interface Area {
+  kind: AreaKind;
+  rings: Point[][];
+}
+/** A road or river with a name or a number, for writing along it. */
+export interface NamedWay {
+  kind: LineKind;
+  name: string;
+  nameHi: string;
+  /** The number on the signs, such as NH7. */
+  ref: string;
+  points: Point[];
 }
 export interface Building {
   heightM: number;
@@ -57,6 +89,8 @@ export interface MapName {
   nameHi: string;
   /** For roads and rivers: their direction in degrees, against the clock from east. */
   angleDeg: number;
+  /** 0 to 9: how well known the place is. Better known ones get their name first. */
+  fame: number;
 }
 /** A house as a turned rectangle. Hundreds of thousands of these are drawn. */
 export interface Box {
@@ -94,6 +128,8 @@ export interface MapPart {
   /** Which tiles with houses exist. */
   blocks: Bits | null;
   lines: MapLine[];
+  areas: Area[];
+  ways: NamedWay[];
   buildings: Building[];
   boxes: Box[];
   trees: Bits | null;
@@ -105,6 +141,8 @@ export const emptyPart = (origin: Point = [0, 0]): MapPart => ({
   glow: null,
   blocks: null,
   lines: [],
+  areas: [],
+  ways: [],
   buildings: [],
   boxes: [],
   trees: null,
@@ -123,7 +161,7 @@ export function bitsOf(size: number, isSet: (column: number, row: number) => boo
   return { size, bits };
 }
 
-const MAGIC = 'KDM2';
+const MAGIC = 'KDM3';
 const SECTIONS = {
   heights: 1,
   glow: 2,
@@ -133,23 +171,31 @@ const SECTIONS = {
   boxes: 6,
   trees: 7,
   blocks: 8,
+  areas: 9,
+  ways: 10,
 } as const;
 /** Half a metre is finer than the source, and makes most steps between points fit in one byte. */
 const UNITS_PER_M = 2;
 const HEIGHT_UNITS_PER_M = 2;
-/** Houses are small, so they are written four times finer. */
+/** Houses are small, so they are written finer. */
 const BOX_UNITS_PER_M = 8;
+const RING_UNITS_PER_M = 4;
+/** Above the kind of a line, in the same byte. */
+const ONE_WAY = 32;
+const BRIDGE = 64;
 
 /** Each point is stored as the step from the point before it. */
 class PointWriter {
   readonly #out: ByteWriter;
+  readonly #perM: number;
   #last: [number, number];
-  constructor(out: ByteWriter, [x, y]: Point) {
+  constructor(out: ByteWriter, [x, y]: Point, perM = UNITS_PER_M) {
     this.#out = out;
-    this.#last = [Math.round(x * UNITS_PER_M), Math.round(y * UNITS_PER_M)];
+    this.#perM = perM;
+    this.#last = [Math.round(x * perM), Math.round(y * perM)];
   }
   write([x, y]: Point): void {
-    const next: [number, number] = [Math.round(x * UNITS_PER_M), Math.round(y * UNITS_PER_M)];
+    const next: [number, number] = [Math.round(x * this.#perM), Math.round(y * this.#perM)];
     this.#out.signed(next[0] - this.#last[0]);
     this.#out.signed(next[1] - this.#last[1]);
     this.#last = next;
@@ -157,14 +203,16 @@ class PointWriter {
 }
 class PointReader {
   readonly #from: ByteReader;
+  readonly #perM: number;
   #last: [number, number];
-  constructor(from: ByteReader, [x, y]: Point) {
+  constructor(from: ByteReader, [x, y]: Point, perM = UNITS_PER_M) {
     this.#from = from;
-    this.#last = [Math.round(x * UNITS_PER_M), Math.round(y * UNITS_PER_M)];
+    this.#perM = perM;
+    this.#last = [Math.round(x * perM), Math.round(y * perM)];
   }
   read(): Point {
     this.#last = [this.#last[0] + this.#from.signed(), this.#last[1] + this.#from.signed()];
-    return [this.#last[0] / UNITS_PER_M, this.#last[1] / UNITS_PER_M];
+    return [this.#last[0] / this.#perM, this.#last[1] / this.#perM];
   }
 }
 
@@ -183,7 +231,7 @@ export function encodePart(part: MapPart): Uint8Array {
   out.signed(origin[0]);
   out.signed(origin[1]);
 
-  const { glow, blocks, lines, buildings, boxes, trees, names } = part;
+  const { glow, blocks, lines, areas, ways, buildings, boxes, trees, names } = part;
   for (const heights of part.heights) {
     writeSection(out, SECTIONS.heights, (section) => {
       section.unsigned(Math.round(heights.halfSizeM));
@@ -215,16 +263,43 @@ export function encodePart(part: MapPart): Uint8Array {
       section.unsigned(lines.length);
       const points = new PointWriter(section, origin);
       for (const line of lines) {
-        section.byte(LINE_KINDS.indexOf(line.kind));
+        const flags = (line.isOneWay ? ONE_WAY : 0) + (line.isBridge ? BRIDGE : 0);
+        section.byte(LINE_KINDS.indexOf(line.kind) + flags);
         section.unsigned(line.points.length);
         for (const point of line.points) points.write(point);
+      }
+    });
+  }
+  if (areas.length > 0) {
+    writeSection(out, SECTIONS.areas, (section) => {
+      section.unsigned(areas.length);
+      const points = new PointWriter(section, origin);
+      for (const { kind, rings } of areas) {
+        section.byte(AREA_KINDS.indexOf(kind));
+        section.unsigned(rings.length);
+        for (const ring of rings) {
+          section.unsigned(ring.length);
+          for (const point of ring) points.write(point);
+        }
+      }
+    });
+  }
+  if (ways.length > 0) {
+    writeSection(out, SECTIONS.ways, (section) => {
+      section.unsigned(ways.length);
+      const points = new PointWriter(section, origin);
+      for (const way of ways) {
+        section.byte(LINE_KINDS.indexOf(way.kind));
+        for (const text of [way.name, way.nameHi, way.ref]) section.text(text);
+        section.unsigned(way.points.length);
+        for (const point of way.points) points.write(point);
       }
     });
   }
   if (buildings.length > 0) {
     writeSection(out, SECTIONS.buildings, (section) => {
       section.unsigned(buildings.length);
-      const points = new PointWriter(section, origin);
+      const points = new PointWriter(section, origin, RING_UNITS_PER_M);
       for (const { heightM, ring } of buildings) {
         section.unsigned(Math.round(heightM));
         section.unsigned(ring.length);
@@ -254,8 +329,9 @@ export function encodePart(part: MapPart): Uint8Array {
     writeSection(out, SECTIONS.names, (section) => {
       section.unsigned(names.length);
       const points = new PointWriter(section, origin);
-      for (const { kind, at, name, nameHi, angleDeg } of names) {
+      for (const { kind, at, name, nameHi, angleDeg, fame } of names) {
         section.byte(NAME_KINDS.indexOf(kind));
+        section.byte(fame);
         points.write(at);
         section.signed(Math.round(angleDeg));
         section.text(name);
@@ -310,14 +386,33 @@ export function decodePart(bytes: Uint8Array): MapPart {
     } else if (id === SECTIONS.trees) {
       part.trees = { size: section.unsigned(), bits: section.bytes() };
     } else if (id === SECTIONS.lines) {
-      part.lines = many(section.unsigned(), () => ({
+      part.lines = many(section.unsigned(), () => {
+        const byte = section.byte();
+        return {
+          kind: kindAt(LINE_KINDS, byte & (ONE_WAY - 1)),
+          isOneWay: (byte & ONE_WAY) > 0,
+          isBridge: (byte & BRIDGE) > 0,
+          points: many(section.unsigned(), () => points.read()),
+        };
+      });
+    } else if (id === SECTIONS.areas) {
+      part.areas = many(section.unsigned(), () => ({
+        kind: kindAt(AREA_KINDS, section.byte()),
+        rings: many(section.unsigned(), () => many(section.unsigned(), () => points.read())),
+      }));
+    } else if (id === SECTIONS.ways) {
+      part.ways = many(section.unsigned(), () => ({
         kind: kindAt(LINE_KINDS, section.byte()),
+        name: section.text(),
+        nameHi: section.text(),
+        ref: section.text(),
         points: many(section.unsigned(), () => points.read()),
       }));
     } else if (id === SECTIONS.buildings) {
+      const corners = new PointReader(section, origin, RING_UNITS_PER_M);
       part.buildings = many(section.unsigned(), () => ({
         heightM: section.unsigned(),
-        ring: many(section.unsigned(), () => points.read()),
+        ring: many(section.unsigned(), () => corners.read()),
       }));
     } else if (id === SECTIONS.boxes) {
       const count = section.unsigned();
@@ -339,6 +434,7 @@ export function decodePart(bytes: Uint8Array): MapPart {
     } else if (id === SECTIONS.names) {
       part.names = many(section.unsigned(), () => ({
         kind: kindAt(NAME_KINDS, section.byte()),
+        fame: section.byte(),
         at: points.read(),
         angleDeg: section.signed(),
         name: section.text(),

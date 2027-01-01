@@ -16,8 +16,17 @@ const PARTS = {
   rails: 'way[railway=rail];way[aeroway=runway];way[aeroway=taxiway];',
   buildings: 'way[building];',
   areas:
-    'way[waterway~"^(river|stream|canal|drain)$"];way[natural=water];way[landuse~"^(forest|reservoir)$"];' +
-    'way[leisure~"^(park|pitch|garden|golf_course|stadium)$"];relation[type=multipolygon][natural=water];',
+    'way[waterway~"^(river|stream|canal|drain)$"];way[natural=water];way[landuse=reservoir];' +
+    'relation[type=multipolygon][natural=water];',
+  land:
+    'way[landuse];way[natural~"^(wood|scrub|grassland|heath|sand|shingle|bare_rock|wetland)$"];' +
+    'way[leisure~"^(park|pitch|garden|golf_course|stadium|playground|nature_reserve|sports_centre)$"];' +
+    'way[amenity~"^(school|college|university|hospital|place_of_worship|parking|bus_station|marketplace)$"];' +
+    'way[tourism~"^(zoo|attraction|museum)$"];way[aeroway=aerodrome];way[military];' +
+    'relation[type=multipolygon][landuse];relation[type=multipolygon][natural~"^(wood|scrub|sand|wetland)$"];' +
+    'relation[type=multipolygon][leisure];' +
+    'relation[type=multipolygon][amenity~"^(school|college|university|hospital)$"];' +
+    'relation[boundary~"^(national_park|protected_area)$"];',
   places:
     'nwr[place][name];nwr[amenity][name];nwr[shop][name];nwr[tourism][name];nwr[historic][name];' +
     'nwr[leisure~"^(park|stadium|garden|sports_centre)$"][name];nwr[office][name];' +

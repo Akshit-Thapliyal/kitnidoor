@@ -4,10 +4,10 @@
  */
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { chromium } from '@playwright/test';
 import { PICTURE_PIXELS } from '@kitnidoor/map';
 import { DETAIL_HALF_M, WORLD_HALF_M } from './area.ts';
 import { mosaic } from './imagery.ts';
+import { openPacker } from './webp.ts';
 
 const RAW = path.resolve(import.meta.dirname, '../../../data/map-raw');
 const OUT = path.resolve(import.meta.dirname, '../../../apps/web/public/map/pictures');
@@ -52,9 +52,7 @@ for (const pixels of [near, far]) {
 mkdirSync(RAW, { recursive: true });
 writeFileSync(path.join(RAW, 'ground.rgb'), near);
 
-/** Chrome is here already for the browser tests, and writes small WebP pictures. */
-const browser = await chromium.launch(process.env.CI ? {} : { channel: 'chrome' });
-const page = await browser.newPage();
+const packer = await openPacker();
 rmSync(OUT, { recursive: true, force: true });
 let bytes = 0;
 let count = 0;
@@ -73,25 +71,7 @@ async function cut(picture: Picture, level: number, firstTile: number): Promise<
           row * PICTURE_PIXELS * 3,
         );
       }
-      const webp = await page.evaluate(
-        async ({ data, size, quality }) => {
-          const raw = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
-          const image = new ImageData(size, size);
-          for (let pixel = 0; pixel < size * size; pixel++) {
-            image.data.set(raw.subarray(pixel * 3, pixel * 3 + 3), pixel * 4);
-            image.data[pixel * 4 + 3] = 255;
-          }
-          const canvas = new OffscreenCanvas(size, size);
-          canvas.getContext('2d')?.putImageData(image, 0, 0);
-          const blob = await canvas.convertToBlob({ type: 'image/webp', quality });
-          const out = new Uint8Array(await blob.arrayBuffer());
-          let text = '';
-          for (const byte of out) text += String.fromCharCode(byte);
-          return btoa(text);
-        },
-        { data: tile.toString('base64'), size: PICTURE_PIXELS, quality: QUALITY },
-      );
-      const file = Buffer.from(webp, 'base64');
+      const file = await packer.pack(tile, PICTURE_PIXELS, QUALITY);
       // Rows of the picture run from north to south, tile numbers from south to north.
       const name = `${firstTile + x}-${firstTile + across - 1 - y}.webp`;
       writeFileSync(path.join(OUT, String(level), name), file);
@@ -115,5 +95,5 @@ for (const level of [2, 1, 0]) {
   await cut(picture, level, 0);
   if (level > 0) picture = halve(picture);
 }
-await browser.close();
+await packer.close();
 console.log(`${count} pictures, ${(bytes / 1e6).toFixed(1)} MB`);

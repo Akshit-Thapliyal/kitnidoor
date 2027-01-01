@@ -8,7 +8,9 @@
     "build": "node src/build.ts",
     "typecheck": "tsc --noEmit",
     "roads": "node src/roads.ts",
-    "pictures": "node src/pictures.ts"
+    "pictures": "node src/pictures.ts",
+    "sheets": "node src/sheets.ts",
+    "cover": "node src/cover.ts"
   },
   "dependencies": {
     "@kitnidoor/map": "*",
