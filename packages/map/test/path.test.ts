@@ -49,6 +49,23 @@ describe('fitCamera', () => {
       expect(seen?.y).toBeLessThan(height - padding.bottom);
     }
   });
+  it('shows a tilted way below a tall column of words, as on the front page of a phone', () => {
+    const phone = { width: 390, height: 1400, focalPx: 2154 };
+    const padding = { left: 50, top: 980, right: 50, bottom: 70 };
+    const places: Point[] = [
+      [0, -6000],
+      [3000, 2000],
+      [1500, 8500],
+    ];
+    const lens = new Lens(fitCamera(places, phone, padding, 55), 0, phone.width, phone.height);
+    for (const [x, y] of places) {
+      const seen = lens.project([x, y, 0]);
+      expect(seen?.x).toBeGreaterThan(padding.left - 2);
+      expect(seen?.x).toBeLessThan(phone.width - padding.right + 2);
+      expect(seen?.y).toBeGreaterThan(padding.top - 2);
+      expect(seen?.y).toBeLessThan(phone.height - padding.bottom + 2);
+    }
+  });
   it('keeps places in the middle of the free part when they do not all fit', () => {
     const phone = { width: 390, height: 844, focalPx: 1299 };
     const padding = { left: 30, top: 106, right: 74, bottom: 522 };

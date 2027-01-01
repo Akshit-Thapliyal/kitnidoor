@@ -1,4 +1,4 @@
-import { LIMITS, type CameraState } from './camera.ts';
+import { Lens, LIMITS, type CameraState } from './camera.ts';
 import type { Point } from './projection.ts';
 
 /** A way that is drawn over the map, such as a route or a walk. */
@@ -82,6 +82,8 @@ export interface Padding {
 }
 const LEAST_DISTANCE_M = 700;
 
+const FIT_ROUNDS = 12;
+
 /** The camera that shows all places in the part of the picture that no panel covers. */
 export function fitCamera(
   places: readonly Point[],
@@ -103,7 +105,7 @@ export function fitCamera(
     spare;
   // The camera cannot go further away than this, and the shift below must know.
   const metresPerPx = Math.min(wanted, LIMITS.furthestM / focalPx);
-  return {
+  const camera: CameraState = {
     x: (west + east) / 2 - ((padding.left - padding.right) / 2) * metresPerPx,
     y:
       (south + north) / 2 +
@@ -112,4 +114,24 @@ export function fitCamera(
     bearingDeg: 0,
     pitchDeg,
   };
+  // From above, every pixel is worth the same, and the sum above is exact.
+  if (pitchDeg === 0) return camera;
+  // Tilted, what is near is larger. So look where the places really land, and correct that.
+  for (let round = 0; round < FIT_ROUNDS; round++) {
+    const lens = new Lens(camera, 0, width, height);
+    const seen = places.flatMap(([x, y]) => lens.project([x, y, 0]) ?? []);
+    if (seen.length === 0) break;
+    const acrossPx = seen.map(({ x }) => x);
+    const downPx = seen.map(({ y }) => y);
+    const [left, right] = [Math.min(...acrossPx), Math.max(...acrossPx)];
+    const [top, bottom] = [Math.min(...downPx), Math.max(...downPx)];
+    const perPx = camera.distanceM / focalPx;
+    camera.x += ((left + right) / 2 - padding.left - freeX / 2) * perPx;
+    camera.y -= (((top + bottom) / 2 - padding.top - freeY / 2) * perPx) / Math.max(0.35, flat);
+    const tooLarge = Math.max((right - left) / freeX, (bottom - top) / freeY);
+    if (tooLarge > 1) {
+      camera.distanceM = Math.min(LIMITS.furthestM, camera.distanceM * tooLarge * 1.02);
+    }
+  }
+  return camera;
 }
