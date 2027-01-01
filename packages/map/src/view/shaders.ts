@@ -137,6 +137,14 @@ float shape(float density, float limit, float soft) {
   float width = max(fwidth(density) * 0.75, soft);
   return smoothstep(limit - width, limit + width, density);
 }
+// One lamp somewhere in each square. The more streets there are, the more squares have one.
+float lamps(vec2 place, float squareM, float pixelM, float density) {
+  vec2 cell = floor(place / squareM);
+  vec2 lamp = (cell + 0.08 + 0.84 * vec2(random(cell), random(cell + 17.0))) * squareM;
+  float awayPx = distance(place, lamp) / pixelM;
+  float isLit = smoothstep(0.0, 0.25, density * 1.3 - random(cell + 41.0));
+  return exp(-awayPx * awayPx * 0.7) * isLit * (0.45 + 0.55 * random(cell + 73.0));
+}
 void main() {
   float edge = max(abs(vPlace.x), abs(vPlace.y));
   vec2 share = vPlace.xy / ${glsl(WORLD_M)} + 0.5;
@@ -177,7 +185,7 @@ void main() {
   // Shade is cool and light is warm, as on a painted relief.
   vec3 drawn = slope < 0.0
     ? land * (1.0 + slope * strength * vec3(1.06, 0.94, 0.8))
-    : mix(land, vec3(1.0, 0.99, 0.93) * mix(1.0, 0.3, uDarkness), slope * strength * 0.55);
+    : mix(land, mix(vec3(1.0, 0.99, 0.93), vec3(0.33, 0.5, 0.6), uDarkness), slope * strength * mix(0.55, 0.95, uDarkness));
   drawn *= 1.0 + relief.z * 0.1;
 
   // Lines of equal height, every 100 m, with a stronger one every 500 m.
@@ -193,8 +201,17 @@ void main() {
   vec3 base = mix(drawn, photo, uPhoto);
   float shade = sunOn(vPlace, vec3(0, 0, 1));
   vec3 result = lit(base, vec3(0, 0, 1), shade);
-  // Light of the streets on the ground at night.
-  result += uLamp * uDarkness * uRise * pow(glow, 1.5) * 0.16;
+  // Light of the streets at night, as from a plane: a glow over the town, and single lamps in it.
+  // Lamps keep their distance on the screen. Between two distances, both are shown in part.
+  float night = uDarkness * uRise * (1.0 - uPhoto * 0.4);
+  if (night > 0.01 && glow > 0.0) {
+    float pixelM = max(0.5, distanceM / uFocal * uPixel);
+    float level = log2(pixelM * 5.0);
+    float squareM = exp2(floor(level));
+    float points = mix(lamps(vPlace.xy, squareM, pixelM, glow),
+      lamps(vPlace.xy, squareM * 2.0, pixelM, glow), fract(level));
+    result += uLamp * night * (pow(glow, 1.5) * 0.3 + points * 1.9 * mix(0.2, 1.0, smoothstep(1.5, 9.0, pixelM)));
+  }
   colour = vec4(inAir(result, vPlace), 1.0);
 }`,
 };

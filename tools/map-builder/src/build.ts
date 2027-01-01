@@ -371,12 +371,13 @@ for (const { kind, points } of roadLines) {
     light[at] = (light[at] ?? 0) + power * 0.25;
   }
 }
+/** As much street as a place in the middle of the town has. Less than that is less light. */
+const FULL_LIGHT = 3;
 const glow = {
   size: GLOW,
   // Steps of 8 cannot be seen, and make the file a good deal smaller.
-  pixels: Uint8Array.from(
-    blur(light, GLOW, 1),
-    (value) => Math.round((Math.min(1, value * 1.1) * 255) / 8) * 8 - (value > 0.98 ? 1 : 0),
+  pixels: Uint8Array.from(blur(light, GLOW, 1), (value) =>
+    Math.min(255, Math.round((Math.min(1, value / FULL_LIGHT) * 255) / 8) * 8),
   ),
 };
 
