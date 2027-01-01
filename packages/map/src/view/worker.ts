@@ -13,6 +13,8 @@ import {
   buildingMesh,
   lineMesh,
   reliefPicture,
+  ROUGH,
+  trianglesOf,
   treeMesh,
   type AreaMesh,
   type BuildingMesh,
@@ -39,6 +41,9 @@ export interface BasePart {
   blocks: Bits;
   lines: LineMesh;
   areas: AreaMesh;
+  /** The same for far away, with a fraction of the corners. */
+  roughLines: LineMesh;
+  roughAreas: AreaMesh;
   /** Lines to write names along. */
   ways: NamedWay[];
   names: MapName[];
@@ -140,10 +145,16 @@ async function prepare(request: Request): Promise<[Part, Transferable[]]> {
   const { glow, blocks, names, ways } = part;
   if (!glow || !blocks) throw new Error('The map file is not complete');
   const lines = lineMesh(part.lines);
-  const areas = areaMesh(part.areas);
+  const land = trianglesOf(part.areas);
+  const areas = areaMesh(land);
+  const roughLines = lineMesh(part.lines, ROUGH);
+  const roughAreas = areaMesh(land, ROUGH);
+  const meshes = { lines, areas, roughLines, roughAreas };
+  const buffers = [lines, roughLines].map(({ segments }) => segments.buffer);
+  buffers.push(...[areas, roughAreas].map(({ corners }) => corners.buffer));
   return [
-    { kind, far, near, farRelief, nearRelief, glow, blocks, lines, areas, ways, names },
-    [...grounds, lines.segments.buffer, areas.corners.buffer],
+    { kind, far, near, farRelief, nearRelief, glow, blocks, ...meshes, ways, names },
+    [...grounds, ...buffers],
   ];
 }
 

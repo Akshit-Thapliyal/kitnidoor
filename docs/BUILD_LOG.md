@@ -26,6 +26,7 @@ A running record, so work can resume after an interruption.
 
 ## Decisions
 
+- 2027-01-01: roads and land have a rough version for far away. Rejected: more time for the slow browser test, because the map really had become three times slower from high above.
 - 2027-01-01: all simulated measurements were repeated on the larger road network, because the random routes and rides change with it. Most numbers got better. Discovery with 20 rides got worse, from 87 % to 80 %. Published as measured.
 - 2027-01-01: the sharp map is twice as wide, 123 km, because the owner missed Chakrata and Tehri. Highways and towns go on around it. The price: 86 MB in the repository in place of 25, and 9 MB for the first visit of the front page in place of 7. Rejected: keeping 30 m between heights. At 40 m nobody sees a difference, and the file is almost half as large.
 - 2027-01-01: the front page has strong colours that do not follow dark mode. The owner found the dark one dull. Rejected: a second, dark set of the same colours, which would be dull again.
