@@ -5,39 +5,39 @@
   "results": [
     {
       "ridesPerDirection": 5,
-      "roads": 303,
-      "clearRoads": 12.9,
-      "learned": 12.7,
-      "perfect": 7.4,
-      "offFromTruth": 6.9,
-      "ms": 18
+      "roads": 496,
+      "clearRoads": 12.8,
+      "learned": 12.3,
+      "perfect": 6.4,
+      "offFromTruth": 9.1,
+      "ms": 16
     },
     {
       "ridesPerDirection": 10,
-      "roads": 1027,
-      "clearRoads": 12.7,
-      "learned": 11,
-      "perfect": 7.4,
-      "offFromTruth": 7,
-      "ms": 26
+      "roads": 997,
+      "clearRoads": 11.9,
+      "learned": 10.4,
+      "perfect": 6.3,
+      "offFromTruth": 8,
+      "ms": 25
     },
     {
       "ridesPerDirection": 20,
-      "roads": 1481,
-      "clearRoads": 12.9,
-      "learned": 9.1,
-      "perfect": 7.3,
-      "offFromTruth": 6.5,
-      "ms": 46
+      "roads": 1368,
+      "clearRoads": 11.9,
+      "learned": 8.5,
+      "perfect": 6.2,
+      "offFromTruth": 7.3,
+      "ms": 32
     },
     {
       "ridesPerDirection": 40,
-      "roads": 1759,
-      "clearRoads": 12.9,
-      "learned": 7.9,
-      "perfect": 7.3,
-      "offFromTruth": 6.5,
-      "ms": 62
+      "roads": 1663,
+      "clearRoads": 12.2,
+      "learned": 7.5,
+      "perfect": 6.2,
+      "offFromTruth": 7,
+      "ms": 68
     }
   ]
 }

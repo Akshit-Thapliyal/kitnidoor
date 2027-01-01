@@ -26,6 +26,8 @@ interface Wishes extends Partial<Handlers> {
   isLively: boolean;
   /** Turns slowly around the first view until somebody touches the map. */
   isOrbiting?: boolean;
+  /** False saves a download of 6 MB where the map is only a picture. */
+  hasFineGround?: boolean;
 }
 
 /** Starts the map in a box of the page, and starts it again after a reset of the graphics card. */
@@ -69,6 +71,7 @@ export function useMap(box: RefObject<HTMLElement | null>, wishes: Wishes) {
             from: from ?? { ...OPENING, distanceM: OPENING.distanceM * 2.4 },
             to: from ?? OPENING,
             isOrbiting: latest.current.isOrbiting ?? false,
+            hasFineGround: latest.current.hasFineGround ?? true,
             time: latest.current.sun,
             language: latest.current.language,
             isCalm: calm.matches,

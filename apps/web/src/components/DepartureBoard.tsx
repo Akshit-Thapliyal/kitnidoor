@@ -47,9 +47,7 @@ export function DepartureBoard() {
           </li>
         )}
       </ol>
-      <footer>
-        {t('demo.credit')}. {t('demo.notOfficial')}
-      </footer>
+      <footer>{t('demo.notOfficial')}</footer>
     </section>
   );
 }

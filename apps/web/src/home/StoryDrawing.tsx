@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import story from './story.json';
-import { useTone } from './useTone.ts';
 
+/** On the green of its section, see `home.css`. */
 const COLOURS = {
-  light: { street: '#d3dfdd', main: '#bccdca', dot: '#e4572e', line: '#0a6e6d', stop: '#ffffff' },
-  dark: { street: '#14363b', main: '#1f4a4f', dot: '#ff8a5c', line: '#45e0d0', stop: '#051a1e' },
+  street: '#15807a',
+  main: '#36958e',
+  dot: '#ffc9d8',
+  line: '#ffc62e',
+  stop: '#c42a12',
 } as const;
 /** What each step shows, from 0 to 1. */
 interface Shown {
@@ -29,7 +32,6 @@ const smooth = (share: number) => share * share * (3 - 2 * share);
 /** Simulated phones on real roads. The dots end where our own matching puts them. */
 export function StoryDrawing({ step }: { step: number }) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const tone = useTone();
   const shown = useRef<Shown>({ ...STEPS[0]! });
 
   useEffect(() => {
@@ -55,13 +57,12 @@ export function StoryDrawing({ step }: { step: number }) {
       paper.clearRect(-left / scale, -top / scale, width / scale, height / scale);
       paper.lineCap = 'round';
       paper.lineJoin = 'round';
-      const colours = COLOURS[tone];
       const follow = (line: readonly number[]) => {
         paper.beginPath();
         for (let at = 0; at < line.length; at += 2) paper.lineTo(line[at] ?? 0, line[at + 1] ?? 0);
       };
       for (const main of [0, 1]) {
-        paper.strokeStyle = main ? colours.main : colours.street;
+        paper.strokeStyle = main ? COLOURS.main : COLOURS.street;
         paper.lineWidth = main ? 13 : 7;
         for (const [isMain, line] of story.streets as [number, number[]][]) {
           if (isMain !== main) continue;
@@ -71,7 +72,7 @@ export function StoryDrawing({ step }: { step: number }) {
       }
       // The more rides there are, the smaller each dot. At the end they make room for the line.
       const faded = 1 - 0.6 * now.line;
-      paper.fillStyle = colours.dot;
+      paper.fillStyle = COLOURS.dot;
       for (const [index, ride] of story.rides.entries()) {
         const share = smooth(index === 0 ? now.first : now.snapped);
         paper.globalAlpha = index === 0 ? faded : 0.55 * now.others * faded;
@@ -94,7 +95,7 @@ export function StoryDrawing({ step }: { step: number }) {
           lengthM += Math.hypot(line[at]! - line[at - 2]!, line[at + 1]! - line[at - 1]!);
         }
         paper.setLineDash([lengthM * smooth(now.line), lengthM * 2]);
-        paper.strokeStyle = colours.line;
+        paper.strokeStyle = COLOURS.line;
         paper.lineWidth = 11;
         follow(line);
         paper.stroke();
@@ -103,8 +104,8 @@ export function StoryDrawing({ step }: { step: number }) {
       for (const [x = 0, y = 0] of story.stops) {
         paper.beginPath();
         paper.arc(x, y, 12 * smooth(now.stops), 0, 2 * Math.PI);
-        paper.fillStyle = colours.stop;
-        paper.strokeStyle = colours.line;
+        paper.fillStyle = COLOURS.stop;
+        paper.strokeStyle = COLOURS.line;
         paper.lineWidth = 6;
         if (now.stops > 0) paper.stroke();
         paper.fill();
@@ -134,7 +135,7 @@ export function StoryDrawing({ step }: { step: number }) {
       cancelAnimationFrame(frame);
       sizes.disconnect();
     };
-  }, [step, tone]);
+  }, [step]);
 
   return <canvas ref={canvas} aria-hidden="true" />;
 }

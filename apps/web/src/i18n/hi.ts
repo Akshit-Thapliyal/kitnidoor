@@ -120,7 +120,6 @@ export const hi: Record<MessageKey, string> = {
   'landing.seconds': '{n} सेकंड',
   'demo.about':
     'देहरादून की असली सड़कों पर काल्पनिक बस लाइनें। समय हमारा अपना राउटर निकालता है, और भीड़ के घंटे भी काल्पनिक हैं।',
-  'demo.credit': 'सड़कें: OpenStreetMap',
   'route.outside': 'यह रूट हमारे देहरादून के नक्शे से बाहर है। समय फिर भी दिखेगा।',
   'landing.map': 'नक्शा खोलें',
   'home.storyText':
@@ -141,7 +140,7 @@ export const hi: Record<MessageKey, string> = {
   'home.kitni': 'कितनी',
   'home.door': 'दूर?',
   'home.lead':
-    'देहरादून की किन्हीं दो जगहों के बारे में पूछिए। जवाब आपका ब्राउज़र निकालता है, हमारे अपने बनाए नक्शे और राउटर पर।',
+    'देहरादून और आसपास की किन्हीं दो जगहों के बारे में पूछिए। जवाब आपका ब्राउज़र निकालता है, हमारे अपने बनाए नक्शे और राउटर पर।',
   'home.asking': 'नाप रहे हैं…',
   'home.openTrip': 'यह रास्ता खोलें',
   'home.station': 'रेलवे स्टेशन',
@@ -165,13 +164,13 @@ export const hi: Record<MessageKey, string> = {
   'home.sheetsText':
     'इसके पीछे न कोई मैप सेवा है, न कोई key। ये चार परतें राजपुर की हैं, जहाँ शहर ख़त्म और हिमालय शुरू होता है। ये हमारी अपनी मैप फ़ाइलों से बनी हैं।',
   'home.houses': 'मकान',
-  'home.housesText': 'पूरी घाटी में {n} मकान, Microsoft और OpenStreetMap से।',
+  'home.housesText': 'इस नक्शे पर {n} मकान हैं, हर एक अपने नाप और अपनी दिशा में।',
   'home.roads': 'सड़कें',
-  'home.roadsText': 'OpenStreetMap से। हमारा राउटर इन्हीं सड़कों पर रास्ता खोजता है।',
+  'home.roadsText': 'हाईवे से पगडंडी तक। हमारा राउटर इन्हीं सड़कों पर रास्ता खोजता है।',
   'home.land': 'पानी और जंगल',
-  'home.landText': 'नदियाँ और पार्क OpenStreetMap से, जंगल ESA के उपग्रहों से।',
+  'home.landText': 'नदियाँ, पार्क और जंगल, जिनके किनारे हर ज़ूम पर साफ़ रहते हैं।',
   'home.heights': 'ज़मीन',
-  'home.heightsText': 'Copernicus ने अंतरिक्ष से नापी, हर 30 मीटर पर एक ऊँचाई।',
+  'home.heightsText': 'हर 30 से 40 मीटर पर एक ऊँचाई, दून घाटी से बर्फ़ तक।',
   'home.measured': 'हम कितने ग़लत हैं?',
   'home.measuredText':
     'हर अनुमान थोड़ा ग़लत होता है। यहाँ हमारी ग़लती है, और उसके साथ आसान तरीके की ग़लती। खुले कोड की स्क्रिप्ट इसे फिर से निकाल सकती हैं।',
@@ -198,8 +197,12 @@ export const hi: Record<MessageKey, string> = {
   'home.doorsNote': 'पहले तीन डेमो हैं, और उनकी बसें काल्पनिक हैं।',
   'home.sheetName': 'KitniDoor, देहरादून',
   'home.projection': 'समतल नक्शा, 78.04° पू, 30.33° उ से मीटर में। 3D में पहाड़ असल से 1.5 गुना ऊँचे हैं।',
-  'home.sources':
-    'मकान: Microsoft। ऊँचाई और सैटेलाइट तस्वीरें: Copernicus। जंगल: ESA WorldCover। पूरा श्रेय “इस नक्शे के बारे में” में है।',
+  'home.credits': 'डेटा और लाइसेंस',
+  'home.chakrata': 'चकराता',
+  'home.tehri': 'नई टिहरी',
+  'home.narendranagar': 'नरेंद्रनगर',
+  'home.haridwar': 'हरिद्वार',
+  'home.sources': 'नक्शे का इंजन, राउटर, रूट की खोज और समय का अनुमान: हमारा अपना कोड।',
   'drive.title': 'बस चलाएँ',
   'drive.start': 'ट्रिप शुरू करें',
   'drive.stop': 'ट्रिप ख़त्म करें',
@@ -497,6 +500,8 @@ export const hi: Record<MessageKey, string> = {
     'यह नक्शा हमारा अपना इंजन खुले डेटा से बनाता है। पहाड़ असल से 1.5 गुना ऊँचे दिखाए गए हैं। घरों की ऊँचाई अनुमान है, और पेड़ वहाँ हैं जहाँ उपग्रहों ने जंगल पाया।',
   'city.osm': '© OpenStreetMap के योगदानकर्ता',
   'kind.city': 'शहर',
+  'kind.town': 'कस्बा',
+  'kind.sign': 'दिशा बोर्ड',
   'kind.suburb': 'इलाका',
   'kind.village': 'गाँव',
   'kind.road': 'सड़क',

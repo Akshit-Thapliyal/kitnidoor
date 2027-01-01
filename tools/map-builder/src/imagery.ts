@@ -5,7 +5,7 @@
 import { boxOf, projection } from './area.ts';
 import { openTiff } from './tiff.ts';
 
-const NEAR = ['43RGP', '44RKU'];
+const NEAR = ['43RGP', '44RKU', '43RGQ', '44RKV', '43RGN', '44RKT'];
 /** In the order in which they are asked. The first that has a pixel wins. */
 const SCENES: Record<string, string> = {
   '43RGP': '43/R/GP/2026/11/S2C_43RGP_20261129_0_L2A',

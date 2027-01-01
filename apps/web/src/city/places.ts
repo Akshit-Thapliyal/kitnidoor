@@ -10,7 +10,17 @@ const plain = (text: string) =>
     .trim();
 /** Between equal matches, the place that more people look for comes first. */
 const ORDER: NameKind[] = [
-  ...(['city', 'suburb', 'station', 'busStation', 'village', 'road', 'sight', 'college'] as const),
+  ...([
+    'city',
+    'town',
+    'suburb',
+    'station',
+    'busStation',
+    'village',
+    'road',
+    'sight',
+    'college',
+  ] as const),
   ...(['hospital', 'peak', 'river', 'park', 'temple', 'school', 'hotel', 'food'] as const),
   ...(['shop', 'office', 'fuel', 'bank', 'busStop'] as const),
 ];
@@ -21,7 +31,13 @@ const ORDER: NameKind[] = [
  */
 const CITY_M = 14_000;
 const FAR_COSTS = 1.5;
-const WELL_KNOWN: ReadonlySet<NameKind> = new Set(['city', 'peak', 'station', 'busStation']);
+const WELL_KNOWN: ReadonlySet<NameKind> = new Set([
+  'city',
+  'town',
+  'peak',
+  'station',
+  'busStation',
+]);
 const isRemote = (name: MapName) => awayM(name) > CITY_M && !WELL_KNOWN.has(name.kind);
 const awayM = ({ at }: MapName) => Math.hypot(...at);
 

@@ -20,11 +20,11 @@ No API key, no map service and no routing service. While the app runs, the map p
 
 | Part | What it does | Checked |
 |---|---|---|
-| **Map engine** (WebGL) | The valley in flat, 3D and satellite view: 457,000 houses, woods, hills, names along their roads, shadows by the hour | Runs on a laptop without its own graphics card. Not tried on a real phone |
-| **Directions** | Car, scooter and on foot, up to three choices, in the browser | Same cost as plain Dijkstra on 158 random trips |
-| **Map matching** | Noisy GPS to the roads driven | 2.8 % of the metres wrong with a reading every 5 s. Taking the nearest road: 66 % |
-| **Network discovery** | Routes and stops from rides without names | 20 rides per direction show 87 % of the network, 40 show 96 % |
-| **Usual traffic** | Slow hours of each road | Error of driving times falls from 12.7 % to 9.1 % with 20 rides per direction. Perfect knowledge gives 7.4 % |
+| **Map engine** (WebGL) | 123 x 123 km from Chakrata to Tehri and down to Roorkee, in flat, 3D and satellite view: 1.36 million houses, woods, hills, names along their roads, shadows by the hour | Runs on a laptop without its own graphics card. Not tried on a real phone |
+| **Directions** | Car, scooter and on foot, up to three choices, in the browser | Same cost as plain Dijkstra on 163 random trips |
+| **Map matching** | Noisy GPS to the roads driven | 2.6 % of the metres wrong with a reading every 5 s. Taking the nearest road: 60 % |
+| **Network discovery** | Routes and stops from rides without names | 20 rides per direction show 80 % of the network, 40 show 97 % |
+| **Usual traffic** | Slow hours of each road | Error of driving times falls from 11.9 % to 8.5 % with 20 rides per direction. Perfect knowledge gives 6.2 % |
 | **Trip planner** (RAPTOR) | Walk, bus and Vikram with changes | Same arrival as trying every combination in 1,500 random cities |
 
 The map **data** is not ours: see the credits. Finding routes from GPS has been researched before (EasyTracker, 2011). We built and measured it for this city.

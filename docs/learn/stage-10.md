@@ -26,7 +26,7 @@ The cost is **seconds**, not metres. There are no speed records for Dehradun yet
 - **Dijkstra** always continues from the place that is reached soonest. It spreads like a circle and is always right, but looks at a lot of roads in the wrong direction.
 - **A\*** adds a guess of the time that is left: the straight line at the highest speed. It never guesses too much, so the answer stays right, and it looks at fewer roads.
 
-Measured with `npm run routes:measure`: 158 random trips across the valley, and both gave the same cost each time. For a car, A* needs 13 ms (median) and Dijkstra 17 ms. On long trips A* is not faster at all, because the straight line is a weak guess in the hills. For a valley of this size either would do.
+Measured with `npm run routes:measure`: 163 random trips across the valley, and both gave the same cost each time. For a car, A* needs 15 ms (median) and Dijkstra 18 ms. On long trips A* is not faster at all, because the straight line is a weak guess in the hills. For a valley of this size either would do.
 - We search over **roads, not junctions**. Only then can a turn have a price: at a junction you no longer know where you came from.
 
 **More choices:** after the best way, its roads become 1.45 times as expensive and we search again. The second way counts only if it is at most 40 % slower and shares less than 70 % with the first.
@@ -45,7 +45,7 @@ Only 324 road names exist for 77,061 roads. "Turn left onto unnamed road" helps 
 
 The price: 0.9 MB on first use. That is less than one photo.
 
-**Rejected:** contraction hierarchies. They prepare shortcuts and answer in under 1 ms. But the shortcuts must be prepared again when speeds change by the hour, and 13 ms is already faster than anybody can notice.
+**Rejected:** contraction hierarchies. They prepare shortcuts and answer in under 1 ms. But the shortcuts must be prepared again when speeds change by the hour, and 15 ms is already faster than anybody can notice.
 
 ## What can break
 
@@ -64,6 +64,6 @@ The price: 0.9 MB on first use. That is less than one photo.
 
 **Why does the graph have roads as nodes?** Turns have a cost. It depends on two roads, not on a junction.
 
-**How do you know the result is right?** A slow and simple method and the fast one agree on 158 random trips, and small hand-made networks have answers that we can check by hand.
+**How do you know the result is right?** A slow and simple method and the fast one agree on 163 random trips, and small hand-made networks have answers that we can check by hand.
 
 **How would you scale it to India?** A phone cannot hold it. Split the network into regions, load only those near the trip, and use prepared shortcuts for motorways between them.

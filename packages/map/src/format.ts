@@ -53,6 +53,8 @@ export const NAME_KINDS = [
   'hotel',
   'park',
   'office',
+  'town',
+  'sign',
 ] as const;
 export type NameKind = (typeof NAME_KINDS)[number];
 
@@ -87,7 +89,7 @@ export interface MapName {
   name: string;
   /** Empty if OpenStreetMap has none. */
   nameHi: string;
-  /** For roads and rivers: their direction in degrees, against the clock from east. */
+  /** For roads, rivers and signs: their direction in degrees, against the clock from east. */
   angleDeg: number;
   /** 0 to 9: how well known the place is. Better known ones get their name first. */
   fame: number;

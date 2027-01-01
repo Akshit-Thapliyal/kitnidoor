@@ -72,6 +72,16 @@ The owner still called the home page basic after all this. They were right again
 - Lamps keep their distance **on the screen**. When you zoom, the squares double, and both sizes fade into each other.
 - Lamps are decoration. Only their density is real, and the page says so.
 
+## A larger map without a slower one
+
+- The sharp square is now 123 km wide, four times the area. The browser does not notice much, because it only ever loads the squares around the reader. Only the first file and the road network grew.
+- On a steep slope, heights are stored in steps of up to 3 m, on level ground in half metres. Large steps repeat more often, and what repeats packs better.
+- High above, the camera must stay closer to the middle, or the edge of the world would come into view. `limitCamera` works out how far it may go from its height.
+- A search to Chakrata looks at far more junctions than one across the city. Half of all searches take under 15 ms, but one in twenty now takes more than 110 ms. On such long ways plain Dijkstra is a little faster than our A*.
+- The browser test on GitHub, where no graphics card helps, ran into its time limit. It was right: from 95 km above, one picture took 3.3 s, against 1.0 s on the smaller map. All 15,000 km of roads were sent in pieces of 45 m. Now every square has a second, rough version for where a pixel is 22 m or larger. The same picture takes 0.6 s. More time for the test would have hidden this.
+- A line used to belong to the square where it starts, so a long river could vanish when its beginning left the screen. Now each piece belongs to its own square, which also allowed smaller squares.
+- New roads mean new road numbers. Usual traffic is stored by road number, so the invented example lost its traffic without a word until two browser tests failed. Now `example.test.ts` says at once to run `npm run city:example`. Shared rides are safe: they are stored as places and matched again.
+
 ## What can break
 
 - Land cover is from 2021. New houses may stand in a wood.
@@ -80,6 +90,8 @@ The owner still called the home page basic after all this. They were right again
 - The scroll effect of the sheets needs a new browser. Without it they simply lie open.
 
 ## Questions you may get
+
+**Whose data is it?** The streets are from OpenStreetMap, the houses mostly from Microsoft, heights and pictures from Copernicus, woods from ESA. The engine, the router, the file format and the predictions are ours. The "i" button on every map says so. Say it before you are asked.
 
 **Where do the lights of the city come from?** From the length of the streets in each square of 60 m, out of OpenStreetMap. A random number from the place itself says where in its square a lamp stands, so it is there again after every zoom, without storing it.
 

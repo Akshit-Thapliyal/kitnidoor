@@ -6,12 +6,15 @@ import {
   buildingMesh,
   BYTES_PER_BOX,
   BYTES_PER_TREE,
+  CHUNK_M,
   lineMesh,
   NUMBERS_PER_AREA_CORNER,
   NUMBERS_PER_CORNER,
   NUMBERS_PER_SEGMENT,
   reliefPicture,
+  ROUGH,
   treeMesh,
+  trianglesOf,
 } from '../src/mesh.ts';
 import { signedArea } from '../src/polygon.ts';
 import { sunDirection } from '../src/sun.ts';
@@ -50,12 +53,15 @@ describe('roads', () => {
     },
   ];
   const { segments, chunks } = lineMesh(lines);
+  /** The squares come in any order. This one holds the trunk road and the street. */
+  const west = chunks.find(({ x }) => x < 0) ?? { first: -1, count: 0 };
+  const east = chunks.find(({ x }) => x > 0);
   const segmentAt = (index: number) => [
     ...segments.slice(index * NUMBERS_PER_SEGMENT, (index + 1) * NUMBERS_PER_SEGMENT),
   ];
 
   it('are cut so that they follow the ground, and know how far along they are', () => {
-    const pieces = Array.from({ length: 15 }, (_, index) => segmentAt(index));
+    const pieces = Array.from({ length: 15 }, (_, index) => segmentAt(west.first + index));
     const trunk = pieces.filter((segment) => segment[4] === 0);
     expect(trunk).toHaveLength(14);
     for (const [fromX = 0, , toX = 0, , , passedM] of trunk) {
@@ -64,9 +70,69 @@ describe('roads', () => {
     }
   });
   it('are sorted into squares, with large roads drawn last', () => {
-    expect(chunks.map(({ count }) => count)).toEqual([15, 2]);
-    expect(segmentAt(0)[4]).toBe(4);
-    expect(segmentAt(14)[4]).toBe(0);
+    expect(chunks).toHaveLength(2);
+    expect([west.count, east?.count]).toEqual([15, 2]);
+    expect(segmentAt(west.first)[4]).toBe(4);
+    expect(segmentAt(west.first + 14)[4]).toBe(0);
+  });
+});
+
+it('puts every piece of a long river into the square where it lies', () => {
+  const points: [number, number][] = [
+    [100, 100],
+    [30_100, 100],
+  ];
+  const { segments, chunks } = lineMesh([{ kind: 'river', points }]);
+  expect(chunks.length).toBeGreaterThan(3);
+  for (const { x, first, count } of chunks) {
+    for (let index = first; index < first + count; index++) {
+      const fromX = segments[index * NUMBERS_PER_SEGMENT] ?? 0;
+      expect(Math.abs(fromX - x)).toBeLessThan(CHUNK_M / 2 + 50);
+    }
+  }
+});
+
+describe('the rough version for far away', () => {
+  it('needs few pieces for a winding highway, and hardly moves it', () => {
+    const points = Array.from({ length: 401 }, (_, at): [number, number] => [
+      at * 10,
+      2 * Math.sin(at / 3),
+    ]);
+    const fine = lineMesh([{ kind: 'trunk', points }]);
+    const rough = lineMesh([{ kind: 'trunk', points }], ROUGH);
+    const count = ({ segments }: typeof fine) => segments.length / NUMBERS_PER_SEGMENT;
+    expect(count(rough)).toBeLessThan(count(fine) / 15);
+    expect([...rough.segments.slice(0, 2)]).toEqual([0, 0]);
+    expect(rough.segments.at(-NUMBERS_PER_SEGMENT + 2)).toBe(4000);
+  });
+  it('leaves out roads that are invisible from there', () => {
+    const points: [number, number][] = [
+      [0, 0],
+      [100, 0],
+    ];
+    const kinds = ['trunk', 'secondary', 'tertiary', 'street', 'stream', 'river', 'rail'] as const;
+    const { segments } = lineMesh(
+      kinds.map((kind) => ({ kind, points })),
+      ROUGH,
+    );
+    expect(segments).toHaveLength(4 * NUMBERS_PER_SEGMENT);
+  });
+  it('covers land with fewer triangles', () => {
+    const wood: Area = {
+      kind: 'park',
+      rings: [
+        [
+          [0, 0],
+          [2000, 0],
+          [2000, 2000],
+          [0, 2000],
+        ],
+      ],
+    };
+    const count = (mesh: ReturnType<typeof areaMesh>) => mesh.corners.length;
+    expect(count(areaMesh(trianglesOf([wood]), ROUGH))).toBeLessThan(
+      count(areaMesh(trianglesOf([wood]))) / 10,
+    );
   });
 });
 
@@ -88,7 +154,7 @@ describe('land', () => {
         ],
       ],
     };
-    const { corners: numbers, chunks } = areaMesh([lake]);
+    const { corners: numbers, chunks } = areaMesh(trianglesOf([lake]));
     expect(chunks.reduce((sum, { count }) => sum + count, 0) * 3).toBe(numbers.length);
     let covered = 0;
     for (let at = 0; at < numbers.length; at += 3 * NUMBERS_PER_AREA_CORNER) {

@@ -1,8 +1,8 @@
 import type { Heights } from './format.ts';
 
 /** Close to its edge, the fine ground turns softly into the coarse one. */
-export const BLEND_FROM_M = 28_500;
-export const BLEND_TO_M = 30_700;
+export const BLEND_FROM_M = 58_000;
+export const BLEND_TO_M = 61_400;
 
 /**
  * Heights of the whole world of the map: a coarse grid everywhere, and a fine one around the city.
@@ -10,7 +10,7 @@ export const BLEND_TO_M = 30_700;
  * picture. `steepness` makes hills higher than they are, which the page tells its readers.
  */
 export class Ground {
-  readonly far: Heights;
+  far: Heights;
   near: Heights;
   readonly steepness: number;
 

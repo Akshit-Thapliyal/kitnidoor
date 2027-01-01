@@ -4,10 +4,13 @@ import { Ground } from '../ground.ts';
 import {
   BYTES_PER_BOX,
   BYTES_PER_TREE,
-  CHUNKS_ACROSS,
+  CHUNK_M,
   NUMBERS_PER_AREA_CORNER,
   NUMBERS_PER_CORNER,
   NUMBERS_PER_SEGMENT,
+  ROUGH,
+  ROUGH_PIXEL_M,
+  type AreaMesh,
   type Chunk,
   type LineMesh,
 } from '../mesh.ts';
@@ -138,6 +141,10 @@ interface Lines {
   shape: WebGLVertexArrayObject;
   chunks: Chunk[];
 }
+interface Land {
+  shape: WebGLVertexArrayObject;
+  chunks: Chunk[];
+}
 interface DrawnPath {
   path: MapPath;
   colour: [number, number, number];
@@ -192,9 +199,11 @@ export class Scene {
   readonly #pictures: Pictures;
   readonly #hasBlock: BasePart['blocks'];
   readonly #mainLines: Lines;
+  readonly #roughLines: Lines;
   readonly #streets = new Map<string, Lines>();
   readonly #blocks = new Map<string, Block>();
-  readonly #areas: { shape: WebGLVertexArrayObject; chunks: readonly Chunk[] };
+  readonly #areas: Land;
+  readonly #roughAreas: Land;
   readonly #shade: Shade;
   /** For what the shadows were drawn. They are drawn again when it changes. */
   #shadeKey = '';
@@ -206,7 +215,7 @@ export class Scene {
   #paths: DrawnPath[] = [];
   #flows: DrawnFlow[] = [];
   #tiles: Tile[] = [];
-  #nearTextures: WebGLTexture[] = [];
+  #groundTextures: WebGLTexture[] = [];
   #isFine = false;
   readonly #covers = new Set<string>();
 
@@ -230,10 +239,8 @@ export class Scene {
       buildingShades: new Program(gl, BUILDING_SHADES.vertex, BUILDING_SHADES.fragment),
       treeShades: new Program(gl, TREE_SHADES.vertex, TREE_SHADES.fragment),
     };
-    heightsOf(gl, UNITS.farHeights, base.far.size, base.far.metres);
-    pictureOf(gl, UNITS.farRelief, base.far.size, base.farRelief);
     pictureOf(gl, UNITS.glow, base.glow.size, base.glow.pixels);
-    this.#showNear(base);
+    this.#showGround(base);
     imageOf(gl, UNITS.nearCover, null);
     imageOf(gl, UNITS.farCover, null);
     this.#shade = new Shade(gl, UNITS.shade, power.shade);
@@ -245,13 +252,10 @@ export class Scene {
     this.#attribute(0, 4, gl.FLOAT, false, 32, 0, 1);
     this.#attribute(1, 4, gl.FLOAT, false, 32, 16, 1);
     bufferOf(gl, gl.ELEMENT_ARRAY_BUFFER, gridTriangles(QUADS));
-    const areas = gl.createVertexArray();
-    gl.bindVertexArray(areas);
-    bufferOf(gl, gl.ARRAY_BUFFER, base.areas.corners);
-    this.#attribute(0, 3, gl.FLOAT, false, NUMBERS_PER_AREA_CORNER * 4, 0, 0);
-    gl.bindVertexArray(null);
-    this.#areas = { shape: areas, chunks: base.areas.chunks };
+    this.#areas = this.#landOf(base.areas);
+    this.#roughAreas = this.#landOf(base.roughAreas);
     this.#mainLines = this.#linesOf(base.lines);
+    this.#roughLines = this.#linesOf(base.roughLines);
   }
 
   // --- Parts that arrive ---
@@ -269,16 +273,19 @@ export class Scene {
       this.#covers.add(key);
     } else if (part.kind === 'fine') {
       this.#isFine = true;
-      this.#showNear(part);
+      this.#showGround(part);
       this.#heights.clear();
     }
   }
 
-  #showNear({ near, nearRelief }: FinePart | BasePart): void {
+  #showGround({ far, farRelief, near, nearRelief }: FinePart | BasePart): void {
     const gl = this.#gl;
-    for (const texture of this.#nearTextures) gl.deleteTexture(texture);
+    for (const texture of this.#groundTextures) gl.deleteTexture(texture);
+    this.ground.far = far;
     this.ground.near = near;
-    this.#nearTextures = [
+    this.#groundTextures = [
+      heightsOf(gl, UNITS.farHeights, far.size, far.metres),
+      pictureOf(gl, UNITS.farRelief, far.size, farRelief),
       heightsOf(gl, UNITS.nearHeights, near.size, near.metres),
       pictureOf(gl, UNITS.nearRelief, near.size, nearRelief),
     ];
@@ -297,6 +304,16 @@ export class Scene {
     gl.enableVertexAttribArray(at);
     gl.vertexAttribPointer(at, size, type, isShare, bytes, offset);
     gl.vertexAttribDivisor(at, every);
+  }
+
+  #landOf({ corners, chunks }: AreaMesh): Land {
+    const gl = this.#gl;
+    const shape = gl.createVertexArray();
+    gl.bindVertexArray(shape);
+    bufferOf(gl, gl.ARRAY_BUFFER, corners);
+    this.#attribute(0, 3, gl.FLOAT, false, NUMBERS_PER_AREA_CORNER * 4, 0, 0);
+    gl.bindVertexArray(null);
+    return { shape, chunks };
   }
 
   #linesOf({ segments, chunks }: LineMesh): Lines {
@@ -394,7 +411,12 @@ export class Scene {
   // --- What the picture needs ---
 
   /** Everything that is missing for this picture, the most important first. */
-  wanted(lens: Lens, now: number, hasPhotos: boolean, urlOf: (name: string) => string): Request[] {
+  wanted(
+    lens: Lens,
+    now: number,
+    { hasPhotos, hasFineGround }: { hasPhotos: boolean; hasFineGround: boolean },
+    urlOf: (name: string) => string,
+  ): Request[] {
     const requests: (Request & { order: number })[] = [];
     for (const [order, key] of COVERS.entries()) {
       if (this.#covers.has(key)) continue;
@@ -414,7 +436,7 @@ export class Scene {
       const order = pictures.get(key) ?? 0;
       requests.push({ kind: 'picture', key, url: urlOf(`pictures/${key}.webp`), order });
     }
-    if (!this.#isFine) {
+    if (hasFineGround && !this.#isFine) {
       requests.push({
         kind: 'fine',
         key: 'fine',
@@ -494,11 +516,23 @@ export class Scene {
     return lens.sees(middle, [sizeM / 2, sizeM / 2, (high - low) / 2]);
   }
 
-  /** A line belongs to the square where it starts, and may leave it. So each reaches a bit further. */
-  #seesChunk(lens: Lens, { x, y }: Pick<Chunk, 'x' | 'y'>, further: number): boolean {
-    const half = DETAIL_M / CHUNKS_ACROSS / 2;
+  /** Is a square so far away that its rough version is enough? */
+  #isRough(lens: Lens, { x, y }: Pick<Chunk, 'x' | 'y'>): boolean {
+    const half = CHUNK_M / 2;
+    const [, high] = this.#heightsOf(`lines/${x}-${y}`, x, y, half);
+    const awayM = Math.hypot(
+      Math.max(0, Math.abs(x - lens.eye[0]) - half),
+      Math.max(0, Math.abs(y - lens.eye[1]) - half),
+      Math.max(0, lens.eye[2] - high),
+    );
+    return awayM / lens.focalPx > ROUGH_PIXEL_M;
+  }
+
+  /** Pieces of lines and land belong to the square where they start, and may leave it a little. */
+  #seesChunk(lens: Lens, { x, y }: Pick<Chunk, 'x' | 'y'>): boolean {
+    const half = CHUNK_M / 2;
     const [low, high] = this.#heightsOf(`lines/${x}-${y}`, x, y, half);
-    const reach = half * further;
+    const reach = half + Math.max(ROUGH.pieceM, ROUGH.sideM);
     return lens.sees([x, y, (low + high) / 2], [reach, reach, (high - low) / 2]);
   }
 
@@ -722,9 +756,13 @@ export class Scene {
     gl.enable(gl.BLEND);
     gl.depthMask(false);
     this.#programs.areas.use(shared);
-    gl.bindVertexArray(this.#areas.shape);
-    for (const chunk of this.#areas.chunks) {
-      if (this.#seesChunk(lens, chunk, 1.1)) gl.drawArrays(gl.TRIANGLES, chunk.first, chunk.count);
+    for (const land of [this.#areas, this.#roughAreas]) {
+      gl.bindVertexArray(land.shape);
+      for (const chunk of land.chunks) {
+        if (this.#isRough(lens, chunk) !== (land === this.#roughAreas)) continue;
+        if (!this.#seesChunk(lens, chunk)) continue;
+        gl.drawArrays(gl.TRIANGLES, chunk.first, chunk.count);
+      }
     }
     gl.disable(gl.BLEND);
     gl.depthMask(true);
@@ -734,13 +772,15 @@ export class Scene {
     const gl = this.#gl;
     gl.enable(gl.BLEND);
     gl.depthMask(false);
-    const half = DETAIL_M / CHUNKS_ACROSS / 2;
-    const seen = [...this.#streets.values(), this.#mainLines].map((lines) => {
-      const isMain = lines === this.#mainLines;
+    const half = CHUNK_M / 2;
+    const seen = [...this.#streets.values(), this.#roughLines, this.#mainLines].map((lines) => {
+      const isRough = lines === this.#roughLines;
+      const isMain = isRough || lines === this.#mainLines;
       const chunks = lines.chunks.filter(({ x, y }) => {
         const awayM = Math.hypot(x - lens.eye[0], y - lens.eye[1], lens.eye[2] - 900);
         if (!isMain && awayM > this.#power.streetsM + half) return false;
-        return this.#seesChunk(lens, { x, y }, isMain ? 1.8 : 1.3);
+        if (isMain && this.#isRough(lens, { x, y }) !== isRough) return false;
+        return this.#seesChunk(lens, { x, y });
       });
       return { lines, chunks };
     });

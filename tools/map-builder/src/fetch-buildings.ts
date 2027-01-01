@@ -2,7 +2,7 @@
  * Loads the building outlines that Microsoft found in satellite pictures (ODbL, no key), and keeps
  * those of our area. OpenStreetMap has only one house in fifteen here.
  */
-import { createWriteStream, existsSync, readFileSync, renameSync } from 'node:fs';
+import { createWriteStream, existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
@@ -11,14 +11,33 @@ import { boxOf, DETAIL_HALF_M } from './area.ts';
 
 const FOLDER = path.resolve(import.meta.dirname, '../../../data/map-raw');
 const LIST = 'https://minedbuildings.z5.web.core.windows.net/global-buildings/dataset-links.csv';
-/** Squares of the web map at zoom 9 that touch our area. */
-const SQUARES = ['123121130', '123121131', '123121132', '123121133'];
-
 const listFile = path.join(FOLDER, 'ms-links.csv');
 const list = existsSync(listFile)
   ? readFileSync(listFile, 'utf8')
   : await (await fetch(LIST, { signal: AbortSignal.timeout(60_000) })).text();
 const { west, south, east, north } = boxOf(DETAIL_HALF_M);
+
+/** Squares of the web map at zoom 9 that touch our area. The list names them by quadkey. */
+const ZOOM = 9;
+function squareOf(lng: number, lat: number): [x: number, y: number] {
+  const sine = Math.sin((lat * Math.PI) / 180);
+  return [
+    Math.floor(((lng + 180) / 360) * 2 ** ZOOM),
+    Math.floor((0.5 - Math.atanh(sine) / (2 * Math.PI)) * 2 ** ZOOM),
+  ];
+}
+const [firstX, firstY] = squareOf(west, north);
+const [lastX, lastY] = squareOf(east, south);
+const SQUARES: string[] = [];
+for (let y = firstY; y <= lastY; y++) {
+  for (let x = firstX; x <= lastX; x++) {
+    const digits = Array.from({ length: ZOOM }, (_, at) => {
+      const bit = ZOOM - 1 - at;
+      return ((x >> bit) & 1) + ((y >> bit) & 1) * 2;
+    });
+    SQUARES.push(digits.join(''));
+  }
+}
 
 async function filter(square: string): Promise<void> {
   const url = list
@@ -47,4 +66,5 @@ async function filter(square: string): Promise<void> {
   renameSync(`${file}.part`, file);
   console.log(`${square}: ${kept} buildings`);
 }
-await Promise.all(SQUARES.map(filter));
+for (const square of SQUARES) await filter(square);
+writeFileSync(path.join(FOLDER, 'ms-squares.json'), JSON.stringify(SQUARES));

@@ -1,11 +1,11 @@
 import { execFileSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { _android as android, expect, test } from '@playwright/test';
-import { prepareWorkspace } from '../workspace.ts';
+import { LATITUDE, prepareWorkspace } from '../workspace.ts';
 
 const APP = 'io.github.akshit_thapliyal.kitnidoor';
 const ORIGIN = 'http://localhost:3000';
-const METRES_PER_DEGREE = 96_194.748;
+const METRES_PER_DEGREE = 96_175.1;
 const LOCKED_S = 180;
 const OFFLINE_S = 60;
 
@@ -16,7 +16,7 @@ function bus() {
   let metres = 0;
   let speed = 0;
   const show = () => {
-    adb('emu', 'geo', 'fix', String(78.0 + metres / METRES_PER_DEGREE), '30.3');
+    adb('emu', 'geo', 'fix', String(78.0 + metres / METRES_PER_DEGREE), String(LATITUDE));
   };
   show();
   const timer = setInterval(() => {

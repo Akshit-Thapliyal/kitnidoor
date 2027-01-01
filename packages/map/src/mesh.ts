@@ -4,15 +4,17 @@ import {
   bitAt,
   LINE_KINDS,
   type Area,
+  type AreaKind,
   type Bits,
   type Box,
   type Building,
   type Heights,
+  type LineKind,
   type MapLine,
 } from './format.ts';
-import { joinHoles, signedArea, triangulate } from './polygon.ts';
+import { joinHoles, signedArea, simplify, triangulate } from './polygon.ts';
 import type { Point } from './projection.ts';
-import { DETAIL_M } from './tiles.ts';
+import { WORLD_M } from './tiles.ts';
 
 /** A square of the map. Only the squares in view are drawn. */
 export interface Chunk {
@@ -21,94 +23,129 @@ export interface Chunk {
   first: number;
   count: number;
 }
-export const CHUNKS_ACROSS = 12;
-const CHUNK_M = DETAIL_M / CHUNKS_ACROSS;
+/** Highways go on to the edge of the world, so the squares do too. */
+const CHUNKS_ACROSS = 64;
+export const CHUNK_M = WORLD_M / CHUNKS_ACROSS;
 function chunkOf(x: number, y: number): number {
   const cell = (value: number) =>
-    Math.min(CHUNKS_ACROSS - 1, Math.max(0, Math.floor((value + DETAIL_M / 2) / CHUNK_M)));
+    Math.min(CHUNKS_ACROSS - 1, Math.max(0, Math.floor((value + WORLD_M / 2) / CHUNK_M)));
   return cell(y) * CHUNKS_ACROSS + cell(x);
 }
 const middleOf = (chunk: number) => ({
-  x: ((chunk % CHUNKS_ACROSS) + 0.5) * CHUNK_M - DETAIL_M / 2,
-  y: (Math.floor(chunk / CHUNKS_ACROSS) + 0.5) * CHUNK_M - DETAIL_M / 2,
+  x: ((chunk % CHUNKS_ACROSS) + 0.5) * CHUNK_M - WORLD_M / 2,
+  y: (Math.floor(chunk / CHUNKS_ACROSS) + 0.5) * CHUNK_M - WORLD_M / 2,
 });
+
+/** One list for the graphics card, square after square. */
+function joined(groups: ReadonlyMap<number, readonly number[]>, numbersEach: number) {
+  const length = [...groups.values()].reduce((sum, members) => sum + members.length, 0);
+  const numbers = new Float32Array(length);
+  const chunks: Chunk[] = [];
+  let at = 0;
+  for (const [chunk, members] of groups) {
+    numbers.set(members, at);
+    const [first, count] = [at / numbersEach, members.length / numbersEach];
+    chunks.push({ ...middleOf(chunk), first, count });
+    at += members.length;
+  }
+  return { numbers, chunks };
+}
 
 /** Two ends in metres, the kind (+16 for one way, +32 for a bridge), and how far along the road the piece starts. */
 export const NUMBERS_PER_SEGMENT = 6;
-/** Longer pieces are cut, so that they follow the ground. */
-const LONGEST_PIECE_M = 45;
+/** How exactly roads and land follow the ground. */
+export interface Exactness {
+  /** Longer pieces of a road are cut, so that they follow the ground. */
+  pieceM: number;
+  /** The same for the sides of triangles. */
+  sideM: number;
+  toleranceM: number;
+  /** Draws only these kinds of lines. */
+  kinds: readonly LineKind[];
+}
+export const EXACT: Exactness = { pieceM: 45, sideM: 100, toleranceM: 0, kinds: LINE_KINDS };
+/** Where a pixel is this large or larger, nobody can tell the rough version from the exact one. */
+export const ROUGH_PIXEL_M = 22;
+export const ROUGH: Exactness = {
+  pieceM: 250,
+  sideM: 500,
+  toleranceM: 6,
+  kinds: ['trunk', 'primary', 'secondary', 'river', 'rail'],
+};
 
 export interface LineMesh {
   segments: Float32Array;
   chunks: Chunk[];
 }
 
-export function lineMesh(lines: readonly MapLine[]): LineMesh {
-  const groups = new Map<number, MapLine[]>();
-  for (const line of lines) {
-    const [x, y] = line.points[0] ?? [0, 0];
-    const chunk = chunkOf(x, y);
-    const group = groups.get(chunk);
-    if (group) group.push(line);
-    else groups.set(chunk, [line]);
-  }
-  const numbers: number[] = [];
-  const chunks: Chunk[] = [];
-  for (const [chunk, members] of groups) {
-    const first = numbers.length / NUMBERS_PER_SEGMENT;
-    // Wide roads come last, so that they lie on top of the streets that join them.
-    members.sort((a, b) => LINE_KINDS.indexOf(b.kind) - LINE_KINDS.indexOf(a.kind));
-    for (const { kind, points, isOneWay, isBridge } of members) {
-      const info = LINE_KINDS.indexOf(kind) + (isOneWay ? 16 : 0) + (isBridge ? 32 : 0);
-      let passedM = 0;
-      for (const [index, to] of points.slice(1).entries()) {
-        const from = points[index] ?? to;
-        const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
-        const pieces = Math.ceil(lengthM / LONGEST_PIECE_M) || 1;
-        for (let piece = 0; piece < pieces; piece++) {
-          const at = (share: number): Point => [
-            from[0] + (to[0] - from[0]) * share,
-            from[1] + (to[1] - from[1]) * share,
-          ];
-          numbers.push(
-            ...at(piece / pieces),
-            ...at((piece + 1) / pieces),
-            info,
-            passedM + (lengthM * piece) / pieces,
-          );
-        }
-        passedM += lengthM;
+export function lineMesh(all: readonly MapLine[], exactness = EXACT): LineMesh {
+  const { pieceM, toleranceM, kinds } = exactness;
+  const groups = new Map<number, number[]>();
+  // Wide roads come last, so that they lie on top of the streets that join them.
+  const lines = all
+    .filter(({ kind }) => kinds.includes(kind))
+    .sort((a, b) => LINE_KINDS.indexOf(b.kind) - LINE_KINDS.indexOf(a.kind));
+  for (const { kind, points: drawn, isOneWay, isBridge } of lines) {
+    const points = toleranceM > 0 ? simplify(drawn, toleranceM) : drawn;
+    const info = LINE_KINDS.indexOf(kind) + (isOneWay ? 16 : 0) + (isBridge ? 32 : 0);
+    let passedM = 0;
+    for (const [index, to] of points.slice(1).entries()) {
+      const from = points[index] ?? to;
+      const lengthM = Math.hypot(to[0] - from[0], to[1] - from[1]);
+      const pieces = Math.ceil(lengthM / pieceM) || 1;
+      for (let piece = 0; piece < pieces; piece++) {
+        const at = (share: number): Point => [
+          from[0] + (to[0] - from[0]) * share,
+          from[1] + (to[1] - from[1]) * share,
+        ];
+        const start = at(piece / pieces);
+        // By piece, not by line: a river may end far from the square where it starts.
+        const chunk = chunkOf(...start);
+        const numbers = groups.get(chunk) ?? [];
+        groups.set(chunk, numbers);
+        numbers.push(
+          ...start,
+          ...at((piece + 1) / pieces),
+          info,
+          passedM + (lengthM * piece) / pieces,
+        );
       }
+      passedM += lengthM;
     }
-    chunks.push({
-      ...middleOf(chunk),
-      first,
-      count: numbers.length / NUMBERS_PER_SEGMENT - first,
-    });
   }
-  return { segments: new Float32Array(numbers), chunks };
+  const { numbers: segments, chunks } = joined(groups, NUMBERS_PER_SEGMENT);
+  return { segments, chunks };
 }
 
 /** Place, and the kind of land. */
 export const NUMBERS_PER_AREA_CORNER = 3;
-/** Larger triangles are cut, so that they follow the ground. */
-const LONGEST_SIDE_M = 100;
 
 export interface AreaMesh {
   corners: Float32Array;
   chunks: Chunk[];
 }
 
-/** Parks, campuses and lakes as triangles, three corners for each, sorted into squares. */
-export function areaMesh(areas: readonly Area[]): AreaMesh {
-  const groups = new Map<number, number[]>();
-  for (const { kind, rings } of areas) {
+type Triangle = [Point, Point, Point];
+type Land = { kind: AreaKind; triangles: Triangle[] }[];
+
+/** The slow half of the work. Both versions of the land start from it. */
+export function trianglesOf(areas: readonly Area[]): Land {
+  return areas.map(({ kind, rings }) => {
     const ring = joinHoles(rings);
     const corners = triangulate(ring).map((at): Point => ring[at] ?? [0, 0]);
-    const waiting: [Point, Point, Point][] = [];
+    const triangles: Triangle[] = [];
     for (let at = 0; at < corners.length; at += 3) {
-      waiting.push([corners[at]!, corners[at + 1]!, corners[at + 2]!]);
+      triangles.push([corners[at]!, corners[at + 1]!, corners[at + 2]!]);
     }
+    return { kind, triangles };
+  });
+}
+
+/** Parks, campuses and lakes as triangles, three corners for each, sorted into squares. */
+export function areaMesh(land: Land, { sideM } = EXACT): AreaMesh {
+  const groups = new Map<number, number[]>();
+  for (const { kind, triangles } of land) {
+    const waiting = [...triangles];
     for (let next = waiting.pop(); next; next = waiting.pop()) {
       const [a, b, c] = next;
       const sides = [
@@ -117,7 +154,7 @@ export function areaMesh(areas: readonly Area[]): AreaMesh {
         Math.hypot(a[0] - c[0], a[1] - c[1]),
       ];
       const longest = Math.max(...sides);
-      if (longest <= LONGEST_SIDE_M) {
+      if (longest <= sideM) {
         const chunk = chunkOf(a[0], a[1]);
         const numbers = groups.get(chunk) ?? [];
         groups.set(chunk, numbers);
@@ -131,16 +168,7 @@ export function areaMesh(areas: readonly Area[]): AreaMesh {
       waiting.push([from, middle, rest], [middle, to, rest]);
     }
   }
-  const length = [...groups.values()].reduce((sum, numbers) => sum + numbers.length, 0);
-  const corners = new Float32Array(length);
-  const chunks: Chunk[] = [];
-  let at = 0;
-  for (const [chunk, numbers] of groups) {
-    corners.set(numbers, at);
-    const first = at / NUMBERS_PER_AREA_CORNER;
-    chunks.push({ ...middleOf(chunk), first, count: numbers.length / NUMBERS_PER_AREA_CORNER });
-    at += numbers.length;
-  }
+  const { numbers: corners, chunks } = joined(groups, NUMBERS_PER_AREA_CORNER);
   return { corners, chunks };
 }
 

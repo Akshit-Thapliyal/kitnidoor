@@ -4,14 +4,14 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { boxOf, DETAIL_HALF_M } from './area.ts';
+import { boxOf, DETAIL_HALF_M, WORLD_HALF_M } from './area.ts';
 
 const FOLDER = path.resolve(import.meta.dirname, '../../../data/map-raw');
 const SERVERS = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
 ];
-const PARTS = {
+const PARTS: Record<string, string> = {
   roads: 'way[highway][highway!~"^(proposed|construction|corridor|elevator|platform)$"];',
   rails: 'way[railway=rail];way[aeroway=runway];way[aeroway=taxiway];',
   buildings: 'way[building];',
@@ -33,9 +33,40 @@ const PARTS = {
     'node[natural=peak][name];node[railway=station][name];node[highway=bus_stop];nwr[aeroway=aerodrome][name];',
 };
 
+/** Around the part with streets, only what gives a large map its shape. */
+const FAR =
+  'way[highway~"^(motorway|trunk|primary)$"];way[waterway=river][name];' +
+  'node[place~"^(city|town)$"][name];';
+
+interface Found {
+  type: string;
+  id: number;
+}
+interface Square {
+  south: number;
+  west: number;
+  north: number;
+  east: number;
+}
+/** Large questions time out. So each is asked for small squares, one after the other. */
+function cut({ south, west, north, east }: Square, across: number): Square[] {
+  const [high, wide] = [(north - south) / across, (east - west) / across];
+  return Array.from({ length: across ** 2 }, (_, at) => {
+    const [column, row] = [at % across, Math.floor(at / across)];
+    return {
+      south: south + row * high,
+      north: south + (row + 1) * high,
+      west: west + column * wide,
+      east: west + (column + 1) * wide,
+    };
+  });
+}
+
 async function ask(query: string): Promise<string> {
   let problem = 'no server was asked';
-  for (const server of [...SERVERS, ...SERVERS]) {
+  for (const [attempt, server] of [...SERVERS, ...SERVERS, ...SERVERS].entries()) {
+    // A busy server asks for a pause.
+    await new Promise((resolve) => setTimeout(resolve, 1000 + attempt * 8000));
     try {
       const response = await fetch(server, {
         method: 'POST',
@@ -58,15 +89,21 @@ async function ask(query: string): Promise<string> {
 }
 
 mkdirSync(FOLDER, { recursive: true });
-const { south, west, north, east } = boxOf(DETAIL_HALF_M);
 const wanted = process.argv.slice(2);
-for (const [name, selection] of Object.entries(PARTS)) {
+for (const [name, selection] of Object.entries({ ...PARTS, far: FAR })) {
   if (wanted.length > 0 && !wanted.includes(name)) continue;
-  const settings = `[out:json][timeout:90][bbox:${south},${west},${north},${east}]`;
-  const text = await ask(
-    `${settings};(${selection});out ${name === 'places' ? 'center' : 'geom'};`,
-  );
+  const isFar = name === 'far';
+  const shape = name === 'places' ? 'center' : 'geom';
+  // What crosses a border is in the answers for both squares.
+  const found = new Map<string, Found>();
+  for (const { south, west, north, east } of cut(boxOf(isFar ? WORLD_HALF_M : DETAIL_HALF_M), 3)) {
+    const settings = `[out:json][timeout:90][bbox:${south},${west},${north},${east}]`;
+    const { elements } = JSON.parse(await ask(`${settings};(${selection});out ${shape};`)) as {
+      elements: Found[];
+    };
+    for (const element of elements) found.set(`${element.type}/${element.id}`, element);
+  }
+  const text = JSON.stringify({ elements: [...found.values()] });
   writeFileSync(path.join(FOLDER, `${name}.json`), text);
-  const { elements } = JSON.parse(text) as { elements: unknown[] };
-  console.log(`${name}: ${elements.length} objects, ${(text.length / 1e6).toFixed(1)} MB`);
+  console.log(`${name}: ${found.size} objects, ${(text.length / 1e6).toFixed(1)} MB`);
 }

@@ -34,8 +34,27 @@ body:has(.home) .site-header {
   box-shadow: none;
   backdrop-filter: none;
 }
+/*
+ * A poster in the colours of a painted bus: each part of the page has its own. It looks the same by
+ * day and at night, so these colours do not follow the device.
+ */
 body:has(.home) {
   --side: clamp(1.1rem, 5vw, 5.5rem);
+  --marigold: #ffb81c;
+  --vermilion: #c42a12;
+  --peacock: #006d66;
+  --cobalt: #2337c6;
+  --leaf: #13713a;
+  --rose: #ffd3e0;
+  --magenta: #a80f49;
+  --ink: #10282c;
+  --paper: #fff7e6;
+  --muted: #46524f;
+  --brand: var(--vermilion);
+  --rule: rgb(16 40 44 / 20%);
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
 }
 .home {
   overflow: clip;
@@ -68,11 +87,21 @@ body:has(.home) {
 
 /* --- The question --- */
 .far {
+  --muted: #33362a;
   position: relative;
   display: grid;
   align-content: center;
   min-height: min(100svh, 76rem);
   padding-block: 5.25rem 1.75rem;
+  background: var(--marigold);
+}
+/* On marigold, the main action is the darkest thing and not the yellow one. */
+.far .primary {
+  background: var(--ink);
+  color: #fff;
+}
+.far .primary:hover {
+  background: #1d4a50;
 }
 .home .far-map {
   position: absolute;
@@ -83,6 +112,10 @@ body:has(.home) {
   pointer-events: none;
   opacity: 0;
   transition: opacity 900ms ease-out;
+}
+/* Stronger colours than on the map that people work with. */
+.far-map canvas:first-child {
+  filter: saturate(1.75) contrast(1.06);
 }
 .far-map[data-progress='ready'] .city-map {
   opacity: 1;
@@ -205,9 +238,9 @@ body:has(.home) {
     inset: 0;
     background: linear-gradient(
       to right,
-      color-mix(in srgb, var(--paper) 90%, transparent) min(20rem, 30%),
-      color-mix(in srgb, var(--paper) 55%, transparent) min(36rem, 52%),
-      transparent min(54rem, 78%)
+      var(--marigold) min(35rem, 46%),
+      color-mix(in srgb, var(--marigold) 62%, transparent) min(42rem, 56%),
+      transparent min(54rem, 74%)
     );
     pointer-events: none;
   }
@@ -264,13 +297,35 @@ body:has(.home) {
   text-underline-offset: 0.25em;
 }
 
+.four h2 {
+  color: var(--cobalt);
+}
+.four li:nth-child(1) strong {
+  color: var(--peacock);
+}
+.four li:nth-child(2) strong {
+  color: var(--vermilion);
+}
+.four li:nth-child(3) strong {
+  color: var(--leaf);
+}
+.four li:nth-child(4) strong {
+  color: var(--cobalt);
+}
+
 /* --- How a line is found --- */
 .story {
   position: relative;
   display: grid;
   grid-template-columns: minmax(0, 25rem) minmax(0, 1fr);
   column-gap: clamp(2rem, 6vw, 6rem);
+  --panel: var(--peacock);
+  --muted: #e2f4f1;
   background: var(--panel);
+  color: #fff;
+}
+.story :is(h2, h3) {
+  color: #ffd257;
 }
 .story header {
   display: grid;
@@ -342,8 +397,9 @@ body:has(.home) {
 /* --- The sheets of the map --- */
 .sheets {
   color-scheme: dark;
-  background: #042a30;
-  color: #eef8f7;
+  --muted: #dfe3ff;
+  background: var(--cobalt);
+  color: #fff;
 }
 .sheets > div {
   display: grid;
@@ -431,6 +487,9 @@ body:has(.home) {
 
 /* --- Our errors --- */
 .measured {
+  --brand: var(--magenta);
+  --muted: #5a3440;
+  background: var(--rose);
   display: grid;
   gap: clamp(2rem, 4vw, 3.5rem);
   padding-block: clamp(4rem, 9vw, 8rem);
@@ -513,19 +572,37 @@ body:has(.home) {
   margin-bottom: 1.5rem;
 }
 .doors > ul {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
   margin: 0;
   padding: 0;
-  border-top: 2px solid var(--ink);
   list-style: none;
 }
 .doors > ul a {
   display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: center;
-  column-gap: 1rem;
-  padding: 1.25rem 0;
-  border-bottom: 1px solid var(--rule);
+  grid-template-rows: auto 1fr auto;
+  gap: 0.6rem;
+  height: 100%;
+  min-height: 15rem;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  background: var(--tile);
+  color: #fff;
   text-decoration: none;
+}
+.doors > ul > li:nth-child(1) {
+  --tile: var(--vermilion);
+}
+.doors > ul > li:nth-child(2) {
+  --tile: var(--cobalt);
+}
+.doors > ul > li:nth-child(3) {
+  --tile: var(--leaf);
+}
+.doors > ul > li:nth-child(4) a {
+  background: var(--marigold);
+  color: var(--ink);
 }
 .doors > ul strong {
   font-family: 'Anek Kitni Door', Mukta, sans-serif;
@@ -539,12 +616,9 @@ body:has(.home) {
 .doors > ul a:is(:hover, :focus-visible) strong {
   font-stretch: 104%;
 }
-.doors > ul span {
-  grid-column: 1;
-  color: var(--muted);
-}
+
 .doors > ul .icon {
-  grid-area: 1 / 2 / span 2;
+  align-self: end;
   width: 1.9rem;
   height: 1.9rem;
 }
@@ -572,6 +646,10 @@ body:has(.home) {
   border-top: 2px solid var(--ink);
   color: var(--muted);
 }
+
+.margin a + a {
+  margin-left: 1.2rem;
+}
 .margin-name {
   color: var(--ink);
   font-weight: 800;
@@ -590,7 +668,7 @@ body:has(.home) {
     content: '';
     position: absolute;
     inset: 0 0 23.5rem;
-    background: linear-gradient(color-mix(in srgb, var(--paper) 92%, transparent) 84%, transparent);
+    background: linear-gradient(var(--marigold) 88%, transparent);
     pointer-events: none;
   }
 }
@@ -649,6 +727,14 @@ body:has(.home) {
   }
   .margin {
     grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 34rem) {
+  .doors > ul {
+    grid-template-columns: 1fr;
+  }
+  .doors > ul a {
+    min-height: 11rem;
   }
 }
 @media (max-width: 40rem) {

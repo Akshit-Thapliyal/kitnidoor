@@ -45,7 +45,7 @@ const LANDMARKS: NameKind[] = [
 ];
 /** What a whole route is called after. */
 const ENDS: NameKind[] = ['busStation', 'sight', 'station', 'suburb', 'village'];
-const AREAS: NameKind[] = ['suburb', 'village', 'city'];
+const AREAS: NameKind[] = ['suburb', 'village', 'town', 'city'];
 
 /** Mappers write a Hindi name for the sights that the city knows, and not for every selfie wall. */
 const isWellKnown = ({ kind, nameHi }: MapName) => kind !== 'sight' || nameHi !== '';

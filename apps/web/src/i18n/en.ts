@@ -120,7 +120,6 @@ export const en = {
   'landing.seconds': '{n} s',
   'demo.about':
     'Invented bus lines on the real roads of Dehradun. Our own router works out their times, with invented rush hours.',
-  'demo.credit': 'Roads: OpenStreetMap',
   'route.outside': 'This route lies outside our map of Dehradun. Its times still work.',
   'landing.map': 'Open the map',
   'home.storyText':
@@ -142,7 +141,7 @@ export const en = {
   'home.kitni': 'Kitni',
   'home.door': 'door?',
   'home.lead':
-    'Hindi for “how far?”. Ask it about two places in Dehradun. Your browser works out the answer, on a map and a router that we built ourselves.',
+    'Hindi for “how far?”. Ask it about two places in and around Dehradun. Your browser works out the answer, on a map and a router that we built ourselves.',
   'home.asking': 'Measuring…',
   'home.openTrip': 'Open this trip',
   'home.station': 'Railway Station',
@@ -166,13 +165,13 @@ export const en = {
   'home.sheetsText':
     'There is no map service and no key behind it. These four sheets show Rajpur, where the town ends and the Himalaya begins, as it lies in our own map files.',
   'home.houses': 'Houses',
-  'home.housesText': '{n} outlines in the whole valley, from Microsoft and OpenStreetMap.',
+  'home.housesText': '{n} houses stand on this map, each with its own size and direction.',
   'home.roads': 'Roads',
-  'home.roadsText': 'From OpenStreetMap. Our router searches these same roads.',
+  'home.roadsText': 'From highways to footpaths. Our router searches these same roads.',
   'home.land': 'Water and woods',
-  'home.landText': 'Rivers and parks from OpenStreetMap, woods from ESA satellites.',
+  'home.landText': 'Rivers, parks and woods, drawn so that the edges stay sharp at every zoom.',
   'home.heights': 'Ground',
-  'home.heightsText': 'Measured from space by Copernicus, one height every 30 metres.',
+  'home.heightsText': 'One height every 30 to 40 metres, from the Doon valley up to the snow.',
   'home.measured': 'How wrong are we?',
   'home.measuredText':
     'Every prediction is a little wrong. This is our error next to the error of the simple way. Scripts in the public code work it out again.',
@@ -200,8 +199,12 @@ export const en = {
   'home.sheetName': 'KitniDoor, Dehradun',
   'home.projection':
     'Flat map, measured in metres from 78.04° E, 30.33° N. In 3D, hills are 1.5 times their real height.',
-  'home.sources':
-    'Houses: Microsoft. Heights and satellite pictures: Copernicus. Woods: ESA WorldCover. All credits stand under “About this map”.',
+  'home.credits': 'Data and licences',
+  'home.chakrata': 'Chakrata',
+  'home.tehri': 'New Tehri',
+  'home.narendranagar': 'Narendranagar',
+  'home.haridwar': 'Haridwar',
+  'home.sources': 'Map engine, router, route finding and predictions: our own code.',
   'drive.title': 'Drive a bus',
   'drive.start': 'Start trip',
   'drive.stop': 'End trip',
@@ -506,6 +509,8 @@ export const en = {
     'Our own map engine draws this from open data. Hills are shown 1.5 times their real height. House heights are estimates, and trees stand where satellites found woods.',
   'city.osm': '© OpenStreetMap contributors',
   'kind.city': 'City',
+  'kind.town': 'Town',
+  'kind.sign': 'Signpost',
   'kind.suburb': 'Area',
   'kind.village': 'Village',
   'kind.road': 'Road',

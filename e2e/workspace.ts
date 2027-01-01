@@ -1,9 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { expect, type APIRequestContext } from '@playwright/test';
 
+/** All stops, the road and the bus lie on this parallel. */
+export const LATITUDE = 30.32;
+
 interface Options {
   origin: string;
-  /** Longitudes of the stops on a straight road at latitude 30.32. */
+  /** Longitudes of the stops on a straight road along that parallel. */
   stops: [string, number][];
 }
 
@@ -33,10 +36,10 @@ export async function prepareWorkspace(request: APIRequestContext, { origin, sto
   const { id } = (await send('POST', `${org}/routes`, looks)) as { id: string };
   await send('PUT', `${org}/routes/${id}`, {
     ...looks,
-    path: stops.map(([, longitude]) => [longitude, 30.32]),
+    path: stops.map(([, longitude]) => [longitude, LATITUDE]),
     stops: stops.map(([name, longitude], index) => ({
       name,
-      location: [longitude, 30.32],
+      location: [longitude, LATITUDE],
       plannedOffsetS: index * 600,
     })),
     departures: [],

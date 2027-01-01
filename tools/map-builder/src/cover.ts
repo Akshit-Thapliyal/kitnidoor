@@ -91,11 +91,11 @@ async function picture(halfM: number, size: number, level: number, samples: numb
 
 mkdirSync(OUT, { recursive: true });
 const packer = await openPacker();
-const near = await picture(DETAIL_HALF_M, 2048, 0, 3, 1);
-const far = await picture(WORLD_HALF_M, 1024, 3, 2, 1);
+const near = await picture(DETAIL_HALF_M, 3072, 0, 3, 1);
+const far = await picture(WORLD_HALF_M, 2048, 2, 2, 1);
 for (const [name, { out }, size, quality] of [
-  ['near', near, 2048, 0.82],
-  ['far', far, 1024, 0.8],
+  ['near', near, 3072, 0.82],
+  ['far', far, 2048, 0.8],
 ] as const) {
   const file = await packer.pack(out, size, quality);
   writeFileSync(path.join(OUT, `${name}.webp`), file);

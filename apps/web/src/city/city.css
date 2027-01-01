@@ -1367,6 +1367,24 @@
   cursor: pointer;
   pointer-events: auto;
 }
+.city-credit summary {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--glass-edge);
+  border-radius: 50%;
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+  list-style: none;
+}
+.city-credit summary::-webkit-details-marker {
+  display: none;
+}
 .city-credit div a {
   display: inline;
   padding: 0;

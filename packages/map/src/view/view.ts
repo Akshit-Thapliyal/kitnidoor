@@ -44,6 +44,8 @@ export interface MapOptions {
   to: ViewPoint;
   /** Turns slowly around the first view until somebody touches the map. */
   isOrbiting: boolean;
+  /** False leaves out the large file that sharpens the ground, where the map is only a picture. */
+  hasFineGround: boolean;
   time: { dayOfYear: number; hour: number };
   language: 'en' | 'hi';
   /** No movement that nobody asked for. */
@@ -364,11 +366,13 @@ export class MapView {
     labels.language = language;
     const [x, y] = this.#projection.toMetres(from.lng, from.lat);
     const motion = new Motion({ ...from, x, y }, scene.ground, this.#isCalm);
-    this.#stage = { scene, labels, motion, names: base.names };
+    // Nobody can go to a place on a sign, so the search must not find it.
+    const names = base.names.filter(({ kind }) => kind !== 'sign');
+    this.#stage = { scene, labels, motion, names };
     this.#cleanUp.push(this.#listen(this.#stage));
     this.flyTo(to, 3800);
     motion.isOrbiting = isOrbiting;
-    this.#options.onReady(base.names);
+    this.#options.onReady(names);
   }
 
   // --- Moving ---
@@ -565,7 +569,10 @@ export class MapView {
       const wanted = scene.wanted(
         lens,
         now,
-        this.#photo + this.#wantedPhoto > 0,
+        {
+          hasPhotos: this.#photo + this.#wantedPhoto > 0,
+          hasFineGround: this.#options.hasFineGround,
+        },
         this.#options.urlOf,
       );
       this.#loader.want(wanted);

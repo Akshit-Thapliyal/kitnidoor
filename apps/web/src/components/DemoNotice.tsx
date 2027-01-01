@@ -19,10 +19,7 @@ export function DemoNotice({ view, isShort = false }: { view: View; isShort?: bo
   const about = (
     <p>
       {view === 'parent' && `${t('demo.school')} `}
-      {t('demo.about')} {t('demo.notOfficial')}{' '}
-      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-        {t('demo.credit')}
-      </a>
+      {t('demo.about')} {t('demo.notOfficial')}
     </p>
   );
   if (isShort) {

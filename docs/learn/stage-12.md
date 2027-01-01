@@ -26,10 +26,10 @@ Names come from what is beside the stop, such as "Araghar Chowk". People in the 
 
 | Rides per direction | Network found | Wrong | Stops found | Stops right |
 |---|---|---|---|---|
-| 5 | 25 % | 1 % | 3 % | 53 % |
-| 10 | 44 % | 0 % | 9 % | 70 % |
-| 20 | 87 % | 0 % | 50 % | 89 % |
-| 40 | 96 % | 1 % | 71 % | 94 % |
+| 5 | 29 % | 0 % | 3 % | 65 % |
+| 10 | 60 % | 0 % | 19 % | 83 % |
+| 20 | 80 % | 0 % | 37 % | 89 % |
+| 40 | 97 % | 0 % | 69 % | 92 % |
 
 So about **20 rides per direction** are enough for the lines, and 40 for most stops. It prefers to stay silent instead of guessing.
 

@@ -20,6 +20,7 @@ import {
   type AreaKind,
   type Box,
   type Building,
+  type Heights,
   type LineKind,
   type MapLine,
   type MapName,
@@ -51,15 +52,16 @@ const read = (name: string) =>
   (JSON.parse(readFileSync(path.join(RAW, `${name}.json`), 'utf8')) as { elements: Element[] })
     .elements;
 const { toMetres, toLngLat } = projection;
-const isOnMap = ([x, y]: Point) => Math.max(Math.abs(x), Math.abs(y)) < DETAIL_HALF_M;
+const isWithin = ([x, y]: Point, halfM: number) => Math.max(Math.abs(x), Math.abs(y)) < halfM;
+const isOnMap = (point: Point) => isWithin(point, DETAIL_HALF_M);
 const toPoints = (geometry: Element['geometry'] = []) =>
   geometry.map(({ lon, lat }) => toMetres(lon, lat));
 
 /** Pieces of a line that are on the map. */
-function onMap(line: readonly Point[]): Point[][] {
+function onMap(line: readonly Point[], isIn = isOnMap): Point[][] {
   const pieces: Point[][] = [[]];
   for (const point of line) {
-    if (isOnMap(point)) pieces.at(-1)?.push(point);
+    if (isIn(point)) pieces.at(-1)?.push(point);
     else if (pieces.at(-1)?.length) pieces.push([]);
   }
   return pieces.filter((piece) => piece.length > 1);
@@ -95,12 +97,16 @@ const ROADS: Record<string, LineKind> = {
 
 const roads = read('roads');
 const water = read('areas');
-function linesFrom(elements: Element[], kindOf: (tags: Record<string, string>) => LineKind | null) {
+function linesFrom(
+  elements: Element[],
+  kindOf: (tags: Record<string, string>) => LineKind | null,
+  isIn = isOnMap,
+) {
   return elements.flatMap(({ tags = {}, geometry }): MapLine[] => {
     const kind = kindOf(tags);
     if (!kind) return [];
     const isBackwards = tags.oneway === '-1';
-    return onMap(toPoints(geometry)).map((piece) => {
+    return onMap(toPoints(geometry), isIn).map((piece) => {
       const points = simplify(piece, LINE_TOLERANCE_M);
       return {
         kind,
@@ -111,10 +117,8 @@ function linesFrom(elements: Element[], kindOf: (tags: Record<string, string>) =
     });
   });
 }
-const roadLines = linesFrom(
-  roads,
-  ({ highway = '' }) => ROADS[highway.replace(/_link$/, '')] ?? null,
-);
+const roadKind = ({ highway = '' }) => ROADS[highway.replace(/_link$/, '')] ?? null;
+const roadLines = linesFrom(roads, roadKind);
 /** Some short pieces claim to be a highway, far from any other. They are streets like their neighbours. */
 const MAIN_ROADS = new Set<LineKind>(['trunk', 'primary', 'secondary']);
 const mainEnds = roadLines
@@ -127,12 +131,21 @@ for (const line of roadLines) {
   );
   if (isAlone) line.kind = 'tertiary';
 }
-const waterLines = linesFrom(water, ({ waterway }) => {
+const waterKind = ({ waterway }: Record<string, string>): LineKind | null => {
   if (waterway === 'river') return 'river';
   return waterway ? 'stream' : null;
-});
+};
+const waterLines = linesFrom(water, waterKind);
 const railLines = linesFrom(read('rails'), ({ railway }) => (railway === 'rail' ? 'rail' : null));
 const lines = [...waterLines, ...railLines, ...roadLines];
+/** Highways and rivers go on around the part with streets, so that it does not end in nothing. */
+const isAround = (point: Point) =>
+  isWithin(point, WORLD_HALF_M) && !isWithin(point, DETAIL_HALF_M - 400);
+const around = read('far');
+const farLines = [
+  ...linesFrom(around, waterKind, isAround),
+  ...linesFrom(around, roadKind, isAround),
+];
 const isMain = ({ kind }: MapLine) => !['street', 'service', 'path', 'stream'].includes(kind);
 
 // --- Land and water ---
@@ -244,7 +257,9 @@ const MASK_M = 4;
 const maskSize = (2 * DETAIL_HALF_M) / MASK_M;
 const cellOf = ([x, y]: Point, cellM: number, size: number) =>
   Math.floor((y + DETAIL_HALF_M) / cellM) * size + Math.floor((x + DETAIL_HALF_M) / cellM);
-const isDrawn = new Uint8Array(maskSize ** 2);
+/** One bit for each square. */
+const drawn = new Uint8Array(maskSize ** 2 / 8);
+const isDrawn = (at: number) => (((drawn[at >> 3] ?? 0) >> (at & 7)) & 1) === 1;
 const buildings = read('buildings').flatMap(({ tags = {}, geometry }): Building[] => {
   const corners = toPoints(geometry).slice(0, -1);
   const ring = simplify([...corners, ...corners.slice(0, 1)], 0.4).slice(0, -1);
@@ -253,7 +268,8 @@ const buildings = read('buildings').flatMap(({ tags = {}, geometry }): Building[
   const ys = ring.map(([, y]) => y);
   for (let x = Math.min(...xs); x <= Math.max(...xs); x += MASK_M) {
     for (let y = Math.min(...ys); y <= Math.max(...ys); y += MASK_M) {
-      isDrawn[cellOf([x, y], MASK_M, maskSize)] = 1;
+      const at = cellOf([x, y], MASK_M, maskSize);
+      drawn[at >> 3] = (drawn[at >> 3] ?? 0) | (1 << (at & 7));
     }
   }
   const known = Number.parseFloat(tags.height ?? '');
@@ -271,7 +287,8 @@ function storeysFor(areaM2: number, [x, y]: Point): number {
   return chance < 0.5 ? 2 : chance < 0.85 ? 3 : 4;
 }
 const boxes: Box[] = [];
-for (const square of ['123121130', '123121131', '123121132', '123121133']) {
+const squares = JSON.parse(readFileSync(path.join(RAW, 'ms-squares.json'), 'utf8')) as string[];
+for (const square of squares) {
   for (const line of readFileSync(path.join(RAW, `ms-${square}.jsonl`), 'utf8').split('\n')) {
     const found = /"coordinates": (\[.*\])\}/.exec(line)?.[1];
     if (!found || line.includes('MultiPolygon')) continue;
@@ -279,7 +296,7 @@ for (const square of ['123121130', '123121131', '123121132', '123121133']) {
     const ring = outline.slice(0, -1).map(([lng, lat]) => toMetres(lng, lat));
     if (ring.length < 3 || !ring.every(isOnMap)) continue;
     const box = boxAround(ring);
-    if (box.widthM < 2.5 || isDrawn[cellOf(box.at, MASK_M, maskSize)]) continue;
+    if (box.widthM < 2.5 || isDrawn(cellOf(box.at, MASK_M, maskSize))) continue;
     const areaM2 = Math.abs(signedArea(ring));
     const heightM = storeysFor(areaM2, box.at) * STOREY_M;
     // Most houses fill a rectangle, which takes 12 bytes. The others keep their true shape.
@@ -352,7 +369,7 @@ function townShare([x, y]: Point): number {
 }
 
 // --- Light of the streets at night ---
-const GLOW = 1024;
+const GLOW = 2048;
 const light = new Float32Array(GLOW ** 2);
 const LIT: Partial<Record<LineKind, number>> = {
   trunk: 2,
@@ -396,22 +413,36 @@ async function heightsOf(halfSizeM: number, size: number, level: number) {
   return { halfSizeM, size, metres };
 }
 const [far, fine] = await Promise.all([
-  heightsOf(WORLD_HALF_M, 513, 2),
-  heightsOf(DETAIL_HALF_M, 2049, 0),
+  heightsOf(WORLD_HALF_M, 1025, 2),
+  heightsOf(DETAIL_HALF_M, 3073, 0),
 ]);
-const half = {
-  halfSizeM: DETAIL_HALF_M,
-  size: 1025,
-  metres: Float32Array.from({ length: 1025 ** 2 }, (_, at) => {
-    const value = fine.metres[Math.floor(at / 1025) * 2 * 2049 + (at % 1025) * 2] ?? 0;
-    return Math.round(value);
-  }),
-};
+/**
+ * On level ground half a metre shows, and on a steep slope even three do not. Leaving that out
+ * there makes the largest file of the map much smaller.
+ */
+function roughened({ halfSizeM, size, metres }: Heights): Heights {
+  const round = (value: number, at: number) => {
+    const riseM = Math.max(
+      Math.abs(value - (metres[at + 1] ?? value)),
+      Math.abs(value - (metres[at + size] ?? value)),
+    );
+    const stepM = riseM > 14 ? 3 : riseM > 7 ? 2 : riseM > 3 ? 1 : 0.5;
+    return Math.round(value / stepM) * stepM;
+  };
+  return { halfSizeM, size, metres: metres.map(round) };
+}
+/** Every second or third height in whole metres, for the first picture. */
+function coarser({ halfSizeM, size, metres }: Heights, every: number): Heights {
+  const fewer = (size - 1) / every + 1;
+  const pick = (_: unknown, at: number) =>
+    Math.round(metres[(Math.floor(at / fewer) * size + (at % fewer)) * every] ?? 0);
+  return { halfSizeM, size: fewer, metres: Float32Array.from({ length: fewer ** 2 }, pick) };
+}
 
 // --- Names ---
 const PLACES: Record<string, NameKind> = {
   city: 'city',
-  town: 'city',
+  town: 'town',
   suburb: 'suburb',
   neighbourhood: 'suburb',
   quarter: 'suburb',
@@ -475,6 +506,10 @@ const capitalized = (name: string) =>
   );
 /** Notes that people typed into the name field of a landmark. */
 const isNote = (name: string) => /^#|proposed|^(children|aeroplane|yes|shop)$/i.test(name);
+/** Census towns that nobody calls by this name. Readers took them for a mistake. */
+const UNUSED_NAMES = new Set(['Central Hope Town']);
+/** Towns with a town council that the source calls villages. */
+const TOWNS = new Set(['Narendranagar']);
 /** Mistakes in the source that every reader would see. */
 const SPELLING: Record<string, string> = { 'Clowk Tower': 'Clock Tower' };
 /** The best known places get their names first. There is no list of them, but there are hints. */
@@ -488,7 +523,7 @@ function fameOf(tags: Record<string, string>, type: Element['type']): number {
   if (/^(attraction|museum|zoo)$/.test(tags.tourism ?? '') || tags.historic) fame += 1;
   return Math.min(9, fame);
 }
-const everyPlaceName = read('places').flatMap((element): MapName[] => {
+const everyPlaceName = [...read('places'), ...around].flatMap((element): MapName[] => {
   const { type, tags = {}, lat, lon, center } = element;
   let kind = nameKindOf(tags);
   const place = center ?? (lat !== undefined && lon !== undefined ? { lat, lon } : null);
@@ -496,7 +531,10 @@ const everyPlaceName = read('places').flatMap((element): MapName[] => {
   const at = toMetres(place.lon, place.lat);
   const written = capitalized(plainLetters(tags['name:en'] ?? tags.name ?? ''));
   const name = SPELLING[written] ?? written;
-  if (!isOnMap(at) || name === '' || isNote(name)) return [];
+  const isFarTown = (kind === 'city' || kind === 'town') && isWithin(at, WORLD_HALF_M);
+  if (!isOnMap(at) && !isFarTown) return [];
+  if (name === '' || isNote(name) || UNUSED_NAMES.has(name)) return [];
+  if (kind === 'village' && TOWNS.has(name)) kind = 'town';
   // Old villages that the city has reached are its neighbourhoods now.
   if (kind === 'village' && townShare(at) > 0.42) kind = 'suburb';
   const fame = fameOf(tags, type) + (tags.place === 'city' ? 4 : 0);
@@ -555,6 +593,7 @@ const riverNames = namesAlong(water, 'river', ({ waterway }) => waterway === 'ri
 function namedWays(
   elements: Element[],
   kindOf: (tags: Record<string, string>) => LineKind | null,
+  isIn = isOnMap,
 ): NamedWay[] {
   const groups = new Map<string, { way: NamedWay; pieces: Point[][] }>();
   for (const { tags = {}, geometry } of elements) {
@@ -567,7 +606,7 @@ function namedWays(
     const way = { kind, name, nameHi: tags['name:hi'] ?? '', ref, points: [] };
     const group = groups.get(key) ?? { way, pieces: [] };
     groups.set(key, group);
-    group.pieces.push(...onMap(toPoints(geometry)));
+    group.pieces.push(...onMap(toPoints(geometry), isIn));
   }
   return [...groups.values()].flatMap(({ way, pieces }) => {
     const left = pieces.map((piece) => [...piece]);
@@ -596,10 +635,39 @@ const ways = [
     const kind = ROADS[highway] ?? null;
     return kind === 'path' || kind === 'service' ? null : kind;
   }),
-  ...namedWays(water, ({ waterway }) =>
-    waterway === 'river' ? 'river' : waterway ? 'stream' : null,
-  ),
+  ...namedWays(water, waterKind),
 ];
+const farWays = [
+  ...namedWays(around, roadKind, isAround),
+  ...namedWays(around, waterKind, isAround),
+];
+
+/**
+ * Signs along the highway to a city that lies beyond the map. Each stands on the trunk road
+ * closest to the given place, and points along it.
+ */
+const DELHI = toMetres(77.209, 28.614);
+const signs = (
+  [
+    [78.0, 30.283],
+    [77.9, 30.17],
+    [77.75, 30.03],
+    [77.62, 29.86],
+  ] as const
+).map(([lng, lat]): MapName => {
+  const wanted = toMetres(lng, lat);
+  const away = ([x, y]: Point) => Math.hypot(x - wanted[0], y - wanted[1]);
+  let at = wanted;
+  let bestM = Infinity;
+  for (const { kind, points } of roadLines) {
+    if (kind !== 'trunk') continue;
+    for (const point of along(points, 50)) {
+      if (away(point) < bestM) [at, bestM] = [point, away(point)];
+    }
+  }
+  const angleDeg = (Math.atan2(DELHI[1] - at[1], DELHI[0] - at[0]) * 180) / Math.PI;
+  return { kind: 'sign', at, name: 'Delhi', nameHi: 'दिल्ली', angleDeg, fame: 9 };
+});
 
 // --- Files ---
 rmSync(path.join(OUT, 'streets'), { recursive: true, force: true });
@@ -678,15 +746,15 @@ for (const [index, members] of byBox.groups.entries()) {
 }
 save('base', {
   ...emptyPart(),
-  heights: [far, half],
+  heights: [coarser(far, 2), coarser(fine, 3)],
   glow,
   blocks: bitsOf(byBox.across, (x, y) => hasBlock.has(y * byBox.across + x)),
-  lines: lines.filter(isMain),
+  lines: [...farLines, ...lines.filter(isMain)],
   areas,
-  ways,
-  names: [...placeNames, ...riverNames, ...roadNames],
+  ways: [...ways, ...farWays],
+  names: [...signs, ...placeNames, ...riverNames, ...roadNames],
 });
-save('fine', { ...emptyPart(), heights: [fine] });
+save('fine', { ...emptyPart(), heights: [far, fine].map(roughened) });
 for (const picture of ['pictures/3/3-3', 'cover/near']) {
   hash.update(readFileSync(path.join(OUT, `${picture}.webp`)));
 }

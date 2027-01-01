@@ -58,8 +58,8 @@ describe('ground tiles', () => {
     let tile: Tile = { level: 8, x: 128, y: 127 };
     while (!hasPicture(tile)) tile = parentOf(tile);
     expect(tile).toEqual({ level: 6, x: 32, y: 31 });
-    expect(hasPicture({ level: 3, x: 0, y: 0 })).toBe(false);
-    expect(hasPicture({ level: 2, x: 0, y: 0 })).toBe(true);
+    expect(hasPicture({ level: 4, x: 0, y: 0 })).toBe(false);
+    expect(hasPicture({ level: 3, x: 0, y: 0 })).toBe(true);
     expect(cutDistanceM(3)).toBe(2 * cutDistanceM(4));
   });
 });
