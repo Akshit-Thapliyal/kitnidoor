@@ -77,7 +77,8 @@ The owner still called the home page basic after all this. They were right again
 - The sharp square is now 123 km wide, four times the area. The browser does not notice much, because it only ever loads the squares around the reader. Only the first file and the road network grew.
 - On a steep slope, heights are stored in steps of up to 3 m, on level ground in half metres. Large steps repeat more often, and what repeats packs better.
 - High above, the camera must stay closer to the middle, or the edge of the world would come into view. `limitCamera` works out how far it may go from its height.
-- A search to Chakrata looks at far more junctions than one across the city. Half of all searches take under 15 ms, but one in twenty now takes more than 110 ms.
+- A search to Chakrata looks at far more junctions than one across the city. Half of all searches take under 15 ms, but one in twenty now takes more than 110 ms. On such long ways plain Dijkstra is a little faster than our A*.
+- New roads mean new road numbers. Usual traffic is stored by road number, so the invented example lost its traffic without a word until two browser tests failed. Now `example.test.ts` says at once to run `npm run city:example`. Shared rides are safe: they are stored as places and matched again.
 
 ## What can break
 

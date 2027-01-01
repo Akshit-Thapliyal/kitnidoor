@@ -26,14 +26,14 @@ A road needs three different rides around that hour, or it stays without colour.
 
 | Rides per direction | Error |
 |---|---|
-| Clear roads assumed | 12.7 % |
-| 5 | 12.7 % |
-| 10 | 11.0 % |
-| 20 | 9.1 % |
-| 40 | 7.9 % |
-| Perfect knowledge | 7.4 % |
+| Clear roads assumed | 12 % |
+| 5 | 12.3 % |
+| 10 | 10.4 % |
+| 20 | 8.5 % |
+| 40 | 7.5 % |
+| Perfect knowledge | 6.2 % |
 
-Five rides teach nothing. That is a result too. Perfect knowledge is not zero, because no two drives are the same.
+Five rides teach almost nothing. That is a result too. Perfect knowledge is not zero, because no two drives are the same.
 
 **These numbers are from a simulator that we wrote.** They show that the method finds a pattern that is there. They do not show how Dehradun behaves.
 

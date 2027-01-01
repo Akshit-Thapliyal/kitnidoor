@@ -17,15 +17,16 @@ A running record, so work can resume after an interruption.
 | 7 | Built: simulated buses on real Delhi roads. A first version replayed recorded trips from Visakhapatnam, and the owner wanted only Delhi. Not yet tried by 3 people who have never seen it |
 | 8 | Built. Load, accessibility and security results are in docs. The screen reader pass and restoring a backup wait for the owner |
 | 9 | Built. Rebuilt the same day after the owner's review: world of 246 km, satellite pictures, 429,000 houses, trees, moving cars, free camera. Measured on an Intel UHD laptop at desktop and phone screen size. Not tried on a real phone |
-| 10 | Built. Ways by car, scooter and on foot, up to three choices, steps with landmarks, hills on the way. Checked against plain Dijkstra on 158 random trips: same cost each time. Times assume clear roads. Not compared with real drives yet |
-| 11 | Built. On 40 simulated rides, 1 to 5 % of the metres are wrong with a normal phone. The nearest-road method gets 37 to 97 % wrong. Real rides are missing |
-| 12 | Built. On simulated rides, 20 per direction show 87 % of the network, 40 show 96 %. No real rides yet, so the page is empty and offers a marked example |
+| 10 | Built. Ways by car, scooter and on foot, up to three choices, steps with landmarks, hills on the way. Checked against plain Dijkstra on 163 random trips: same cost each time. Times assume clear roads. Not compared with real drives yet |
+| 11 | Built. On 40 simulated rides, 1 to 5 % of the metres are wrong with a normal phone. The nearest-road method gets 35 to 87 % wrong. Real rides are missing |
+| 12 | Built. On simulated rides, 20 per direction show 80 % of the network, 40 show 97 %. No real rides yet, so the page is empty and offers a marked example |
 | 13 | Built. The planner gives the same answer as trying every combination in 1,500 random cities |
-| 14 | Built. Usual traffic learned from rides: 12.7 % error of driving times becomes 9.1 % with 20 simulated rides per direction. Every bus page and the editor on our own map; MapLibre, OpenFreeMap, the public router and Delhi are gone |
+| 14 | Built. Usual traffic learned from rides: 11.9 % error of driving times becomes 8.5 % with 20 simulated rides per direction. Every bus page and the editor on our own map; MapLibre, OpenFreeMap, the public router and Delhi are gone |
 | 15 | Built. The flat map is now drawn like a map, 3D has real shadows, names follow their roads, and the home page is new. Measured on an Intel UHD laptop: 16 ms a picture flat, 32 ms in the hardest 3D view. Not tried on a real phone |
 
 ## Decisions
 
+- 2027-01-01: all simulated measurements were repeated on the larger road network, because the random routes and rides change with it. Most numbers got better. Discovery with 20 rides got worse, from 87 % to 80 %. Published as measured.
 - 2027-01-01: the sharp map is twice as wide, 123 km, because the owner missed Chakrata and Tehri. Highways and towns go on around it. The price: 86 MB in the repository in place of 25, and 9 MB for the first visit of the front page in place of 7. Rejected: keeping 30 m between heights. At 40 m nobody sees a difference, and the file is almost half as large.
 - 2027-01-01: the front page has strong colours that do not follow dark mode. The owner found the dark one dull. Rejected: a second, dark set of the same colours, which would be dull again.
 - 2027-01-01: the sources of the map fold away after six seconds. The owner wanted no mention on the page. Rejected: removing them, because the licence of OpenStreetMap (ODbL) demands a visible credit that can be found again.

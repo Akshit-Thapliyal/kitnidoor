@@ -4,7 +4,7 @@ Open `/dehradun/ride` and press "Try a simulated ride". The orange dots are what
 
 ## The problem
 
-A phone is wrong by 5 to 15 m, and more between houses. So the nearest road is often the wrong one: the service road beside the highway, or a side street at a crossing. Measured: with a typical phone, "take the nearest road" gets **66 %** of the metres wrong.
+A phone is wrong by 5 to 15 m, and more between houses. So the nearest road is often the wrong one: the service road beside the highway, or a side street at a crossing. Measured: with a typical phone, "take the nearest road" gets **60 %** of the metres wrong.
 
 ## The idea: look at the whole ride
 
@@ -28,13 +28,13 @@ One fix proves nothing. But a chain of fixes does, because you can only drive al
 
 | Fix every | Phone error | Wrong metres | Nearest road |
 |---|---|---|---|
-| 1 s | 8 m | 1.3 % | 81.3 % |
-| 5 s | 8 m | 2.8 % | 65.6 % |
-| 30 s | 8 m | 3.6 % | 63.7 % |
-| 60 s | 8 m | 4.4 % | 74.5 % |
-| 5 s | 4 m | 0.6 % | 37.2 % |
-| 5 s | 15 m | 5.3 % | 96.7 % |
-| 5 s | 25 m | 12.4 % | 125.5 % |
+| 1 s | 8 m | 2.3 % | 80.6 % |
+| 5 s | 8 m | 2.6 % | 60.1 % |
+| 30 s | 8 m | 2.1 % | 63.4 % |
+| 60 s | 8 m | 4.8 % | 74.1 % |
+| 5 s | 4 m | 1.2 % | 34.5 % |
+| 5 s | 15 m | 5.0 % | 87.4 % |
+| 5 s | 25 m | 13.7 % | 116.6 % |
 
 More than 100 % is possible, because wrong roads count as well as missed ones. One ride takes about 10 ms.
 
@@ -60,7 +60,7 @@ A ride at six times the speed was accepted. Matching had thrown away the impossi
 
 ## Interview questions, with answers
 
-**Why not simply the nearest road?** 66 % wrong. Single fixes know nothing about how roads are connected.
+**Why not simply the nearest road?** 60 % wrong. Single fixes know nothing about how roads are connected.
 
 **What is hidden in a hidden Markov model?** The road that was really driven. We only see the fixes, and look for the chain of roads that explains them best.
 
