@@ -20,10 +20,11 @@ export default defineConfig({
     { name: 'phone', use: { ...devices['Pixel 7'] } },
     { name: 'computer', use: { ...devices['Desktop Chrome'] } },
   ],
-  // Almost every page draws the city in 3D, and all browsers share one graphics card.
-  workers: 3,
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
+  // Almost every page draws the city in 3D, and all browsers share one graphics card. GitHub's
+  // machines have none: there a picture takes a second, so the same checks get more time.
+  workers: process.env.CI ? 1 : 3,
+  timeout: process.env.CI ? 240_000 : 60_000,
+  expect: { timeout: process.env.CI ? 60_000 : 15_000 },
   webServer: {
     command: `npm run build && npm start -- -- --port ${PORT}`,
     url: `http://localhost:${PORT}/health`,

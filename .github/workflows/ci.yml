@@ -52,12 +52,12 @@ jobs:
 
   browser:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     # These machines have no graphics card and draw the 3D map with the processor, which is slow.
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -66,4 +66,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:e2e -- --shard=${{ matrix.part }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.part }}/8

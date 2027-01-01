@@ -15,7 +15,6 @@ for (const colorScheme of ['light', 'dark'] as const) {
     page,
     context,
   }) => {
-    test.setTimeout(60_000);
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
     for (const address of ['/', '/login', '/signup', '/accuracy', '/r/demo', '/r/demo-school']) {
       await page.goto(address);

@@ -6,7 +6,7 @@ test('riders follow a trip live, also after the driver was without signal', asyn
   context,
   browser,
 }) => {
-  test.setTimeout(90_000);
+  test.slow();
   const { slug, lineId } = await prepareWorkspace(context.request, {
     origin: 'http://localhost:3100',
     stops: [
